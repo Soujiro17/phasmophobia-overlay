@@ -1,0 +1,90 @@
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  GlobalShortcutService,
+  ShortcutNotRegisteredError,
+  ShortcutValidationError,
+  type ShortcutBackend,
+  type ShortcutBindingStore,
+} from "../../apps/desktop/src/native/shortcuts";
+
+function mockBackend() {
+  const registrations = new Map<string, () => void | Promise<void>>();
+  const backend: ShortcutBackend = {
+    register: vi.fn(async (shortcut, handler) => {
+      registrations.set(shortcut, handler);
+    }),
+    unregister: vi.fn(async (shortcut) => {
+      registrations.delete(shortcut);
+    }),
+  };
+  return { backend, registrations };
+}
+
+describe("global shortcut service seam", () => {
+  it("registers, dispatches, remaps, persists and restores defaults", async () => {
+    const { backend, registrations } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+    const handler = vi.fn();
+    const replacement = vi.fn();
+
+    await service.register("toggle-overlay", " ctrl+o ", handler);
+    expect(service.getBindings()).toEqual([{ action: "toggle-overlay", shortcut: "CTRL+O" }]);
+    await registrations.get("CTRL+O")?.();
+    expect(handler).toHaveBeenCalledOnce();
+
+    await service.register("toggle-overlay", "CTRL+O", replacement);
+    expect(backend.register).toHaveBeenCalledOnce();
+    await registrations.get("CTRL+O")?.();
+    expect(replacement).toHaveBeenCalledOnce();
+
+    await service.register("toggle-overlay", "ALT+O", replacement);
+    expect(backend.register).toHaveBeenCalledTimes(2);
+    expect(backend.unregister).toHaveBeenCalledWith("CTRL+O");
+    expect(service.getBindings()).toEqual([{ action: "toggle-overlay", shortcut: "ALT+O" }]);
+
+    const store: ShortcutBindingStore = {
+      read: vi.fn(async () => ({ "toggle-overlay": "ALT+O" })),
+      write: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    await service.persist(store);
+    expect(store.write).toHaveBeenCalledWith({ "toggle-overlay": "ALT+O" });
+    await service.restoreDefaults(store);
+    expect(service.getBindings()).toEqual([]);
+    expect(store.clear).toHaveBeenCalledOnce();
+  });
+
+  it("rejects conflicts before touching the backend and rejects invalid dispatches", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+    await service.register("toggle-overlay", "F8", vi.fn());
+
+    await expect(service.register("toggle-interaction", " f8 ", vi.fn())).rejects.toMatchObject({
+      code: "SHORTCUT_CONFLICT",
+      existingAction: "toggle-overlay",
+      requestedAction: "toggle-interaction",
+    });
+    expect(backend.register).toHaveBeenCalledOnce();
+    await expect(service.dispatch("toggle-interaction")).rejects.toThrow(
+      ShortcutNotRegisteredError,
+    );
+    await expect(service.register("start-incense", "  ", vi.fn())).rejects.toThrow(
+      ShortcutValidationError,
+    );
+  });
+
+  it("unregisters actions, tolerates missing actions and clears all bindings", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+    await service.unregister("reset-bpm");
+    await service.register("toggle-overlay", "F8", vi.fn());
+    await service.register("reset-bpm", "F9", vi.fn());
+    await service.unregister("toggle-overlay");
+    await service.unregister("toggle-overlay");
+    await service.clear();
+
+    expect(service.getBindings()).toEqual([]);
+    expect(backend.unregister).toHaveBeenCalledTimes(2);
+  });
+});
