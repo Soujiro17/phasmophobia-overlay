@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "build": "pnpm --filter @phasmo/desktop build",
     "build:tauri": "pnpm --filter @phasmo/desktop tauri:build",
-    "check:cycles": "node scripts/check-critical-cycles.mjs"
+    "check:cycles": "node scripts/check-critical-cycles.mjs",
+    "check:s15-deferred": "node scripts/validate-s15-deferred.mjs"
   },
   "devDependencies": {
     "@phasmo/bpm": "workspace:*",
