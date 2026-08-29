@@ -13,6 +13,9 @@
     "lint": "eslint . --max-warnings 0",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
+    "assets:sync": "node --experimental-strip-types scripts/sync-assets.ts",
+    "content:sync": "node --experimental-strip-types scripts/sync-data.ts",
+    "content:validate": "node --experimental-strip-types scripts/validate-data.ts",
     "build": "pnpm --filter @phasmo/desktop build",
     "build:tauri": "pnpm --filter @phasmo/desktop tauri:build",
     "check:cycles": "node scripts/check-critical-cycles.mjs"

@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "snapshotPath": "content/snapshots/normalized-content.json",
+  "issues": [],
+  "networkRequests": 0,
+  "sourceVersion": "local-fixture-1.0.0",
+  "extractedAt": "2026-08-29T12:00:00+00:00",
+  "payloadSha256": "98197c266b9c598262f1eb84508475f41e7a9d2eb65d6b095625a9863625f7e5"
+}

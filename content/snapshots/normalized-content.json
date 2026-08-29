@@ -1,0 +1,178 @@
+{
+  "contentVersion": {
+    "schemaVersion": 1,
+    "sourceVersion": "local-fixture-1.0.0",
+    "extractedAt": "2026-08-29T12:00:00+00:00",
+    "payloadSha256": "98197c266b9c598262f1eb84508475f41e7a9d2eb65d6b095625a9863625f7e5"
+  },
+  "evidences": [
+    {
+      "id": "spirit-box",
+      "name": {
+        "en": "Spirit Box",
+        "es": "Caja de espíritus"
+      },
+      "kind": "standard",
+      "icon": "evidence-spirit-box"
+    },
+    {
+      "id": "emf-level-5",
+      "name": {
+        "en": "EMF Level 5",
+        "es": "EMF nivel 5"
+      },
+      "kind": "standard",
+      "icon": "evidence-emf"
+    }
+  ],
+  "ghosts": [
+    {
+      "id": "spirit",
+      "name": {
+        "en": "Spirit",
+        "es": "Espíritu"
+      },
+      "evidenceIds": ["spirit-box", "emf-level-5"],
+      "forcedEvidenceIds": ["spirit-box"],
+      "specialEvidenceIds": ["emf-level-5"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7,
+        "alternate": [1.4],
+        "losAcceleration": 0.2
+      },
+      "huntSanity": {
+        "min": 50,
+        "max": 50,
+        "special": {
+          "min": 40,
+          "max": 60
+        }
+      },
+      "abilities": [
+        {
+          "id": "spirit-ability",
+          "name": {
+            "en": "Fixture ability",
+            "es": "Habilidad de fixture"
+          },
+          "description": {
+            "en": "A local fixture ability.",
+            "es": "Una habilidad de fixture local."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "spirit-incense-duration",
+          "name": {
+            "en": "Incense duration",
+            "es": "Duración del incienso"
+          },
+          "description": {
+            "en": "A fixture behavior used to exercise the local content pipeline.",
+            "es": "Un comportamiento de fixture para probar el pipeline local."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "spirit-tell",
+          "name": {
+            "en": "Fixture tell",
+            "es": "Señal de fixture"
+          },
+          "description": {
+            "en": "A local fixture tell.",
+            "es": "Una señal de fixture local."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "spirit-box-response",
+          "description": {
+            "en": "Confirm a response with the Spirit Box.",
+            "es": "Confirma una respuesta con la caja de espíritus."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "no-freezing-temperatures",
+          "description": {
+            "en": "Eliminate this fixture when freezing temperatures are confirmed.",
+            "es": "Elimina este fixture cuando se confirmen temperaturas bajo cero."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "This content is a local fixture pending permission for production game data.",
+          "es": "Este contenido es un fixture local pendiente de permiso para datos del juego."
+        }
+      ],
+      "icon": "ghost-spirit"
+    }
+  ],
+  "maps": [
+    {
+      "id": "training-ground",
+      "name": {
+        "en": "Training Ground",
+        "es": "Zona de entrenamiento"
+      },
+      "size": "small",
+      "floors": [
+        {
+          "id": "ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1024,
+          "height": 768
+        }
+      ],
+      "markers": [
+        {
+          "id": "training-entry",
+          "kind": "room",
+          "label": {
+            "en": "Entry",
+            "es": "Entrada"
+          },
+          "x": 0.5,
+          "y": 0.5,
+          "floorId": "ground"
+        }
+      ]
+    }
+  ],
+  "mechanics": {
+    "evidenceLimit": 3,
+    "huntSanityRange": {
+      "min": 0,
+      "max": 100
+    },
+    "speedUnit": "m/s"
+  },
+  "locales": {
+    "en": {
+      "ghost.spirit.name": "Spirit",
+      "evidence.spirit-box.name": "Spirit Box",
+      "evidence.emf-level-5.name": "EMF Level 5",
+      "map.training-ground.name": "Training Ground"
+    },
+    "es": {
+      "ghost.spirit.name": "Espíritu",
+      "evidence.spirit-box.name": "Caja de espíritus",
+      "evidence.emf-level-5.name": "EMF nivel 5",
+      "map.training-ground.name": "Zona de entrenamiento"
+    }
+  }
+}
