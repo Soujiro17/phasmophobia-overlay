@@ -1,3 +1,80 @@
 export const DOMAIN_PACKAGE = "@phasmo/domain" as const;
 
-export type Locale = "en" | "es";
+export {
+  appSettingsSchema,
+  bpmMeasurementSchema,
+  contentVersionSchema,
+  difficultySchema,
+  difficultyModeSchema,
+  evidenceKindSchema,
+  evidenceSchema,
+  evidenceStateSchema,
+  gameMechanicsSchema,
+  ghostAbilitySchema,
+  ghostBehaviorSchema,
+  ghostSchema,
+  ghostSpeedSchema,
+  ghostTellSchema,
+  ghostTestSchema,
+  huntSanitySchema,
+  investigationSchema,
+  localeSchema,
+  mapFloorSchema,
+  mapMarkerKindSchema,
+  mapMarkerSchema,
+  mapSchema,
+  overlaySettingsSchema,
+  timerKindSchema,
+  timerSchema,
+  timerStatusSchema,
+  hotkeyActionSchema,
+  hotkeySettingsSchema,
+} from "./schemas";
+
+export { DomainValidationError, parseDomain } from "./errors";
+export type { DomainIssue } from "./errors";
+export type {
+  AppSettings,
+  BpmMeasurement,
+  ContentVersion,
+  Difficulty,
+  Evidence,
+  EvidenceState,
+  GameMechanics,
+  Ghost,
+  GhostAbility,
+  GhostBehavior,
+  GhostSpeed,
+  GhostTell,
+  GhostTest,
+  HuntSanity,
+  HotkeyAction,
+  HotkeySettings,
+  Investigation,
+  Locale,
+  Map,
+  MapFloor,
+  MapMarker,
+  OverlaySettings,
+  Timer,
+  TimerStatus,
+} from "./schemas";
+
+export function cycleEvidenceState(
+  state: import("./schemas").EvidenceState,
+): import("./schemas").EvidenceState {
+  switch (state) {
+    case "unknown":
+      return "confirmed";
+    case "confirmed":
+      return "rejected";
+    case "rejected":
+      return "unknown";
+    default:
+      return assertNever(state);
+  }
+}
+
+export function assertNever(value: never): never {
+  throw new Error(`Unhandled domain value: ${String(value)}`);
+}
