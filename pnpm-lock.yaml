@@ -116,7 +116,11 @@ importers:
 
   packages/candidate-engine: {}
 
-  packages/data: {}
+  packages/data:
+    dependencies:
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/domain:
     dependencies:
