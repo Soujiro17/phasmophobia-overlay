@@ -1,0 +1,17 @@
+[package]
+name = "phasmo-overlay-desktop"
+version = "1.0.0"
+description = "Phasmo Overlay desktop shell"
+authors = ["Phasmo Overlay contributors"]
+edition = "2021"
+rust-version = "1.77"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[lints.rust]
+unsafe_code = "forbid"
