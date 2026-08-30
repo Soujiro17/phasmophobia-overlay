@@ -24,6 +24,7 @@
     "e2e:native": "node scripts/native-e2e.mjs",
     "visual:regression": "node scripts/visual-regression.mjs",
     "harness:verify-production": "pnpm build && node scripts/verify-harness-exclusion.mjs",
+    "evidence:s14": "node scripts/collect-s14-evidence.mjs",
     "build": "pnpm --filter @phasmo/desktop build",
     "build:tauri": "pnpm --filter @phasmo/desktop tauri:build",
     "check:cycles": "node scripts/check-critical-cycles.mjs"
