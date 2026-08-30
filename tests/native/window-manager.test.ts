@@ -168,4 +168,42 @@ describe("multi-panel native window seam", () => {
     expect(await controller.focusPanel("controls")).toBe(false);
     expect(await controller.startPanelDragging("controls")).toBe(false);
   });
+
+  it("resizes native bounds for collapse and restores the expanded rectangle", async () => {
+    const { adapter } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    const document = createDefaultLayout(monitor);
+    await controller.initialize(document);
+
+    await controller.setPanelCollapsed("evidence", true);
+    expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", {
+      x: 24,
+      y: 24,
+      width: 360,
+      height: 32,
+    });
+    expect(controller.getLayout()?.panels.evidence).toMatchObject({
+      collapsed: true,
+      bounds: { x: 24, y: 24, width: 360, height: 32 },
+      expandedBounds: { x: 24, y: 24, width: 360, height: 420 },
+    });
+
+    await controller.setPanelCollapsed("evidence", false);
+    expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", rect);
+    expect(controller.getLayout()?.panels.evidence.collapsed).toBe(false);
+    expect(controller.getLayout()?.panels.evidence.bounds).toEqual(rect);
+  });
+
+  it("re-applies gameplay click-through when a hidden panel is shown", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    const document = createDefaultLayout(monitor);
+    await controller.initialize(document);
+    await controller.setMode("gameplay");
+    await controller.hidePanel("bpm");
+
+    calls.length = 0;
+    await controller.showPanel("bpm");
+    expect(calls).toEqual(["show:bpm", "top:bpm:true", "interactive:bpm:false"]);
+  });
 });

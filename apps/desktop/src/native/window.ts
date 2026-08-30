@@ -1,6 +1,8 @@
 import {
   createDefaultLayout,
   layoutDocumentV2Schema,
+  MIN_VISIBLE_HEIGHT,
+  MIN_VISIBLE_WIDTH,
   monitorContextSchema,
   panelIds,
   panelIdSchema,
@@ -320,8 +322,14 @@ export class PanelWindowController {
   async setPanelVisible(id: PanelId, visible: boolean): Promise<void> {
     const safeId = panelId(id);
     await this.operation(`${visible ? "Showing" : "Hiding"} ${safeId} panel`, async () => {
-      if (visible) await this.adapter.show(safeId);
-      else await this.adapter.hide(safeId);
+      if (visible) {
+        await this.adapter.show(safeId);
+        // A panel may be shown while gameplay mode is active. Re-apply the
+        // native state so showing it cannot reintroduce an interactive hit
+        // surface or lose the overlay z-order.
+        await this.adapter.setAlwaysOnTop(safeId, true);
+        await this.adapter.setInteractive(safeId, this.mode === "edit");
+      } else await this.adapter.hide(safeId);
       if (this.layout) {
         this.layout = {
           ...this.layout,
@@ -346,7 +354,14 @@ export class PanelWindowController {
       await this.adapter.setBounds(safeId, safeBounds);
       const current = this.layout?.panels[safeId];
       if (this.layout && current) {
-        const next: PanelLayout = { ...current, bounds: safeBounds };
+        const expandedBounds = current.collapsed
+          ? {
+              ...current.expandedBounds,
+              x: current.expandedBounds.x + safeBounds.x - current.bounds.x,
+              y: current.expandedBounds.y + safeBounds.y - current.bounds.y,
+            }
+          : safeBounds;
+        const next: PanelLayout = { ...current, bounds: safeBounds, expandedBounds };
         this.layout = { ...this.layout, panels: { ...this.layout.panels, [safeId]: next } };
       }
     });
@@ -359,9 +374,24 @@ export class PanelWindowController {
     if (bounds !== undefined) await this.setPanelBounds(safeId, bounds);
     if (!this.layout) return;
     const panel = this.layout.panels[safeId];
+    const expandedBounds = panel.collapsed ? panel.expandedBounds : panel.bounds;
+    const nextBounds = collapsed
+      ? {
+          x: panel.bounds.x,
+          y: panel.bounds.y,
+          width: Math.max(MIN_VISIBLE_WIDTH, panel.bounds.width),
+          height: MIN_VISIBLE_HEIGHT,
+        }
+      : expandedBounds;
+    await this.operation(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, () =>
+      this.adapter.setBounds(safeId, nextBounds),
+    );
     this.layout = {
       ...this.layout,
-      panels: { ...this.layout.panels, [safeId]: { ...panel, collapsed } },
+      panels: {
+        ...this.layout.panels,
+        [safeId]: { ...panel, collapsed, bounds: nextBounds, expandedBounds },
+      },
     };
   }
 
