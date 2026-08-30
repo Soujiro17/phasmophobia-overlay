@@ -45,12 +45,12 @@
       "required": true,
       "status": "PASS",
       "issues": [],
-      "sizeBytes": 409,
-      "observedSha256": "40c55c353441c37b8b20f62ed622914c1a19f1b1f18a223d996bef9f393be9a1",
+      "sizeBytes": 404,
+      "observedSha256": "3e05403d0846751f54993b9c09082fd79196a35bfda596e7584c0ac5a2247f75",
       "observedMime": "image/svg+xml"
     }
   ],
   "sourceVersion": "tybayn/phasmo-cheat-sheet@ae543a7a5eae200e53b478e5068ed5f5c53f694b; Fantismal album iEI0tJo inspected 2026-08-30",
   "extractedAt": "2026-08-30T17:15:00+00:00",
-  "manifestSha256": "1b4463778e99fc31e17720e68de94c207e406161a0ff2b99606eec44b7bf61ec"
+  "manifestSha256": "764a8eba3e8996857b6707fe19284024c6d0490153de01a419b3a66b8d236ec9"
 }

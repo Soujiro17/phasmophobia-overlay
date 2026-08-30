@@ -1,0 +1,2 @@
+# Vendored asset bytes are checksum-addressed; never perform platform line-ending conversion.
+*.svg -text

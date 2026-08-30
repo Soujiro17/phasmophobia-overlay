@@ -51,7 +51,7 @@
       "source": "https://imgur.com/a/iEI0tJo (credited map album; no Training/Warehouse equivalent identified)",
       "localPath": "assets/maps/training-ground.svg",
       "mime": "image/svg+xml",
-      "sha256": "40c55c353441c37b8b20f62ed622914c1a19f1b1f18a223d996bef9f393be9a1",
+      "sha256": "3e05403d0846751f54993b9c09082fd79196a35bfda596e7584c0ac5a2247f75",
       "required": true,
       "permission": {
         "status": "external-permission-required",

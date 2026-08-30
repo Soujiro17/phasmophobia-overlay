@@ -36,7 +36,7 @@ also credits map images to Fantismal and links the album from its pinned
 
 `map-training-ground` remains the existing local required SVG with observed
 SHA-256
-`40c55c353441c37b8b20f62ed622914c1a19f1b1f18a223d996bef9f393be9a1`.
+`3e05403d0846751f54993b9c09082fd79196a35bfda596e7584c0ac5a2247f75`.
 The credited source is <https://imgur.com/a/iEI0tJo> (album embed:
 <https://imgur.com/a/iEI0tJo/embed>), but inspection of the album and the
 canonical repository found no Training/Warehouse map. The source site describes
