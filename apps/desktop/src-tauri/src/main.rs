@@ -595,7 +595,6 @@ fn test_harness_scenario(name: String) -> Result<String, String> {
 }
 
 fn main() {
-    #[cfg(feature = "test-harness")]
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
         panel_create,
         panel_show,
@@ -611,26 +610,10 @@ fn main() {
         panel_layout_write,
         panel_layout_reset,
         overlay_get_interaction_rescue_status,
+        #[cfg(feature = "test-harness")]
         test_harness_state,
+        #[cfg(feature = "test-harness")]
         test_harness_scenario,
-    ]);
-
-    #[cfg(not(feature = "test-harness"))]
-    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
-        panel_create,
-        panel_show,
-        panel_hide,
-        panel_destroy,
-        panel_set_bounds,
-        panel_set_interactive,
-        panel_set_always_on_top,
-        panel_focus,
-        panel_start_dragging,
-        panel_get_monitors,
-        panel_layout_read,
-        panel_layout_write,
-        panel_layout_reset,
-        overlay_get_interaction_rescue_status,
     ]);
 
     builder
