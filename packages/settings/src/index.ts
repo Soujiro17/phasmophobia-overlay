@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { appSettingsSchema, type AppSettings, type Locale } from "@phasmo/domain";
 
+export const SETTINGS_PACKAGE = "@phasmo/settings" as const;
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
 export const SETTINGS_STORAGE_KEY = "phasmo-overlay.settings.v1" as const;
 export const SETTINGS_BACKUP_KEY = `${SETTINGS_STORAGE_KEY}.backup` as const;

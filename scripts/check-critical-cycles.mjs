@@ -5,7 +5,17 @@ import { resolve } from "node:path";
 import process from "node:process";
 
 const workspaceRoot = process.cwd();
-const packageNames = ["domain", "data", "candidate-engine", "timers", "bpm", "maps", "i18n", "ui"];
+const packageNames = [
+  "domain",
+  "data",
+  "candidate-engine",
+  "timers",
+  "bpm",
+  "maps",
+  "i18n",
+  "settings",
+  "ui",
+];
 const graph = new Map();
 
 for (const packageName of packageNames) {

@@ -5,7 +5,7 @@ import {
   ghostSchema,
   mapSchema,
   type ContentVersion,
-} from "../../domain/src/schemas.ts";
+} from "@phasmo/domain";
 import { z } from "zod";
 
 export const DATA_PACKAGE = "@phasmo/data" as const;

@@ -6,6 +6,7 @@ import { DATA_PACKAGE } from "@phasmo/data";
 import { DOMAIN_PACKAGE } from "@phasmo/domain";
 import { I18N_PACKAGE } from "@phasmo/i18n";
 import { MAPS_PACKAGE } from "@phasmo/maps";
+import { SETTINGS_PACKAGE } from "@phasmo/settings";
 import { TIMERS_PACKAGE } from "@phasmo/timers";
 import { UI_PACKAGE } from "@phasmo/ui";
 
@@ -19,8 +20,9 @@ describe("workspace foundation", () => {
       BPM_PACKAGE,
       MAPS_PACKAGE,
       I18N_PACKAGE,
+      SETTINGS_PACKAGE,
       UI_PACKAGE,
-    ]).toHaveLength(8);
+    ]).toHaveLength(9);
   });
 
   it("rejects critical package dependency cycles", () => {

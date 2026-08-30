@@ -6,7 +6,7 @@ import {
   type Ghost,
   type Locale,
   type Map,
-} from "../../domain/src/schemas.ts";
+} from "@phasmo/domain";
 import { validateContentSnapshot, type ContentSnapshot } from "./index.ts";
 
 export type LocaleCatalog = Record<string, string>;
