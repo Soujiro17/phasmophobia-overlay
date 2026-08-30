@@ -35,7 +35,8 @@
     "release:checksums": "node scripts/release.mjs checksums",
     "release:manifest": "node scripts/release.mjs manifest",
     "release:signature": "node scripts/release.mjs signature",
-    "release:metadata": "node scripts/release.mjs all"
+    "release:metadata": "node scripts/release.mjs all",
+    "check:s15-deferred": "node scripts/validate-s15-deferred.mjs"
   },
   "devDependencies": {
     "@phasmo/bpm": "workspace:*",
