@@ -132,7 +132,11 @@ importers:
 
   packages/maps: {}
 
-  packages/timers: {}
+  packages/timers:
+    dependencies:
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/ui:
     dependencies:
