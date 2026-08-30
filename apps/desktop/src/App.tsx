@@ -2,23 +2,34 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { CandidateEngine } from "@phasmo/candidate-engine";
+import { panelIdSchema, type PanelId } from "@phasmo/domain";
 import { OverlayApp } from "@phasmo/ui";
 import { createOfflineServices } from "./offline-services";
 import { INTERACTION_RESCUE_EVENT } from "./native/shortcuts";
 import {
   overlayWindowCommands,
   OverlayWindowController,
-  TauriOverlayWindowAdapter,
+  TauriPanelLayoutStore,
+  TauriPanelWindowAdapter,
 } from "./native/window";
 
 const isTauriRuntime = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+const nativePanelId = (): PanelId | undefined => {
+  if (typeof window === "undefined") return undefined;
+  const value = new URLSearchParams(window.location.search).get("panel");
+  const parsed = panelIdSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+};
+
 export function App() {
   const services = useMemo(() => createOfflineServices(), []);
   const windowController = useMemo(() => {
     if (!isTauriRuntime()) return undefined;
-    return new OverlayWindowController(new TauriOverlayWindowAdapter(invoke));
+    const panelAdapter = new TauriPanelWindowAdapter(invoke);
+    const layoutStore = new TauriPanelLayoutStore(invoke);
+    return new OverlayWindowController(panelAdapter, layoutStore);
   }, []);
   const interactionRescue = useMemo(() => {
     if (!isTauriRuntime()) return undefined;
@@ -65,7 +76,8 @@ export function App() {
             }
           : {}),
       }}
-      initialViewMode="compact"
+      initialViewMode="panels"
+      panelId={nativePanelId()}
     />
   );
 }

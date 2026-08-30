@@ -8,6 +8,12 @@ import {
 } from "@phasmo/candidate-engine";
 import {
   cycleEvidenceState,
+  panelIds,
+  type LayoutDocumentV2,
+  type LayoutReadResult,
+  type MonitorContext,
+  type OverlayMode,
+  type PanelId,
   type Evidence,
   type EvidenceState,
   type Ghost,
@@ -31,6 +37,25 @@ export interface OverlayWindowPort {
   startDragging?(): Promise<void>;
   setOpacity?(opacity: number): Promise<void>;
   resetPosition?(): Promise<void>;
+  setMode?(mode: OverlayMode): Promise<void>;
+  initialize?(document: LayoutDocumentV2): Promise<void>;
+  setPanelVisible?(id: PanelId, visible: boolean): Promise<void>;
+  setPanelCollapsed?(
+    id: PanelId,
+    collapsed: boolean,
+    bounds?: LayoutDocumentV2["panels"][PanelId]["bounds"],
+  ): Promise<void>;
+  setPanelBounds?(
+    id: PanelId,
+    bounds: LayoutDocumentV2["panels"][PanelId]["bounds"],
+  ): Promise<void>;
+  focusPanel?(id: PanelId): Promise<boolean>;
+  startPanelDragging?(id: PanelId): Promise<boolean>;
+  rescueInteraction?(): Promise<PanelId | null>;
+  getRecoveryState?(): Readonly<{ mode: OverlayMode; error: Error | null }>;
+  loadLayout?(monitor: MonitorContext): Promise<LayoutReadResult>;
+  persistLayout?(document: LayoutDocumentV2): Promise<void>;
+  resetLayout?(monitor: MonitorContext): Promise<LayoutDocumentV2>;
 }
 
 export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
@@ -77,7 +102,7 @@ type CatalogState =
   | { status: "ready"; evidences: Evidence[]; ghosts: Ghost[]; maps: DomainMap[] }
   | { status: "error"; message: string };
 
-type ViewMode = "full" | "compact";
+type ViewMode = "full" | "compact" | "panels";
 type Panel = "journal" | "hud" | "maps" | "settings";
 
 const DEFAULT_POSITION: LayoutPosition = { x: 0, y: 0 };
@@ -1088,12 +1113,306 @@ function SettingsPanel({
   );
 }
 
+type DistributedPanelState = Readonly<{ visible: boolean; collapsed: boolean }>;
+type DistributedPanelStates = Readonly<Record<PanelId, DistributedPanelState>>;
+
+const distributedPanelDefaults: DistributedPanelStates = {
+  evidence: { visible: true, collapsed: false },
+  timers: { visible: true, collapsed: false },
+  bpm: { visible: true, collapsed: false },
+  controls: { visible: true, collapsed: false },
+};
+
+const distributedMonitor: MonitorContext = {
+  id: "renderer-default-monitor",
+  workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+  dpi: 96,
+};
+
+function PanelFrame({
+  id,
+  title,
+  collapsed,
+  children,
+  onCollapse,
+  onHide,
+  onFocus,
+  onDrag,
+}: {
+  id: PanelId;
+  title: string;
+  collapsed: boolean;
+  children: React.ReactNode;
+  onCollapse: () => void;
+  onHide: () => void;
+  onFocus: () => void;
+  onDrag: (event: React.PointerEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+    <section
+      className={`distributed-panel distributed-panel-${id}`}
+      role="region"
+      aria-labelledby={`panel-${id}-title`}
+      onFocus={onFocus}
+    >
+      <header className="distributed-panel__header">
+        <h2 id={`panel-${id}-title`}>{title}</h2>
+        <div className="distributed-panel__actions">
+          <button
+            type="button"
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${title} panel`}
+            aria-expanded={!collapsed}
+            onClick={onCollapse}
+          >
+            {collapsed ? "▣" : "—"}
+          </button>
+          <button type="button" aria-label={`Hide ${title} panel`} onClick={onHide}>
+            ×
+          </button>
+        </div>
+      </header>
+      <button
+        type="button"
+        className="panel-drag-handle"
+        aria-label={`Move ${title} panel`}
+        onPointerDown={onDrag}
+      >
+        <span aria-hidden="true">⋮⋮</span> Move
+      </button>
+      <div className="distributed-panel__body" aria-hidden={collapsed}>
+        {collapsed ? null : children}
+      </div>
+    </section>
+  );
+}
+
+function DistributedPanels({
+  activePanel,
+  catalog,
+  candidateState,
+  candidateResults,
+  candidateCount,
+  locale,
+  search,
+  expanded,
+  selectedGhostId,
+  timerState,
+  bpmState,
+  settingsDocument,
+  interactive,
+  panelStates,
+  onPanelCollapse,
+  onPanelHide,
+  onPanelFocus,
+  onPanelDrag,
+  onShowPanel,
+  onSearch,
+  onCycle,
+  onToggleGhost,
+  onSelectGhost,
+  onTimerStart,
+  onTimerStop,
+  onTimerReset,
+  onBpmStart,
+  onBpmTap,
+  onBpmStop,
+  onToggleMode,
+  onReset,
+  onResetSettings,
+  onSettingsChange,
+  onToggleZeroEvidence,
+  onObservation,
+}: {
+  activePanel?: PanelId | undefined;
+  catalog: Extract<CatalogState, { status: "ready" }>;
+  candidateState: CandidateEngineState;
+  candidateResults: CandidateResult[];
+  candidateCount: number;
+  locale: Locale;
+  search: string;
+  expanded: Set<string>;
+  selectedGhostId: string | null;
+  timerState: TimerEngineSnapshot;
+  bpmState: AudioSessionSnapshot;
+  settingsDocument: SettingsDocument;
+  interactive: boolean;
+  panelStates: DistributedPanelStates;
+  onPanelCollapse: (id: PanelId) => void;
+  onPanelHide: (id: PanelId) => void;
+  onPanelFocus: (id: PanelId) => void;
+  onPanelDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  onShowPanel: (id: PanelId) => void;
+  onSearch: (value: string) => void;
+  onCycle: (id: string) => void;
+  onToggleGhost: (id: string) => void;
+  onSelectGhost: (id: string) => void;
+  onTimerStart: (kind: TimerKind) => void;
+  onTimerStop: (kind: TimerKind) => void;
+  onTimerReset: (kind: TimerKind) => void;
+  onBpmStart: () => void;
+  onBpmTap: () => void;
+  onBpmStop: () => void;
+  onToggleMode: () => void;
+  onReset: () => void;
+  onResetSettings: () => void;
+  onSettingsChange: (next: SettingsDocument) => void;
+  onToggleZeroEvidence: () => void;
+  onObservation: (observation: CandidateObservation) => void;
+}) {
+  const timers = new Map(timerState.timers.map((timer) => [timer.kind, timer]));
+  const frameProps = (id: PanelId, title: string) => ({
+    id,
+    title,
+    collapsed: panelStates[id].collapsed,
+    onCollapse: () => onPanelCollapse(id),
+    onHide: () => onPanelHide(id),
+    onFocus: () => onPanelFocus(id),
+    onDrag: (event: React.PointerEvent<HTMLButtonElement>) => onPanelDrag(id, event),
+  });
+  const isActive = (id: PanelId): boolean => activePanel === undefined || activePanel === id;
+  return (
+    <div className="distributed-overlay" data-mode={interactive ? "edit" : "gameplay"}>
+      {isActive("evidence") && panelStates.evidence.visible ? (
+        <PanelFrame {...frameProps("evidence", "Evidence and candidates")}>
+          <CompactInvestigationPane
+            evidences={catalog.evidences}
+            ghosts={catalog.ghosts}
+            candidateState={candidateState}
+            candidateResults={candidateResults}
+            candidateCount={candidateCount}
+            locale={locale}
+            search={search}
+            expanded={expanded}
+            selectedGhostId={selectedGhostId}
+            onSearch={onSearch}
+            onCycle={onCycle}
+            onToggle={onToggleGhost}
+            onSelect={onSelectGhost}
+          />
+          <button
+            type="button"
+            className={`zero-toggle ${candidateState.difficulty.zeroEvidence ? "active" : ""}`}
+            aria-pressed={candidateState.difficulty.zeroEvidence}
+            onClick={onToggleZeroEvidence}
+          >
+            {candidateState.difficulty.zeroEvidence ? "Exit Zero Evidence" : "Enter Zero Evidence"}
+          </button>
+          {candidateState.difficulty.zeroEvidence ? (
+            <ZeroEvidencePanel state={candidateState} onObservation={onObservation} />
+          ) : null}
+        </PanelFrame>
+      ) : null}
+
+      {isActive("timers") && panelStates.timers.visible ? (
+        <PanelFrame {...frameProps("timers", "Timers")}>
+          <section className="timer-panel-content" aria-label="Compact HUD">
+            <TimerCard
+              kind="hunt"
+              timer={timers.get("hunt")}
+              onStart={() => onTimerStart("hunt")}
+              onStop={() => onTimerStop("hunt")}
+              onReset={() => onTimerReset("hunt")}
+            />
+            <TimerCard
+              kind="incense"
+              timer={timers.get("incense")}
+              onStart={() => onTimerStart("incense")}
+              onStop={() => onTimerStop("incense")}
+              onReset={() => onTimerReset("incense")}
+            />
+            <TimerCard
+              kind="cooldown"
+              timer={timers.get("cooldown")}
+              onStart={() => onTimerStart("cooldown")}
+              onStop={() => onTimerStop("cooldown")}
+              onReset={() => onTimerReset("cooldown")}
+            />
+          </section>
+        </PanelFrame>
+      ) : null}
+
+      {isActive("bpm") && panelStates.bpm.visible ? (
+        <PanelFrame {...frameProps("bpm", "BPM and movement")}>
+          <section className="bpm-panel-content" aria-label="BPM measurement">
+            <strong className="bpm-value" aria-live="polite">
+              {bpmState.measurement.bpm === null
+                ? "—"
+                : formatDecimal(bpmState.measurement.bpm, locale)}
+            </strong>
+            <span className="bpm-unit">BPM</span>
+            <strong className="bpm-value" aria-live="polite">
+              {bpmState.measurement.metersPerSecond === null
+                ? "—"
+                : formatDecimal(bpmState.measurement.metersPerSecond, locale)}
+            </strong>
+            <span className="bpm-unit">m/s</span>
+            <div className="hud-controls">
+              <button type="button" onClick={onBpmStart} disabled={bpmState.state === "running"}>
+                Start BPM
+              </button>
+              <button type="button" onClick={onBpmTap} disabled={bpmState.state !== "running"}>
+                Tap BPM
+              </button>
+              <button type="button" onClick={onBpmStop} disabled={bpmState.state !== "running"}>
+                Stop BPM
+              </button>
+            </div>
+          </section>
+        </PanelFrame>
+      ) : null}
+
+      {isActive("controls") && panelStates.controls.visible ? (
+        <PanelFrame {...frameProps("controls", "Controls")}>
+          <section className="controls-panel-content" aria-label="Overlay controls">
+            <button type="button" aria-pressed={interactive} onClick={onToggleMode}>
+              {interactive ? "Enter Gameplay mode" : "Enter Edit mode"}
+            </button>
+            <p role="status" aria-live="polite">
+              {interactive
+                ? "Edit mode: panels receive input."
+                : "Gameplay mode: input passes through panels."}
+            </p>
+            <div className="panel-recovery-actions">
+              {panelIds
+                .filter((id) => !panelStates[id].visible)
+                .map((id) => (
+                  <button
+                    type="button"
+                    key={id}
+                    onClick={() => onShowPanel(id)}
+                  >{`Show ${id} panel`}</button>
+                ))}
+              <button type="button" onClick={onReset}>
+                Reset investigation
+              </button>
+              <button type="button" onClick={onResetSettings}>
+                Reset settings
+              </button>
+            </div>
+            <details>
+              <summary>Maps and settings</summary>
+              <MapPanel maps={catalog.maps} locale={locale} />
+              <SettingsPanel
+                document={settingsDocument}
+                onChange={onSettingsChange}
+                onReset={onResetSettings}
+              />
+            </details>
+          </section>
+        </PanelFrame>
+      ) : null}
+    </div>
+  );
+}
+
 export function OverlayApp({
   services,
   initialViewMode = "full",
+  panelId,
 }: {
   services: OverlayServices;
   initialViewMode?: ViewMode;
+  panelId?: PanelId | undefined;
 }) {
   const settingsStore = useMemo(
     () => services.settings ?? new SettingsStore(),
@@ -1128,6 +1447,7 @@ export function OverlayApp({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [selectedGhostId, setSelectedGhostId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [panelStates, setPanelStates] = useState<DistributedPanelStates>(distributedPanelDefaults);
   const [position, setPosition] = useState(() => settings.overlay.position);
   const [opacity, setOpacity] = useState(() => settings.overlay.opacity);
   const [scale, setScale] = useState(() => settings.overlay.scale);
@@ -1436,11 +1756,112 @@ export function OverlayApp({
     },
     [persistSettings, settingsDocument],
   );
+  const panelActionError = useCallback((reason: unknown, fallback: string) => {
+    setError(reason instanceof Error ? reason.message : fallback);
+  }, []);
   const resetSettings = useCallback(() => {
     const defaults = settingsStore.reset();
     setSettingsDocument(defaults);
     setError(null);
-  }, [settingsStore]);
+    if (viewMode === "panels" && services.windowPort?.resetLayout) {
+      void services.windowPort
+        .resetLayout(distributedMonitor)
+        .catch((reason: unknown) => panelActionError(reason, "Could not reset panel layout"));
+    }
+  }, [panelActionError, services.windowPort, settingsStore, viewMode]);
+
+  const panelFocus = useCallback(
+    (id: PanelId) => {
+      if (!services.windowPort?.focusPanel) return;
+      void services.windowPort
+        .focusPanel(id)
+        .catch((reason: unknown) => panelActionError(reason, `Could not focus ${id} panel`));
+    },
+    [panelActionError, services.windowPort],
+  );
+  const panelDrag = useCallback(
+    (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      if (!services.windowPort?.startPanelDragging) {
+        panelActionError(undefined, "Native panel dragging is unavailable");
+        return;
+      }
+      void services.windowPort
+        .startPanelDragging(id)
+        .catch((reason: unknown) => panelActionError(reason, `Could not move ${id} panel`));
+    },
+    [panelActionError, services.windowPort],
+  );
+  const panelHide = useCallback(
+    (id: PanelId) => {
+      const next = false;
+      void (async () => {
+        try {
+          await services.windowPort?.setPanelVisible?.(id, next);
+          setPanelStates((current) => ({ ...current, [id]: { ...current[id], visible: next } }));
+        } catch (reason) {
+          panelActionError(reason, `Could not hide ${id} panel`);
+        }
+      })();
+    },
+    [panelActionError, services.windowPort],
+  );
+  const panelShow = useCallback(
+    (id: PanelId) => {
+      void (async () => {
+        try {
+          await services.windowPort?.setPanelVisible?.(id, true);
+          setPanelStates((current) => ({ ...current, [id]: { ...current[id], visible: true } }));
+        } catch (reason) {
+          panelActionError(reason, `Could not show ${id} panel`);
+        }
+      })();
+    },
+    [panelActionError, services.windowPort],
+  );
+  const panelCollapse = useCallback(
+    (id: PanelId) => {
+      const collapsed = !panelStates[id].collapsed;
+      void (async () => {
+        try {
+          await services.windowPort?.setPanelCollapsed?.(id, collapsed);
+          setPanelStates((current) => ({ ...current, [id]: { ...current[id], collapsed } }));
+        } catch (reason) {
+          panelActionError(reason, `Could not resize ${id} panel`);
+        }
+      })();
+    },
+    [panelActionError, panelStates, services.windowPort],
+  );
+  useEffect(() => {
+    if (viewMode !== "panels" || !services.windowPort?.loadLayout) return;
+    let active = true;
+    void services.windowPort
+      .loadLayout(distributedMonitor)
+      .then(async (result) => {
+        if (!active) return;
+        setPanelStates(
+          Object.fromEntries(
+            panelIds.map((id) => [
+              id,
+              {
+                visible: result.document.panels[id].visible,
+                collapsed: result.document.panels[id].collapsed,
+              },
+            ]),
+          ) as DistributedPanelStates,
+        );
+        await services.windowPort?.initialize?.(result.document);
+        await services.windowPort?.persistLayout?.(result.document);
+      })
+      .catch((reason: unknown) => {
+        if (active) panelActionError(reason, "Could not load panel layout");
+      });
+    return () => {
+      active = false;
+    };
+  }, [panelActionError, services.windowPort, viewMode]);
   const setInteractiveMode = useCallback(
     (interactive: boolean) => {
       void (async () => {
@@ -1452,7 +1873,11 @@ export function OverlayApp({
           failures.push(reason);
         }
         try {
-          await services.windowPort?.setInteractive?.(interactive);
+          if (services.windowPort?.setMode) {
+            await services.windowPort.setMode(interactive ? "edit" : "gameplay");
+          } else {
+            await services.windowPort?.setInteractive?.(interactive);
+          }
         } catch (reason) {
           failures.push(reason);
         }
@@ -1655,7 +2080,53 @@ export function OverlayApp({
       ) : null}
       {catalog.status === "ready" ? (
         <>
-          {viewMode !== "compact" ? (
+          {viewMode === "panels" ? (
+            <DistributedPanels
+              activePanel={panelId}
+              catalog={catalog}
+              candidateState={candidateState}
+              candidateResults={filteredResults.filter((result) => result.compatible)}
+              candidateCount={results.filter((result) => result.compatible).length}
+              locale={locale}
+              search={search}
+              expanded={expanded}
+              selectedGhostId={selectedGhostId}
+              timerState={timerState}
+              bpmState={bpmState}
+              settingsDocument={settingsDocument}
+              interactive={!settings.overlay.clickThrough}
+              panelStates={panelStates}
+              onPanelCollapse={panelCollapse}
+              onPanelHide={panelHide}
+              onPanelFocus={panelFocus}
+              onPanelDrag={panelDrag}
+              onShowPanel={panelShow}
+              onSearch={setSearch}
+              onCycle={cycle}
+              onToggleGhost={(id) =>
+                setExpanded((current) => {
+                  const next = new Set(current);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+              onSelectGhost={setSelectedGhostId}
+              onTimerStart={startTimer}
+              onTimerStop={stopTimer}
+              onTimerReset={resetTimer}
+              onBpmStart={startBpm}
+              onBpmTap={tapBpm}
+              onBpmStop={stopBpm}
+              onToggleMode={() => setInteractiveMode(!settings.overlay.clickThrough)}
+              onReset={reset}
+              onResetSettings={resetSettings}
+              onSettingsChange={persistSettings}
+              onToggleZeroEvidence={toggleZeroEvidence}
+              onObservation={addObservation}
+            />
+          ) : null}
+          {viewMode !== "compact" && viewMode !== "panels" ? (
             <nav className="panel-tabs" aria-label={t("nav.label")}>
               <button
                 type="button"
@@ -1697,10 +2168,10 @@ export function OverlayApp({
               </button>
             </nav>
           ) : null}
-          {viewMode === "compact" || panel === "hud" ? (
+          {viewMode !== "panels" && (viewMode === "compact" || panel === "hud") ? (
             <div className="hud-stage">{hud}</div>
           ) : null}
-          {viewMode === "full" && panel === "journal" ? (
+          {viewMode !== "panels" && viewMode === "full" && panel === "journal" ? (
             <div className="journal-layout">
               <aside>
                 <EvidencePanel
@@ -1789,17 +2260,17 @@ export function OverlayApp({
               </section>
             </div>
           ) : null}
-          {viewMode === "full" && panel === "maps" ? (
+          {viewMode !== "panels" && viewMode === "full" && panel === "maps" ? (
             <MapPanel maps={catalog.maps} locale={locale} />
           ) : null}
-          {viewMode === "full" && panel === "settings" ? (
+          {viewMode !== "panels" && viewMode === "full" && panel === "settings" ? (
             <SettingsPanel
               document={settingsDocument}
               onChange={persistSettings}
               onReset={resetSettings}
             />
           ) : null}
-          {viewMode === "full" && panel === "journal" ? (
+          {viewMode !== "panels" && viewMode === "full" && panel === "journal" ? (
             <div className="journal-hud">
               {hud}
               <button type="button" className="reset-layout" onClick={resetLayout}>
