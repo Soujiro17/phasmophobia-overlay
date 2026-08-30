@@ -10,7 +10,11 @@ import {
   type ShortcutBackend,
   type ShortcutBindingStore,
 } from "../../apps/desktop/src/native/shortcuts";
-import { createInteractionRescueSubscription } from "../../apps/desktop/src/App";
+import {
+  createInteractionRescueSubscription,
+  createPanelStateSubscription,
+} from "../../apps/desktop/src/App";
+import { PANEL_WINDOW_STATE_EVENT } from "../../apps/desktop/src/native/window";
 
 function mockBackend() {
   const registrations = new Map<string, () => void | Promise<void>>();
@@ -140,6 +144,27 @@ describe("global shortcut service seam", () => {
       unsubscribe,
     );
     expect(rescue).toHaveBeenCalledOnce();
+  });
+
+  it("subscribes every renderer to the authoritative panel state event", async () => {
+    const state = vi.fn();
+    const subscribe = vi.fn(async (event: string, handler: (payload: unknown) => void) => {
+      expect(event).toBe(PANEL_WINDOW_STATE_EVENT);
+      handler({
+        mode: "gameplay",
+        layout: null,
+        panels: {
+          evidence: { bounds: { x: 24, y: 24, width: 360, height: 420 }, visible: true, collapsed: false, alwaysOnTop: true },
+          timers: { bounds: { x: 1596, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+          bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
+          controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
+        },
+      });
+      return () => undefined;
+    });
+
+    await createPanelStateSubscription(subscribe)(state);
+    expect(state).toHaveBeenCalledWith(expect.objectContaining({ mode: "gameplay" }));
   });
 
   it("skips malformed and duplicate persisted bindings without partial restore failure", () => {

@@ -7,6 +7,7 @@ import {
   TauriPanelLayoutStore,
   TauriPanelWindowAdapter,
   WindowAdapterError,
+  type PanelWindowState,
   type Invoke,
   type PanelWindowAdapter,
 } from "../../apps/desktop/src/native/window";
@@ -255,6 +256,38 @@ describe("multi-panel native window seam", () => {
       "top:timers:false",
       "top:controls:false",
     ]);
+  });
+
+  it("converges independent renderer controllers from the authoritative final state", async () => {
+    const subscriptions = new Set<(state: PanelWindowState) => void>();
+    const subscribeState = async (handler: (state: PanelWindowState) => void) => {
+      subscriptions.add(handler);
+      return () => subscriptions.delete(handler);
+    };
+    const first = new PanelWindowController(mockPanelAdapter().adapter, undefined, subscribeState);
+    const second = new PanelWindowController(mockPanelAdapter().adapter, undefined, subscribeState);
+    const document = createDefaultLayout(monitor);
+    await first.initialize(document);
+    await second.initialize(document);
+    await first.subscribeState((state) => first.applyState(state));
+    await second.subscribeState((state) => second.applyState(state));
+
+    const finalDocument = createDefaultLayout(monitor);
+    finalDocument.panels.evidence.bounds = { ...rect, x: 640, y: 720 };
+    const state: PanelWindowState = {
+      mode: "edit",
+      layout: finalDocument,
+      panels: {
+        evidence: { bounds: finalDocument.panels.evidence.bounds, visible: true, collapsed: false, alwaysOnTop: true },
+        timers: { bounds: finalDocument.panels.timers.bounds, visible: true, collapsed: false, alwaysOnTop: true },
+        bpm: { bounds: finalDocument.panels.bpm.bounds, visible: true, collapsed: false, alwaysOnTop: true },
+        controls: { bounds: finalDocument.panels.controls.bounds, visible: true, collapsed: false, alwaysOnTop: true },
+      },
+    };
+    for (const listener of subscriptions) listener(state);
+
+    expect(second.getLayout()?.panels.evidence.bounds).toEqual({ ...rect, x: 640, y: 720 });
+    expect(second.getMode()).toBe("edit");
   });
 
   it("rejects non-boolean visibility without mutating native state", async () => {

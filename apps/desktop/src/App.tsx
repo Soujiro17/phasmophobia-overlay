@@ -8,9 +8,12 @@ import { createOfflineServices } from "./offline-services";
 import { INTERACTION_RESCUE_EVENT } from "./native/shortcuts";
 import {
   overlayWindowCommands,
+  PANEL_WINDOW_STATE_EVENT,
+  parsePanelWindowState,
   OverlayWindowController,
   TauriPanelLayoutStore,
   TauriPanelWindowAdapter,
+  type PanelWindowState,
 } from "./native/window";
 
 const isTauriRuntime = (): boolean =>
@@ -34,13 +37,29 @@ export const createInteractionRescueSubscription = (
   (handler: () => void): Promise<() => void> =>
     subscribe(INTERACTION_RESCUE_EVENT, handler);
 
+type PanelStateListener = (event: string, handler: (payload: unknown) => void) => Promise<() => void>;
+
+export const createPanelStateSubscription = (
+  subscribe: PanelStateListener = (event, handler) =>
+    listen(event, (message) => {
+      handler(message.payload);
+    }),
+) =>
+  (handler: (state: PanelWindowState) => void): Promise<() => void> =>
+    subscribe(PANEL_WINDOW_STATE_EVENT, (payload) => {
+      const state = parsePanelWindowState(payload);
+      if (state) handler(state);
+    });
+
 export function App() {
   const services = useMemo(() => createOfflineServices(), []);
   const windowController = useMemo(() => {
     if (!isTauriRuntime()) return undefined;
+    const stateSubscription = createPanelStateSubscription();
     return new OverlayWindowController(
       new TauriPanelWindowAdapter(invoke),
       new TauriPanelLayoutStore(invoke),
+      stateSubscription,
     );
   }, []);
   const interactionRescue = useMemo(

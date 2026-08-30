@@ -10,7 +10,12 @@ import { OfflineMapService } from "@phasmo/maps";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
-import { OverlayApp, type OverlayServices, type TimerRenderClock } from "@phasmo/ui";
+import {
+  OverlayApp,
+  type OverlayPanelState,
+  type OverlayServices,
+  type TimerRenderClock,
+} from "@phasmo/ui";
 
 class ManualRenderClock implements TimerRenderClock {
   private handler: (() => void) | undefined;
@@ -385,6 +390,53 @@ describe("S8 investigation renderer", () => {
       },
     );
     expect(startPanelDragging).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for native drag final state instead of persisting stale pre-drag bounds", async () => {
+    const startPanelDragging = vi.fn(async () => true);
+    const persistLayout = vi.fn(async () => undefined);
+    let publishState: ((state: OverlayPanelState) => void) | undefined;
+    const applyState = vi.fn();
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{
+          ...(await services()),
+          windowPort: {
+            startPanelDragging,
+            persistLayout,
+            applyState,
+            subscribeState: async (handler) => {
+              publishState = handler;
+              return () => undefined;
+            },
+          },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Move Evidence and candidates panel" }), {
+      button: 0,
+    });
+    await waitFor(() => expect(startPanelDragging).toHaveBeenCalledWith("evidence"));
+    expect(persistLayout).not.toHaveBeenCalled();
+
+    const finalBounds = { x: 640, y: 720, width: 360, height: 420 };
+    const finalState: OverlayPanelState = {
+      mode: "edit",
+      layout: null,
+      panels: {
+        evidence: { bounds: finalBounds, visible: false, collapsed: false, alwaysOnTop: true },
+        timers: { bounds: { x: 1596, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+        bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
+        controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
+      },
+    };
+    publishState?.(finalState);
+    await waitFor(() => {
+      expect(applyState).toHaveBeenCalledWith(finalState);
+      expect(screen.getByRole("button", { name: "Show evidence panel" })).toBeVisible();
+    });
   });
 
   it("shows recoverable panel errors instead of claiming a hide succeeded", async () => {

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl};
 
 const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue";
+const PANEL_WINDOW_STATE_EVENT: &str = "overlay-panel-state";
 const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
 const LAYOUT_FILE_NAME: &str = "layout-v2.json";
 const LAYOUT_BACKUP_NAME: &str = "layout-v2.json.bak";
@@ -131,6 +132,41 @@ struct PanelWindowLifecycle {
     create_lock: Mutex<()>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PanelRuntimeSnapshot {
+    bounds: PhysicalRect,
+    visible: bool,
+    collapsed: bool,
+    always_on_top: bool,
+    #[serde(skip)]
+    interactive: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PanelWindowStateSnapshot {
+    mode: String,
+    layout: Option<LayoutDocumentV2>,
+    panels: BTreeMap<String, PanelRuntimeSnapshot>,
+}
+
+struct PanelWindowState {
+    mode: Mutex<String>,
+    layout: Mutex<Option<LayoutDocumentV2>>,
+    panels: Mutex<BTreeMap<String, PanelRuntimeSnapshot>>,
+}
+
+impl Default for PanelWindowState {
+    fn default() -> Self {
+        Self {
+            mode: Mutex::new("edit".to_owned()),
+            layout: Mutex::new(None),
+            panels: Mutex::new(BTreeMap::new()),
+        }
+    }
+}
+
 fn validate_rect(rect: PhysicalRect, context: &str) -> Result<PhysicalRect, String> {
     let x = i64::from(rect.x);
     let y = i64::from(rect.y);
@@ -162,6 +198,119 @@ fn validate_monitor(monitor: &LayoutMonitor, context: &str) -> Result<(), String
         return Err(format!(
             "{context} DPI must be finite and between 48 and 768"
         ));
+    }
+    Ok(())
+}
+
+fn panel_state_snapshot(state: &PanelWindowState) -> Result<PanelWindowStateSnapshot, String> {
+    let mode = state
+        .mode
+        .lock()
+        .map_err(|_| "panel state mode is unavailable".to_owned())?
+        .clone();
+    let layout = state
+        .layout
+        .lock()
+        .map_err(|_| "panel state layout is unavailable".to_owned())?
+        .clone();
+    let panels = state
+        .panels
+        .lock()
+        .map_err(|_| "panel state panels are unavailable".to_owned())?
+        .clone();
+    Ok(PanelWindowStateSnapshot {
+        mode,
+        layout,
+        panels,
+    })
+}
+
+fn emit_panel_state<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    state: &PanelWindowState,
+) -> Result<(), String> {
+    let snapshot = panel_state_snapshot(state)?;
+    app.emit(PANEL_WINDOW_STATE_EVENT, snapshot)
+        .map_err(|error| format!("cannot synchronize panel state: {error}"))
+}
+
+fn update_panel_state<F>(state: &PanelWindowState, id: PanelId, update: F) -> Result<(), String>
+where
+    F: FnOnce(&mut PanelRuntimeSnapshot),
+{
+    let mut panels = state
+        .panels
+        .lock()
+        .map_err(|_| "panel state panels are unavailable".to_owned())?;
+    let panel = panels
+        .entry(id.as_str().to_owned())
+        .or_insert_with(|| PanelRuntimeSnapshot {
+            bounds: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+            },
+            visible: false,
+            collapsed: false,
+            always_on_top: true,
+            interactive: true,
+        });
+    update(panel);
+    Ok(())
+}
+
+fn recompute_mode(state: &PanelWindowState) -> Result<(), String> {
+    let panels = state
+        .panels
+        .lock()
+        .map_err(|_| "panel state panels are unavailable".to_owned())?;
+    let visible = panels.values().filter(|panel| panel.visible);
+    let mut any_visible = false;
+    let mut all_interactive = true;
+    let mut all_click_through = true;
+    for panel in visible {
+        any_visible = true;
+        all_interactive &= panel.interactive;
+        all_click_through &= !panel.interactive;
+    }
+    if any_visible && (all_interactive || all_click_through) {
+        let mut mode = state
+            .mode
+            .lock()
+            .map_err(|_| "panel state mode is unavailable".to_owned())?;
+        *mode = if all_interactive { "edit" } else { "gameplay" }.to_owned();
+    }
+    Ok(())
+}
+
+fn sync_layout_state(state: &PanelWindowState, document: LayoutDocumentV2) -> Result<(), String> {
+    {
+        let mut layout = state
+            .layout
+            .lock()
+            .map_err(|_| "panel state layout is unavailable".to_owned())?;
+        *layout = Some(document.clone());
+    }
+    let mut panels = state
+        .panels
+        .lock()
+        .map_err(|_| "panel state panels are unavailable".to_owned())?;
+    for id in PANEL_IDS {
+        if let Some(panel) = document.panels.get(id) {
+            let runtime = panels
+                .entry(id.to_owned())
+                .or_insert_with(|| PanelRuntimeSnapshot {
+                    bounds: panel.bounds,
+                    visible: panel.visible,
+                    collapsed: panel.collapsed,
+                    always_on_top: true,
+                    interactive: true,
+                });
+            runtime.bounds = panel.bounds;
+            runtime.visible = panel.visible;
+            runtime.collapsed = panel.collapsed;
+        }
     }
     Ok(())
 }
@@ -256,6 +405,72 @@ fn panel_window<R: tauri::Runtime>(
         .ok_or_else(|| format!("{} window is not available; create it first", id.as_str()))
 }
 
+fn panel_id_from_label(label: &str) -> Option<PanelId> {
+    PanelId::all().into_iter().find(|id| id.label() == label)
+}
+
+fn handle_panel_moved<R: tauri::Runtime>(
+    window: &tauri::Window<R>,
+    position: PhysicalPosition<i32>,
+) {
+    let Some(id) = panel_id_from_label(window.label()) else {
+        return;
+    };
+    let app = window.app_handle();
+    let state = app.state::<PanelWindowState>();
+    let updated = {
+        let Ok(mut layout) = state.layout.lock() else {
+            eprintln!(
+                "Panel layout state is unavailable while moving {}",
+                id.as_str()
+            );
+            return;
+        };
+        let Some(document) = layout.as_mut() else {
+            return;
+        };
+        apply_moved_position(document, id, position)
+    };
+    if let Err(error) = write_layout_document(app, &updated) {
+        eprintln!(
+            "Could not persist final {} panel bounds: {error}",
+            id.as_str()
+        );
+        return;
+    }
+    if let Err(error) = sync_layout_state(&state, updated) {
+        eprintln!(
+            "Could not synchronize final {} panel bounds: {error}",
+            id.as_str()
+        );
+        return;
+    }
+    if let Err(error) = emit_panel_state(app, &state) {
+        eprintln!("Could not emit final {} panel bounds: {error}", id.as_str());
+    }
+}
+
+fn apply_moved_position(
+    document: &mut LayoutDocumentV2,
+    id: PanelId,
+    position: PhysicalPosition<i32>,
+) -> LayoutDocumentV2 {
+    if let Some(panel) = document.panels.get_mut(id.as_str()) {
+        let dx = position.x - panel.bounds.x;
+        let dy = position.y - panel.bounds.y;
+        panel.bounds.x = position.x;
+        panel.bounds.y = position.y;
+        if panel.collapsed {
+            panel.expanded_bounds.x += dx;
+            panel.expanded_bounds.y += dy;
+        } else {
+            panel.expanded_bounds.x = position.x;
+            panel.expanded_bounds.y = position.y;
+        }
+    }
+    document.clone()
+}
+
 fn apply_bounds<R: tauri::Runtime>(
     window: &tauri::WebviewWindow<R>,
     rect: PhysicalRect,
@@ -318,9 +533,11 @@ fn create_panel_if_missing<R: tauri::Runtime>(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn panel_create(
     app: AppHandle,
     lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
     id: String,
     x: i32,
     y: i32,
@@ -342,29 +559,63 @@ fn panel_create(
             height,
         },
     )?;
-    Ok(())
+    update_panel_state(&state, id, |panel| {
+        panel.bounds = PhysicalRect {
+            x,
+            y,
+            width,
+            height,
+        };
+    })?;
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
-fn panel_show(app: AppHandle, id: String) -> Result<(), String> {
+fn panel_show(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+) -> Result<(), String> {
     let id = PanelId::parse(&id)?;
     panel_window(&app, id)?.show().map_err(|error| {
         format!(
             "cannot show {} panel; verify its native window exists: {error}",
             id.as_str()
         )
-    })
+    })?;
+    update_panel_state(&state, id, |panel| panel.visible = true)?;
+    if let Ok(mut layout) = state.layout.lock() {
+        if let Some(document) = layout.as_mut() {
+            if let Some(panel) = document.panels.get_mut(id.as_str()) {
+                panel.visible = true;
+            }
+        }
+    }
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
-fn panel_hide(app: AppHandle, id: String) -> Result<(), String> {
+fn panel_hide(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+) -> Result<(), String> {
     let id = PanelId::parse(&id)?;
     panel_window(&app, id)?.hide().map_err(|error| {
         format!(
             "cannot hide {} panel; verify its native window exists: {error}",
             id.as_str()
         )
-    })
+    })?;
+    update_panel_state(&state, id, |panel| panel.visible = false)?;
+    if let Ok(mut layout) = state.layout.lock() {
+        if let Some(document) = layout.as_mut() {
+            if let Some(panel) = document.panels.get_mut(id.as_str()) {
+                panel.visible = false;
+            }
+        }
+    }
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
@@ -381,6 +632,7 @@ fn panel_destroy(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 fn panel_set_bounds(
     app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
     id: String,
     x: i32,
     y: i32,
@@ -397,11 +649,33 @@ fn panel_set_bounds(
         },
         "panel bounds",
     )?;
-    apply_bounds(&panel_window(&app, id)?, rect)
+    apply_bounds(&panel_window(&app, id)?, rect)?;
+    update_panel_state(&state, id, |panel| panel.bounds = rect)?;
+    if let Ok(mut layout) = state.layout.lock() {
+        if let Some(document) = layout.as_mut() {
+            if let Some(panel) = document.panels.get_mut(id.as_str()) {
+                let dx = rect.x - panel.bounds.x;
+                let dy = rect.y - panel.bounds.y;
+                panel.bounds = rect;
+                if panel.collapsed {
+                    panel.expanded_bounds.x += dx;
+                    panel.expanded_bounds.y += dy;
+                } else {
+                    panel.expanded_bounds = rect;
+                }
+            }
+        }
+    }
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
-fn panel_set_interactive(app: AppHandle, id: String, interactive: bool) -> Result<(), String> {
+fn panel_set_interactive(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+    interactive: bool,
+) -> Result<(), String> {
     let id = PanelId::parse(&id)?;
     panel_window(&app, id)?
         .set_ignore_cursor_events(!interactive)
@@ -410,15 +684,25 @@ fn panel_set_interactive(app: AppHandle, id: String, interactive: bool) -> Resul
                 "cannot set {} panel interaction to {interactive}; native click-through failed: {error}",
                 id.as_str()
             )
-        })
+        })?;
+    update_panel_state(&state, id, |panel| panel.interactive = interactive)?;
+    recompute_mode(&state)?;
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
-fn panel_set_always_on_top(app: AppHandle, id: String, value: bool) -> Result<(), String> {
+fn panel_set_always_on_top(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+    value: bool,
+) -> Result<(), String> {
     let id = PanelId::parse(&id)?;
     panel_window(&app, id)?
         .set_always_on_top(value)
-        .map_err(|error| format!("cannot set {} panel z-order: {error}", id.as_str()))
+        .map_err(|error| format!("cannot set {} panel z-order: {error}", id.as_str()))?;
+    update_panel_state(&state, id, |panel| panel.always_on_top = value)?;
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
@@ -452,32 +736,18 @@ fn panel_get_monitors(app: AppHandle) -> Result<Vec<LayoutMonitor>, String> {
     current_monitors(&app)
 }
 
-#[tauri::command]
-fn panel_layout_read(app: AppHandle) -> Result<Option<LayoutDocumentV2>, String> {
-    let path = layout_path(&app, LAYOUT_FILE_NAME)?;
-    if !path.exists() {
-        return Ok(None);
-    }
-    let bytes = fs::read(&path).map_err(|error| format!("cannot read panel layout: {error}"))?;
-    let document: LayoutDocumentV2 = serde_json::from_slice(&bytes).map_err(|error| {
-        format!(
-            "panel layout is invalid JSON or has unknown fields; reset layout and retry: {error}"
-        )
-    })?;
-    validate_layout(document).map(Some)
-}
-
-#[tauri::command]
-fn panel_layout_write(app: AppHandle, document: LayoutDocumentV2) -> Result<(), String> {
-    let document = validate_layout(document)?;
-    let directory = layout_path(&app, LAYOUT_FILE_NAME)?
+fn write_layout_document<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    document: &LayoutDocumentV2,
+) -> Result<(), String> {
+    let directory = layout_path(app, LAYOUT_FILE_NAME)?
         .parent()
         .map(PathBuf::from)
         .ok_or_else(|| "cannot resolve panel layout directory".to_owned())?;
     let path = directory.join(LAYOUT_FILE_NAME);
     let backup = directory.join(LAYOUT_BACKUP_NAME);
     let temporary = directory.join(LAYOUT_TEMP_NAME);
-    let bytes = serde_json::to_vec_pretty(&document)
+    let bytes = serde_json::to_vec_pretty(document)
         .map_err(|error| format!("cannot encode panel layout: {error}"))?;
     fs::write(&temporary, bytes).map_err(|error| format!("cannot stage panel layout: {error}"))?;
     if path.exists() {
@@ -498,7 +768,44 @@ fn panel_layout_write(app: AppHandle, document: LayoutDocumentV2) -> Result<(), 
 }
 
 #[tauri::command]
-fn panel_layout_reset(app: AppHandle) -> Result<(), String> {
+fn panel_layout_read(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+) -> Result<Option<LayoutDocumentV2>, String> {
+    let path = layout_path(&app, LAYOUT_FILE_NAME)?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    let bytes = fs::read(&path).map_err(|error| format!("cannot read panel layout: {error}"))?;
+    let document: LayoutDocumentV2 = serde_json::from_slice(&bytes).map_err(|error| {
+        format!(
+            "panel layout is invalid JSON or has unknown fields; reset layout and retry: {error}"
+        )
+    })?;
+    let document = validate_layout(document)?;
+    sync_layout_state(&state, document.clone())?;
+    emit_panel_state(&app, &state)?;
+    Ok(Some(document))
+}
+
+#[tauri::command]
+fn panel_layout_write(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+    document: LayoutDocumentV2,
+) -> Result<(), String> {
+    let document = validate_layout(document)?;
+    write_layout_document(&app, &document)?;
+    sync_layout_state(&state, document)?;
+    emit_panel_state(&app, &state)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn panel_layout_reset(
+    app: AppHandle,
+    state: tauri::State<'_, PanelWindowState>,
+) -> Result<(), String> {
     let path = layout_path(&app, LAYOUT_FILE_NAME)?;
     let backup = layout_path(&app, LAYOUT_BACKUP_NAME)?;
     if path.exists() {
@@ -509,7 +816,14 @@ fn panel_layout_reset(app: AppHandle) -> Result<(), String> {
         fs::rename(&path, &backup)
             .map_err(|error| format!("cannot back up reset panel layout: {error}"))?;
     }
-    Ok(())
+    {
+        let mut layout = state
+            .layout
+            .lock()
+            .map_err(|_| "panel state layout is unavailable".to_owned())?;
+        *layout = None;
+    }
+    emit_panel_state(&app, &state)
 }
 
 /// Returns an actionable rescue registration failure without making startup depend on
@@ -570,6 +884,15 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
                     if let Some(window) = app.get_webview_window(&label) {
                         let _ = window.set_always_on_top(true);
                         let _ = window.set_focus();
+                        if let Ok(id) =
+                            PanelId::parse(label.strip_prefix("panel-").unwrap_or(&label))
+                        {
+                            let state = app.state::<PanelWindowState>();
+                            let _ = update_panel_state(&state, id, |panel| {
+                                panel.always_on_top = true;
+                            });
+                            let _ = emit_panel_state(app, &state);
+                        }
                     }
                 }
                 let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
@@ -611,32 +934,39 @@ fn test_harness_scenario(name: String) -> Result<String, String> {
 }
 
 fn main() {
-    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
-        panel_create,
-        panel_show,
-        panel_hide,
-        panel_destroy,
-        panel_set_bounds,
-        panel_set_interactive,
-        panel_set_always_on_top,
-        panel_focus,
-        panel_start_dragging,
-        panel_get_monitors,
-        panel_layout_read,
-        panel_layout_write,
-        panel_layout_reset,
-        overlay_get_interaction_rescue_status,
-        #[cfg(feature = "test-harness")]
-        test_harness_state,
-        #[cfg(feature = "test-harness")]
-        test_harness_scenario,
-    ]);
+    let builder = tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Moved(position) = event {
+                handle_panel_moved(window, *position);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            panel_create,
+            panel_show,
+            panel_hide,
+            panel_destroy,
+            panel_set_bounds,
+            panel_set_interactive,
+            panel_set_always_on_top,
+            panel_focus,
+            panel_start_dragging,
+            panel_get_monitors,
+            panel_layout_read,
+            panel_layout_write,
+            panel_layout_reset,
+            overlay_get_interaction_rescue_status,
+            #[cfg(feature = "test-harness")]
+            test_harness_state,
+            #[cfg(feature = "test-harness")]
+            test_harness_scenario,
+        ]);
 
     builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             app.manage(InteractionRescueRegistration::default());
             app.manage(PanelWindowLifecycle::default());
+            app.manage(PanelWindowState::default());
             // The controller is intentionally hidden and 1x1. It owns shared IPC and
             // shortcut state but must never become a fifth overlay hit surface.
             if let Some(window) = app.get_webview_window("main") {
@@ -921,6 +1251,58 @@ mod tests {
             assert_eq!(window["skipTaskbar"], true);
             assert_eq!(window["shadow"], false);
         }
+    }
+
+    #[test]
+    fn moved_panel_position_updates_final_and_expanded_bounds() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let panel = |id: &str| PanelLayout {
+            id: id.into(),
+            visible: true,
+            collapsed: id == "controls",
+            bounds: PhysicalRect {
+                x: 100,
+                y: 200,
+                width: 320,
+                height: if id == "controls" { 32 } else { 160 },
+            },
+            expanded_bounds: PhysicalRect {
+                x: 100,
+                y: 200,
+                width: 320,
+                height: 160,
+            },
+            z_index: 0,
+        };
+        let mut document = LayoutDocumentV2 {
+            schema_version: 2,
+            monitor,
+            panels: PANEL_IDS
+                .into_iter()
+                .map(|id| (id.into(), panel(id)))
+                .collect(),
+        };
+
+        let moved = apply_moved_position(
+            &mut document,
+            PanelId::Controls,
+            PhysicalPosition::new(640, 720),
+        );
+
+        assert_eq!(moved.panels["controls"].bounds.x, 640);
+        assert_eq!(moved.panels["controls"].bounds.y, 720);
+        assert_eq!(moved.panels["controls"].expanded_bounds.x, 640);
+        assert_eq!(moved.panels["controls"].expanded_bounds.y, 720);
+        assert_eq!(moved.panels["evidence"].bounds.x, 100);
     }
 
     #[test]

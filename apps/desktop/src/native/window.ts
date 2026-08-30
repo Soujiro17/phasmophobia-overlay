@@ -34,7 +34,29 @@ export const panelWindowCommands = {
   getInteractionRescueStatus: "overlay_get_interaction_rescue_status",
 } as const;
 
+export const PANEL_WINDOW_STATE_EVENT = "overlay-panel-state" as const;
+
 export type Invoke = <T>(command: string, args?: Readonly<Record<string, unknown>>) => Promise<T>;
+
+export type PanelWindowState = Readonly<{
+  mode: OverlayMode;
+  layout: LayoutDocumentV2 | null;
+  panels: Readonly<
+    Record<
+      PanelId,
+      Readonly<{
+        bounds: PhysicalRect;
+        visible: boolean;
+        collapsed: boolean;
+        alwaysOnTop: boolean;
+      }>
+    >
+  >;
+}>;
+
+export type PanelWindowStateSubscription = (
+  handler: (state: PanelWindowState) => void,
+) => Promise<() => void>;
 
 export class WindowAdapterError extends Error {
   readonly code = "WINDOW_ADAPTER_ERROR" as const;
@@ -75,6 +97,47 @@ const payloadJson = (payload: unknown): unknown => {
     return payload;
   }
 };
+
+export function parsePanelWindowState(payload: unknown): PanelWindowState | null {
+  const parsed = payloadJson(payload);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const value = parsed as { mode?: unknown; layout?: unknown; panels?: unknown };
+  if (value.mode !== "edit" && value.mode !== "gameplay") return null;
+  const layoutResult =
+    value.layout === null || value.layout === undefined
+      ? { success: true as const, data: null }
+      : layoutDocumentV2Schema.safeParse(value.layout);
+  if (!layoutResult.success) return null;
+  if (typeof value.panels !== "object" || value.panels === null || Array.isArray(value.panels))
+    return null;
+  const rawPanels = value.panels as Record<string, unknown>;
+  const panels = {} as Record<PanelId, PanelWindowState["panels"][PanelId]>;
+  for (const id of panelIds) {
+    const raw = rawPanels[id];
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+    const panel = raw as Record<string, unknown>;
+    let bounds: PhysicalRect;
+    try {
+      bounds = assertPhysicalRect(panel.bounds);
+    } catch {
+      return null;
+    }
+    if (
+      typeof panel.visible !== "boolean" ||
+      typeof panel.collapsed !== "boolean" ||
+      typeof panel.alwaysOnTop !== "boolean"
+    )
+      return null;
+    panels[id] = {
+      bounds,
+      visible: panel.visible,
+      collapsed: panel.collapsed,
+      alwaysOnTop: panel.alwaysOnTop,
+    };
+  }
+  if (Object.keys(rawPanels).some((id) => !panelIds.includes(id as PanelId))) return null;
+  return { mode: value.mode, layout: layoutResult.data, panels };
+}
 
 const callError = (operation: string, error: unknown): WindowAdapterError => {
   if (error instanceof WindowAdapterError) return error;
@@ -253,11 +316,15 @@ export class PanelWindowController {
   private mode: OverlayMode = "edit";
   private layout: LayoutDocumentV2 | null = null;
   private lastError: WindowAdapterError | null = null;
+  private readonly stateSubscription: PanelWindowStateSubscription | undefined;
 
   constructor(
     private readonly adapter: PanelWindowAdapter,
     private readonly layoutStore?: TauriPanelLayoutStore,
-  ) {}
+    stateSubscription?: PanelWindowStateSubscription,
+  ) {
+    this.stateSubscription = stateSubscription;
+  }
 
   getMode(): OverlayMode {
     return this.mode;
@@ -269,6 +336,17 @@ export class PanelWindowController {
 
   getLayout(): LayoutDocumentV2 | null {
     return this.layout;
+  }
+
+  /** Apply the native authoritative snapshot received by every renderer. */
+  applyState(state: PanelWindowState): void {
+    this.mode = state.mode;
+    this.layout = state.layout;
+    this.lastError = null;
+  }
+
+  subscribeState(handler: (state: PanelWindowState) => void): Promise<() => void> {
+    return this.stateSubscription?.(handler) ?? Promise.resolve(() => undefined);
   }
 
   private async operation<T>(label: string, action: () => Promise<T>): Promise<T> {

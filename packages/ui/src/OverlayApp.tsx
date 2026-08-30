@@ -53,7 +53,25 @@ export interface OverlayWindowPort {
   loadLayout?(monitor: MonitorContext): Promise<LayoutReadResult>;
   persistLayout?(document: LayoutDocumentV2): Promise<void>;
   resetLayout?(monitor: MonitorContext): Promise<LayoutDocumentV2>;
+  applyState?(state: OverlayPanelState): void;
+  subscribeState?(handler: (state: OverlayPanelState) => void): Promise<() => void>;
 }
+
+export type OverlayPanelState = Readonly<{
+  mode: OverlayMode;
+  layout: LayoutDocumentV2 | null;
+  panels: Readonly<
+    Record<
+      PanelId,
+      Readonly<{
+        bounds: LayoutDocumentV2["panels"][PanelId]["bounds"];
+        visible: boolean;
+        collapsed: boolean;
+        alwaysOnTop: boolean;
+      }>
+    >
+  >;
+}>;
 
 export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
 export type InteractionRescueStatusCheck = () => Promise<void>;
@@ -1513,6 +1531,41 @@ export function OverlayApp({
   }, [locale, settings.overlay.opacity, settings.overlay.position, settings.overlay.scale]);
 
   useEffect(() => {
+    const windowPort = services.windowPort;
+    if (!windowPort?.subscribeState) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void windowPort
+      .subscribeState((state) => {
+        if (!active) return;
+        windowPort.applyState?.(state);
+        setPanelMode(state.mode);
+        setPanelStates(
+          Object.fromEntries(
+            panelIds.map((id) => [
+              id,
+              { visible: state.panels[id].visible, collapsed: state.panels[id].collapsed },
+            ]),
+          ) as DistributedPanelStates,
+        );
+      })
+      .then((cleanup) => {
+        if (active) unsubscribe = cleanup;
+        else cleanup();
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setPanelActionError(
+            `Panel state synchronization unavailable: ${reason instanceof Error ? reason.message : String(reason)}`,
+          );
+      });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [services.windowPort]);
+
+  useEffect(() => {
     // Native panel controllers apply the safe edit-mode baseline as part of
     // their all-panels initialization. Calling the fan-out methods here would
     // race that lifecycle while the remaining panel windows are still being
@@ -1883,10 +1936,9 @@ export function OverlayApp({
       }
       void services.windowPort
         .startPanelDragging(id)
-        .then(() => persistPanelLayout())
         .catch((reason: unknown) => panelError(reason, `Unable to move ${id} panel`));
     },
-    [panelError, panelMode, persistPanelLayout, services.windowPort],
+    [panelError, panelMode, services.windowPort],
   );
   const panelCollapse = useCallback(
     (id: PanelId) => {
