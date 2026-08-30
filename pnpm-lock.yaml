@@ -114,7 +114,14 @@ importers:
 
   packages/bpm: {}
 
-  packages/candidate-engine: {}
+  packages/candidate-engine:
+    dependencies:
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
+      zod:
+        specifier: ^4.5.4
+        version: 4.5.4
 
   packages/data:
     dependencies:
