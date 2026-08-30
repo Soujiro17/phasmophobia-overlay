@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
@@ -113,6 +113,45 @@ describe("S8 investigation renderer", () => {
 
     await waitFor(() => expect(setInteractive).toHaveBeenLastCalledWith(true));
     expect(screen.getByRole("button", { name: "Overlay mode" })).toBeVisible();
+  });
+
+  it("restores pointer input through the native rescue subscription and moves by the drag handle", async () => {
+    const setInteractive = vi.fn(async () => undefined);
+    const startDragging = vi.fn(async () => undefined);
+    let rescue: (() => void) | undefined;
+    render(
+      <OverlayApp
+        initialViewMode="compact"
+        services={{
+          ...(await services()),
+          windowPort: { setInteractive, startDragging },
+          interactionRescue: async (handler) => {
+            rescue = handler;
+            return () => undefined;
+          },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Compact HUD" });
+    rescue?.();
+    await waitFor(() => expect(setInteractive).toHaveBeenLastCalledWith(true));
+
+    const handle = screen.getByRole("button", { name: "Move overlay window" });
+    fireEvent.pointerDown(handle, { button: 0, clientX: 12, clientY: 12 });
+    await waitFor(() => expect(startDragging).toHaveBeenCalledOnce());
+  });
+
+  it("keeps compact HUD controls inside its responsive stage", async () => {
+    render(<OverlayApp initialViewMode="compact" services={await services()} />);
+    const hud = within(await screen.findByRole("region", { name: "Compact HUD" }));
+    expect(
+      screen.getByRole("region", { name: "Compact HUD" }).closest(".hud-stage"),
+    ).not.toBeNull();
+    expect(hud.getByRole("button", { name: "Move overlay window" })).toBeVisible();
+    expect(hud.getByRole("button", { name: "Start Hunt" })).toBeVisible();
+    expect(hud.getByRole("button", { name: "Start Incense" })).toBeVisible();
+    expect(hud.getByRole("button", { name: "Start Cooldown" })).toBeVisible();
+    expect(hud.getByRole("button", { name: "Start BPM" })).toBeVisible();
   });
 
   it("supports journal search, selection, expansion, and reset", async () => {

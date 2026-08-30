@@ -7,6 +7,14 @@ Phasmophobia installed, then attach screenshots/video/logs and tester/date.
 Environment (required): Windows version: ______ Phasmophobia version: ______  
 Display/GPU/DPI: ______ Overlay build/commit: ______ Tester/date: ______
 
+Recovery and drag procedure: launch with `pnpm tauri dev`, focus Phasmophobia,
+press `Ctrl+Shift+I` to rescue pointer interaction, click `Drag to move` and
+reposition the borderless window, then click `Overlay mode` to return
+click-through. Repeat the rescue shortcut and click a HUD control to verify it
+is reversible; `Escape` is only a renderer-local fallback when the overlay owns
+keyboard focus. If another application owns `Ctrl+Shift+I`, startup continues
+but the shortcut is unavailable and the registration error must be recorded.
+
 | Trace ID | Scenario                          | Expected observation                              | Actual observation | Result (`NOT_RUN`/`PASS`/`FAIL`) | Evidence path |
 | -------- | --------------------------------- | ------------------------------------------------- | ------------------ | -------------------------------- | ------------- |
 | TR-431   | Always-on-top over Phasmophobia   | Overlay remains above the game                    |                    | NOT_RUN                          |               |

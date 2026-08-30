@@ -25,6 +25,7 @@ window starts in the compact HUD view.
 | Click-through      | `overlay_set_click_through`                       | `tests/native/window-manager.test.ts`                        |
 | Opacity            | `overlay_set_opacity` → `overlay-opacity-changed` | `tests/native/window-manager.test.ts`; Rust validation tests |
 | Position/reset     | `overlay_set_position` / `overlay_reset_position` | `tests/native/window-manager.test.ts`                        |
+| Borderless drag    | `overlay_start_dragging`                          | `tests/native/window-manager.test.ts`; Windows manual check  |
 
 Tauri 2 has no cross-platform native opacity setter in this baseline. The
 validated opacity command emits an event so the renderer can apply CSS opacity;
@@ -46,8 +47,14 @@ coupling the domain-facing code to a Tauri tray implementation. The baseline
 does not enable a tray plugin or claim a rendered tray icon; a later native
 integration can supply the adapter and dispose the returned subscription.
 The compact HUD provides an Escape keyboard route and an explicit mode button
-for restoring edit interaction; global/tray escape behavior remains an
-external manual gate until a native shortcut/tray backend is supplied.
+for restoring edit interaction. Because click-through also prevents the
+overlay from receiving Escape, the desktop shell registers exactly one scoped
+rescue shortcut: `Ctrl+Shift+I`. It is registered through Tauri's
+global-shortcut plugin, restores pointer events and focus, and emits
+`overlay-interaction-rescue` so the renderer updates its mode state.
+Registration errors (for example, another application already owning the
+shortcut) are logged and do not prevent the overlay from starting. No
+arbitrary global hook is installed.
 
 The service normalizes shortcut strings to trimmed uppercase, rejects empty
 values, detects duplicate assignments before touching the backend, registers a
@@ -60,9 +67,31 @@ untouched when remapping fails.
 The `main` window is explicitly configured as borderless (`decorations: false`),
 transparent, always-on-top, and resizable. The Rust command list is registered in
 `apps/desktop/src-tauri/src/main.rs`; the command handlers are deliberately
-small adapters around Tauri's window API. No OS-wide shortcut registrar is
-claimed by this slice: downstream integration may add one through the mockable
-`ShortcutBackend` and connect its tray reset item through `OverlayTrayAdapter`.
+small adapters around Tauri's window API. `overlay_start_dragging` delegates to
+the native Tauri drag operation. The rescue shortcut is best-effort: Windows or
+another application may reserve the combination, in which case startup
+continues and the registration error is logged.
+
+## Manual Windows procedure
+
+Run `pnpm tauri dev` on Windows, then start Phasmophobia in a supported
+borderless/windowed mode. Confirm the compact HUD is visible above the game.
+
+1. Press `Ctrl+Shift+I` while the game is focused. This restores overlay pointer
+   input and focus without game process access.
+2. Click the visible `Drag to move` handle and drag the borderless overlay to a
+   new location. Confirm the native window moves with the pointer.
+3. Click `Overlay mode`; confirm the HUD stops intercepting game mouse input.
+4. Press `Ctrl+Shift+I` again and confirm controls are clickable. Pressing
+   `Escape` while the overlay has focus is an additional renderer-local route.
+5. At 420x240 and at a narrower test window, verify the HUD's own scroll area
+   reaches all timer/BPM controls and devtools report no document/body
+   horizontal or vertical overflow.
+
+Record Windows version/build, display scale, game display mode, shortcut result,
+drag result, and any registration error. Do not mark manual certification rows
+PASS from automated tests; this repository cannot self-certify Windows, focus,
+DPI transforms, or Phasmophobia compatibility.
 
 ## Traceability evidence
 

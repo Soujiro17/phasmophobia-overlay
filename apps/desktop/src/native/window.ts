@@ -4,6 +4,7 @@ export const overlayWindowCommands = {
   hide: "overlay_hide",
   setAlwaysOnTop: "overlay_set_always_on_top",
   setClickThrough: "overlay_set_click_through",
+  startDragging: "overlay_start_dragging",
   setOpacity: "overlay_set_opacity",
   setPosition: "overlay_set_position",
   resetPosition: "overlay_reset_position",
@@ -18,6 +19,7 @@ export interface OverlayWindowAdapter {
   hide(): Promise<void>;
   setAlwaysOnTop(value: boolean): Promise<void>;
   setClickThrough(value: boolean): Promise<void>;
+  startDragging(): Promise<void>;
   setOpacity(value: number): Promise<void>;
 }
 
@@ -67,6 +69,10 @@ export class TauriOverlayWindowAdapter implements OverlayWindowAdapter, OverlayP
 
   setClickThrough(value: boolean): Promise<void> {
     return this.invoke<void>(overlayWindowCommands.setClickThrough, { value });
+  }
+
+  startDragging(): Promise<void> {
+    return this.invoke<void>(overlayWindowCommands.startDragging);
   }
 
   setOpacity(value: number): Promise<void> {
@@ -135,6 +141,10 @@ export class OverlayWindowController {
     const nextClickThrough = !interactive;
     await this.adapter.setClickThrough(nextClickThrough);
     this.clickThrough = nextClickThrough;
+  }
+
+  async startDragging(): Promise<void> {
+    await this.adapter.startDragging();
   }
 
   async setAlwaysOnTop(value: boolean): Promise<void> {

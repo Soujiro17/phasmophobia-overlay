@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { OverlayApp } from "@phasmo/ui";
 import { createOfflineServices } from "./offline-services";
+import { INTERACTION_RESCUE_EVENT } from "./native/shortcuts";
 import { OverlayWindowController, TauriOverlayWindowAdapter } from "./native/window";
 
 const isTauriRuntime = (): boolean =>
@@ -13,6 +15,13 @@ export function App() {
   const windowController = useMemo(() => {
     if (!isTauriRuntime()) return undefined;
     return new OverlayWindowController(new TauriOverlayWindowAdapter(invoke));
+  }, []);
+  const interactionRescue = useMemo(() => {
+    if (!isTauriRuntime()) return undefined;
+    return (handler: () => void) =>
+      listen(INTERACTION_RESCUE_EVENT, () => {
+        handler();
+      });
   }, []);
   const [candidateEngine, setCandidateEngine] = useState<CandidateEngine | null>(null);
 
@@ -44,6 +53,7 @@ export function App() {
         ...services,
         candidateEngine,
         ...(windowController ? { windowPort: windowController } : {}),
+        ...(interactionRescue ? { interactionRescue } : {}),
       }}
       initialViewMode="compact"
     />

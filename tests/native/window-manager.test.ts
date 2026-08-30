@@ -19,6 +19,7 @@ function mockAdapter() {
   const hide = vi.fn<() => Promise<void>>(async () => undefined);
   const setAlwaysOnTop = vi.fn<(value: boolean) => Promise<void>>(async () => undefined);
   const setClickThrough = vi.fn<(value: boolean) => Promise<void>>(async () => undefined);
+  const startDragging = vi.fn<() => Promise<void>>(async () => undefined);
   const setOpacity = vi.fn<(value: number) => Promise<void>>(async () => undefined);
   const setPosition = vi.fn<(position: OverlayPosition) => Promise<void>>(async () => undefined);
   const resetPosition = vi.fn<() => Promise<void>>(async () => undefined);
@@ -27,6 +28,7 @@ function mockAdapter() {
     hide,
     setAlwaysOnTop,
     setClickThrough,
+    startDragging,
     setOpacity,
     setPosition,
     resetPosition,
@@ -53,6 +55,7 @@ describe("Tauri overlay window seam", () => {
     await adapter.hide();
     await adapter.setAlwaysOnTop(true);
     await adapter.setClickThrough(false);
+    await adapter.startDragging();
     await adapter.setOpacity(0.75);
     await adapter.setPosition({ x: 10.4, y: -20.6 });
     await adapter.resetPosition();
@@ -62,6 +65,7 @@ describe("Tauri overlay window seam", () => {
       { command: overlayWindowCommands.hide, args: undefined },
       { command: overlayWindowCommands.setAlwaysOnTop, args: { value: true } },
       { command: overlayWindowCommands.setClickThrough, args: { value: false } },
+      { command: overlayWindowCommands.startDragging, args: undefined },
       { command: overlayWindowCommands.setOpacity, args: { value: 0.75 } },
       { command: overlayWindowCommands.setPosition, args: { x: 10, y: -21 } },
       { command: overlayWindowCommands.resetPosition, args: undefined },

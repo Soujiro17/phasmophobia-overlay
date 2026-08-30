@@ -14,9 +14,17 @@
 * {
   box-sizing: border-box;
 }
+html,
+body,
+#root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
 body {
   margin: 0;
-  min-width: 320px;
   background: transparent;
 }
 button,
@@ -91,26 +99,35 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 .overlay-app {
-  min-height: 100vh;
+  width: 100%;
+  height: 100vh;
+  min-width: 0;
+  min-height: 0;
   padding: 28px clamp(16px, 4vw, 56px) 48px;
   max-width: 1600px;
   margin: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .overlay-app.mode-compact {
-  min-height: 0;
-  width: max-content;
+  height: 100%;
   max-width: 100vw;
   padding: 8px;
   margin: 0;
+  overflow: hidden;
 }
 .overlay-app.mode-compact .hud-stage {
-  width: min(420px, calc(100vw - 16px));
+  width: 100%;
+  max-width: 100%;
 }
 .overlay-app.mode-compact .hud-panel {
   margin: 0;
+  max-height: calc(100vh - 16px);
   border-color: #72e6ba88;
   background: #0d1117cc;
   box-shadow: 0 8px 28px #00000055;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .settings-panel {
   max-width: 920px;
@@ -183,6 +200,7 @@ summary:focus-visible {
   gap: 16px;
 }
 .app-header {
+  flex-wrap: wrap;
   border-bottom: 1px solid #2b3942;
   padding-bottom: 22px;
 }
@@ -522,7 +540,9 @@ select {
 .hud-stage {
   display: grid;
   place-items: center;
-  min-height: 60vh;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
 }
 .journal-hud {
   display: grid;
@@ -532,23 +552,52 @@ select {
 }
 .hud-panel {
   width: min(100%, 620px);
+  min-width: 0;
+  max-width: 100%;
   padding: 18px;
   background: #101a20f2;
 }
 .hud-panel__header {
-  cursor: grab;
+  flex-wrap: wrap;
   user-select: none;
 }
-.hud-panel__header:active {
+.hud-panel__actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.drag-handle {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 9px;
+  color: #b8d8ce;
+  background: #19352f;
+  border: 1px dashed #72e6ba;
+  border-radius: 6px;
+  cursor: grab;
+  font-size: 0.72rem;
+  text-align: left;
+}
+.drag-handle:active {
   cursor: grabbing;
 }
-.drag-hint {
+.drag-handle span {
+  margin-right: 5px;
+  font-weight: 900;
+  letter-spacing: -0.2em;
+}
+.escape-hint {
   color: #748891;
   font-size: 0.72rem;
 }
 .hud-metrics {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  min-width: 0;
   gap: 8px;
   margin-top: 18px;
 }
@@ -586,9 +635,11 @@ select {
 .timer-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  min-width: 0;
   gap: 8px;
 }
 .timer-card {
+  min-width: 0;
   background: #17252b;
   border: 1px solid #2d444e;
   border-radius: 8px;
@@ -614,6 +665,9 @@ select {
 .hud-controls button {
   padding: 6px 8px;
   font-size: 0.7rem;
+}
+.timer-card__actions {
+  min-width: 0;
 }
 .hud-controls {
   margin-top: 12px;
@@ -741,6 +795,21 @@ select {
   .settings-danger-zone {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+@media (max-width: 360px) {
+  .overlay-app.mode-compact {
+    padding: 6px;
+  }
+  .overlay-app.mode-compact .hud-panel {
+    padding: 12px;
+    max-height: calc(100vh - 12px);
+  }
+  .hud-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timer-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 html[data-reduced-motion="true"] *,

@@ -27,9 +27,12 @@ import { SettingsStore, type AccessibilitySettings, type SettingsDocument } from
 
 export interface OverlayWindowPort {
   setInteractive?(interactive: boolean): Promise<void>;
+  startDragging?(): Promise<void>;
   setOpacity?(opacity: number): Promise<void>;
   resetPosition?(): Promise<void>;
 }
+
+export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
 
 export interface LayoutPosition {
   x: number;
@@ -49,6 +52,7 @@ export interface OverlayServices {
   bpm: BpmAudioSession;
   maps: OfflineMapService;
   windowPort?: OverlayWindowPort;
+  interactionRescue?: InteractionRescueSubscription;
   layout?: LayoutPersistence;
   settings?: SettingsStore;
   /** Injectable render scheduler; production uses one interval and tests use fake clocks. */
@@ -257,19 +261,26 @@ function HudPanel({
       aria-label="Compact HUD"
       style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`, opacity }}
     >
-      <header className="hud-panel__header" onPointerDown={onDragStart}>
+      <header className="hud-panel__header">
         <div>
           <p className="eyebrow">Live investigation</p>
           <h2>Compact HUD</h2>
         </div>
         <div className="hud-panel__actions">
-          <span className="drag-hint">Drag panel</span>
           <span className="escape-hint">Esc: edit mode</span>
           <button type="button" onClick={onToggleInteractive}>
             {interactive ? "Overlay mode" : "Edit mode"}
           </button>
         </div>
       </header>
+      <button
+        type="button"
+        className="drag-handle"
+        aria-label="Move overlay window"
+        onPointerDown={onDragStart}
+      >
+        <span aria-hidden="true">⋮⋮</span> Drag to move
+      </button>
       <div className="hud-metrics" aria-label="Investigation summary">
         <div>
           <span>Candidates</span>
@@ -1237,6 +1248,14 @@ export function OverlayApp({
     (event: React.PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
       event.preventDefault();
+      if (services.windowPort?.startDragging) {
+        void services.windowPort
+          .startDragging()
+          .catch((reason: unknown) =>
+            setError(reason instanceof Error ? reason.message : "Window could not be moved"),
+          );
+        return;
+      }
       setDragOrigin({
         pointerX: event.clientX,
         pointerY: event.clientY,
@@ -1289,6 +1308,13 @@ export function OverlayApp({
   }, [settingsStore]);
   const setInteractiveMode = useCallback(
     (interactive: boolean) => {
+      void services.windowPort
+        ?.setInteractive?.(interactive)
+        .catch((reason: unknown) =>
+          setError(
+            reason instanceof Error ? reason.message : "Interaction mode could not be applied",
+          ),
+        );
       persistSettings({
         ...settingsDocument,
         settings: {
@@ -1297,8 +1323,35 @@ export function OverlayApp({
         },
       });
     },
-    [persistSettings, settingsDocument],
+    [persistSettings, services.windowPort, settingsDocument],
   );
+
+  useEffect(() => {
+    if (!services.interactionRescue) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void services
+      .interactionRescue(() => {
+        if (!active) return;
+        // The native rescue action restores pointer events before this state update.
+        setInteractiveMode(true);
+        setViewMode("compact");
+      })
+      .then((cleanup) => {
+        if (active) unsubscribe = cleanup;
+        else cleanup();
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setError(
+            reason instanceof Error ? reason.message : "Interaction rescue could not be enabled",
+          );
+      });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [services.interactionRescue, setInteractiveMode]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   GlobalShortcutService,
+  INTERACTION_RESCUE_EVENT,
+  INTERACTION_RESCUE_SHORTCUT,
   ShortcutNotRegisteredError,
   ShortcutValidationError,
   type ShortcutBackend,
@@ -22,6 +24,11 @@ function mockBackend() {
 }
 
 describe("global shortcut service seam", () => {
+  it("keeps the native rescue binding scoped and discoverable", () => {
+    expect(INTERACTION_RESCUE_SHORTCUT).toBe("CTRL+SHIFT+I");
+    expect(INTERACTION_RESCUE_EVENT).toBe("overlay-interaction-rescue");
+  });
+
   it("registers, dispatches, remaps, persists and restores defaults", async () => {
     const { backend, registrations } = mockBackend();
     const service = new GlobalShortcutService(backend);

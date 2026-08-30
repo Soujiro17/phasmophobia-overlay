@@ -8,6 +8,10 @@ export const shortcutActions = [
   "reset-bpm",
 ] as const;
 
+/** One narrowly-scoped rescue binding is registered natively at startup. */
+export const INTERACTION_RESCUE_SHORTCUT = "CTRL+SHIFT+I" as const;
+export const INTERACTION_RESCUE_EVENT = "overlay-interaction-rescue" as const;
+
 export type ShortcutAction = (typeof shortcutActions)[number];
 export type ShortcutHandler = () => void | Promise<void>;
 export type ShortcutBinding = Readonly<{

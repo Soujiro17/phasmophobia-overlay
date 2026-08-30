@@ -3,6 +3,8 @@
 use tauri::{Emitter, PhysicalPosition, Window};
 
 const OPACITY_EVENT: &str = "overlay-opacity-changed";
+const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue";
+const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
 
 fn validate_opacity(value: f64) -> Result<f64, String> {
     if !value.is_finite() || !(0.0..=1.0).contains(&value) {
@@ -35,6 +37,11 @@ fn overlay_set_click_through(window: Window, value: bool) -> Result<(), String> 
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+fn overlay_start_dragging(window: Window) -> Result<(), String> {
+    window.start_dragging().map_err(|error| error.to_string())
+}
+
 /// Tauri 2 does not expose a cross-platform native opacity setter. The validated event
 /// is the IPC seam for the renderer's CSS opacity until a platform-specific implementation
 /// is selected; it intentionally does not claim OS-level opacity behavior.
@@ -56,6 +63,29 @@ fn overlay_set_position(window: Window, x: i32, y: i32) -> Result<(), String> {
 #[tauri::command]
 fn overlay_reset_position(window: Window) -> Result<(), String> {
     window.center().map_err(|error| error.to_string())
+}
+
+fn register_interaction_rescue<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+    if let Err(error) = app.global_shortcut().on_shortcut(
+        INTERACTION_RESCUE_SHORTCUT,
+        |app, _shortcut, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_ignore_cursor_events(false);
+                let _ = window.set_focus();
+            }
+            let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
+        },
+    ) {
+        eprintln!(
+            "Could not register interaction rescue shortcut {INTERACTION_RESCUE_SHORTCUT}: {error}"
+        );
+    }
 }
 
 #[cfg(feature = "test-harness")]
@@ -91,6 +121,7 @@ fn main() {
         overlay_hide,
         overlay_set_always_on_top,
         overlay_set_click_through,
+        overlay_start_dragging,
         overlay_set_opacity,
         overlay_set_position,
         overlay_reset_position,
@@ -104,12 +135,18 @@ fn main() {
         overlay_hide,
         overlay_set_always_on_top,
         overlay_set_click_through,
+        overlay_start_dragging,
         overlay_set_opacity,
         overlay_set_position,
         overlay_reset_position,
     ]);
 
     builder
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .setup(|app| {
+            register_interaction_rescue(app.handle());
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running Phasmo Overlay");
 }
