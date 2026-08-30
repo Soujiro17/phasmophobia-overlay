@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-30T03:31:52.277Z",
+  "generatedAt": "2026-08-30T17:31:58.503Z",
   "scope": "S11 deterministic performance benchmark",
   "status": "PASS_WITH_LIMITS",
   "environment": {
@@ -13,29 +13,29 @@
     {
       "label": "candidate-recalculation",
       "iterations": 1000,
-      "durationMs": 2899.249300000014,
-      "p95Ms": 6.6283000000003085,
+      "durationMs": 1572.146599999991,
+      "p95Ms": 2.1195999999999913,
       "budgetMs": 16
     },
     {
       "label": "filter-operations",
       "iterations": 1000,
-      "durationMs": 2294.0314000000035,
-      "p95Ms": 4.441899999997986,
+      "durationMs": 1526.1338000000196,
+      "p95Ms": 1.9961999999995896,
       "budgetMs": 100
     },
     {
       "label": "bpm-analysis",
       "iterations": 1000,
-      "durationMs": 12.041499999995722,
-      "p95Ms": 0.009400000002642628,
+      "durationMs": 5.947399999990012,
+      "p95Ms": 0.010400000001027365,
       "budgetMs": 100
     },
     {
       "label": "timer-state-changes",
       "iterations": 1000,
-      "durationMs": 127.51839999996446,
-      "p95Ms": 0.34160000000338187,
+      "durationMs": 87.22929999996995,
+      "p95Ms": 0.15970000000015716,
       "budgetMs": 100
     }
   ],

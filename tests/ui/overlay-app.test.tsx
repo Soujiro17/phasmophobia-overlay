@@ -10,7 +10,13 @@ import { OfflineMapService } from "@phasmo/maps";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
-import { OverlayApp, type OverlayServices, type TimerRenderClock } from "@phasmo/ui";
+import {
+  OverlayApp,
+  resolveEscapeAction,
+  type OverlayPanelState,
+  type OverlayServices,
+  type TimerRenderClock,
+} from "@phasmo/ui";
 
 class ManualRenderClock implements TimerRenderClock {
   private handler: (() => void) | undefined;
@@ -99,21 +105,169 @@ describe("S8 investigation renderer", () => {
     expect(renderClock.active).toBe(false);
   }, 30_000);
 
-  it("restores edit mode through the Escape route from compact overlay mode", async () => {
-    const user = userEvent.setup();
-    const setInteractive = vi.fn(async () => undefined);
+  it("does not intercept Escape or fan out mode changes during gameplay", async () => {
+    const setMode = vi.fn(async () => undefined);
     render(
       <OverlayApp
         initialViewMode="compact"
-        services={{ ...(await services()), windowPort: { setInteractive } }}
+        services={{
+          ...(await services()),
+          windowPort: {
+            setMode,
+            getRecoveryState: () => ({ mode: "gameplay", error: null }),
+          },
+        }}
       />,
     );
     await screen.findByRole("region", { name: "Compact HUD" });
 
-    await user.keyboard("{Escape}");
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
 
-    await waitFor(() => expect(setInteractive).toHaveBeenLastCalledWith(true));
+    expect(event.defaultPrevented).toBe(false);
+    expect(setMode).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Overlay mode" })).toBeVisible();
+  });
+
+  it("cancels edit transients without changing mode or focus", async () => {
+    const user = userEvent.setup();
+    const setMode = vi.fn(async () => undefined);
+    const focusPanel = vi.fn(async () => true);
+    render(
+      <OverlayApp
+        services={{
+          ...(await services()),
+          windowPort: {
+            setMode,
+            focusPanel,
+            getRecoveryState: () => ({ mode: "edit", error: null }),
+          },
+        }}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Expand Spirit" }));
+    expect(screen.getByText("Abilities")).toBeVisible();
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
+
+    await waitFor(() => expect(screen.queryByText("Abilities")).not.toBeInTheDocument());
+    expect(event.defaultPrevented).toBe(true);
+    expect(setMode).not.toHaveBeenCalled();
+    expect(focusPanel).not.toHaveBeenCalled();
+  });
+
+  it("cancels the fallback drag without persisting a position", async () => {
+    const layout = {
+      read: vi.fn(async () => ({ x: 0, y: 0 })),
+      write: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    render(
+      <OverlayApp
+        initialViewMode="compact"
+        services={{
+          ...(await services()),
+          layout,
+          windowPort: { getRecoveryState: () => ({ mode: "edit", error: null }) },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Compact HUD" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Move overlay window" }), {
+      button: 0,
+      clientX: 12,
+      clientY: 12,
+    });
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
+    fireEvent.pointerMove(window, { clientX: 32, clientY: 32 });
+    fireEvent.pointerUp(window);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(layout.write).not.toHaveBeenCalled();
+  });
+
+  it("keeps Escape ownership local when multiple renderers are mounted", async () => {
+    const user = userEvent.setup();
+    const firstSetMode = vi.fn(async () => undefined);
+    const secondSetMode = vi.fn(async () => undefined);
+    const first = await services();
+    const second = await services();
+    render(
+      <>
+        <OverlayApp
+          services={{
+            ...first,
+            windowPort: {
+              setMode: firstSetMode,
+              getRecoveryState: () => ({ mode: "edit", error: null }),
+            },
+          }}
+        />
+        <OverlayApp
+          services={{
+            ...second,
+            windowPort: {
+              setMode: secondSetMode,
+              getRecoveryState: () => ({ mode: "edit", error: null }),
+            },
+          }}
+        />
+      </>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("heading", { name: "Candidates" })).toHaveLength(2),
+    );
+    const selectButtons = screen.getAllByRole("button", { name: "Select Spirit" });
+    await user.click(selectButtons[0]!);
+    await user.click(selectButtons[1]!);
+    expect(screen.getAllByRole("button", { name: "Deselect Spirit" })).toHaveLength(2);
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Deselect Spirit" })).toHaveLength(1),
+    );
+    expect(event.defaultPrevented).toBe(true);
+    expect(firstSetMode).not.toHaveBeenCalled();
+    expect(secondSetMode).not.toHaveBeenCalled();
+  });
+
+  it("resolves Escape to local edit actions and never to a gameplay mode action", () => {
+    expect(
+      resolveEscapeAction({
+        mode: "gameplay",
+        dragActive: true,
+        panelErrorVisible: true,
+        selectedGhost: true,
+        expandedCount: 1,
+        searchActive: true,
+      }),
+    ).toBe("ignore");
+    expect(
+      resolveEscapeAction({
+        mode: "edit",
+        dragActive: true,
+        panelErrorVisible: false,
+        selectedGhost: false,
+        expandedCount: 0,
+        searchActive: false,
+      }),
+    ).toBe("cancel-drag");
+    expect(
+      resolveEscapeAction({
+        mode: "edit",
+        dragActive: false,
+        panelErrorVisible: false,
+        selectedGhost: false,
+        expandedCount: 1,
+        searchActive: true,
+      }),
+    ).toBe("collapse-details");
   });
 
   it("restores pointer input through the native rescue subscription and moves by the drag handle", async () => {
@@ -312,5 +466,160 @@ describe("S8 investigation renderer", () => {
     expect(document.activeElement).toBeInstanceOf(HTMLElement);
     await user.keyboard("j");
     expect(screen.getByRole("heading", { name: "Candidates" })).toBeVisible();
+  });
+
+  it("renders four independent panel surfaces with stable accessible controls", async () => {
+    render(<OverlayApp initialViewMode="panels" services={await services()} />);
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    expect(screen.getByRole("region", { name: "Timers" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "BPM and movement" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Controls" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Collapse Evidence and candidates" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Move Timers panel" })).toBeVisible();
+  });
+
+  it("keeps collapsed and hidden panels recoverable through controls", async () => {
+    const user = userEvent.setup();
+    const setPanelCollapsed = vi.fn(async () => undefined);
+    const setPanelVisible = vi.fn(async () => undefined);
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { setPanelCollapsed, setPanelVisible } }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    await user.click(screen.getByRole("button", { name: "Collapse Evidence and candidates" }));
+    expect(setPanelCollapsed).toHaveBeenCalledWith("evidence", true);
+    expect(screen.getByRole("button", { name: "Expand Evidence and candidates" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await user.click(screen.getByRole("button", { name: "Hide Timers" }));
+    expect(setPanelVisible).toHaveBeenCalledWith("timers", false);
+    expect(screen.queryByRole("region", { name: "Timers" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show timers panel" }));
+    expect(setPanelVisible).toHaveBeenLastCalledWith("timers", true);
+    expect(screen.getByRole("region", { name: "Timers" })).toBeVisible();
+  });
+
+  it("uses native panel controller calls for mode, focus, and drag", async () => {
+    const user = userEvent.setup();
+    const setMode = vi.fn(async () => undefined);
+    const focusPanel = vi.fn(async () => true);
+    const startPanelDragging = vi.fn(async () => true);
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{
+          ...(await services()),
+          windowPort: { setMode, focusPanel, startPanelDragging },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    fireEvent.focus(screen.getByRole("region", { name: "BPM and movement" }));
+    expect(focusPanel).toHaveBeenCalledWith("bpm");
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Move Evidence and candidates panel" }),
+      {
+        button: 0,
+      },
+    );
+    expect(startPanelDragging).toHaveBeenCalledWith("evidence");
+    await user.click(screen.getByRole("button", { name: "Enter Gameplay mode" }));
+    await waitFor(() => expect(setMode).toHaveBeenCalledWith("gameplay"));
+    expect(screen.getByRole("status")).toHaveTextContent("Gameplay mode");
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Move Evidence and candidates panel" }),
+      {
+        button: 0,
+      },
+    );
+    expect(startPanelDragging).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for native drag final state instead of persisting stale pre-drag bounds", async () => {
+    const startPanelDragging = vi.fn(async () => true);
+    const persistLayout = vi.fn(async () => undefined);
+    let publishState: ((state: OverlayPanelState) => void) | undefined;
+    const applyState = vi.fn();
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{
+          ...(await services()),
+          windowPort: {
+            startPanelDragging,
+            persistLayout,
+            applyState,
+            subscribeState: async (handler) => {
+              publishState = handler;
+              return () => undefined;
+            },
+          },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Move Evidence and candidates panel" }),
+      {
+        button: 0,
+      },
+    );
+    await waitFor(() => expect(startPanelDragging).toHaveBeenCalledWith("evidence"));
+    expect(persistLayout).not.toHaveBeenCalled();
+
+    const finalBounds = { x: 640, y: 720, width: 360, height: 420 };
+    const finalState: OverlayPanelState = {
+      mode: "edit",
+      layout: null,
+      panels: {
+        evidence: { bounds: finalBounds, visible: false, collapsed: false, alwaysOnTop: true },
+        timers: { bounds: { x: 1596, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+        bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
+        controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
+      },
+    };
+    publishState?.(finalState);
+    await waitFor(() => {
+      expect(applyState).toHaveBeenCalledWith(finalState);
+      expect(screen.getByRole("button", { name: "Show evidence panel" })).toBeVisible();
+    });
+  });
+
+  it("shows recoverable panel errors instead of claiming a hide succeeded", async () => {
+    const user = userEvent.setup();
+    const setPanelVisible = vi.fn(async () => {
+      throw new Error("native hide unavailable");
+    });
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { setPanelVisible } }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    await user.click(screen.getByRole("button", { name: "Hide Evidence and candidates" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("native hide unavailable"),
+    );
+    expect(screen.getByRole("region", { name: "Evidence and candidates" })).toBeVisible();
+  });
+
+  it("formats BPM to at most two decimals in the BPM panel", async () => {
+    const appServices = await services();
+    const bpm = new BpmAudioSession(createFixtureAudioSourceAdapter(), { precision: 0.000001 });
+    await bpm.start("fixture");
+    bpm.tap(1_000);
+    bpm.tap(1_487);
+    appServices.bpm = bpm;
+    render(<OverlayApp initialViewMode="panels" services={appServices} />);
+    const panel = await screen.findByRole("region", { name: "BPM and movement" });
+    const metric = within(panel).getByText("123.2");
+    expect(metric.textContent).toMatch(/^\d+(\.\d{1,2})?$/);
   });
 });

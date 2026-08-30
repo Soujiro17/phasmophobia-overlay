@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ContentValidationError, validateAssetManifest } from "@phasmo/data";
 import { syncAssets } from "../../scripts/sync-assets.ts";
@@ -50,6 +50,22 @@ function fixtureRoot(): {
 }
 
 describe("S1 local asset sync and validation", () => {
+  it("validates the checked-in vendored manifest entirely offline", () => {
+    const reportPath = join(mkdtempSync(join(tmpdir(), "phasmo-assets-report-")), "report.json");
+    const report = syncAssets({ root: resolve(process.cwd()), report: reportPath });
+    const manifest = JSON.parse(
+      readFileSync(resolve(process.cwd(), "assets-manifest.json"), "utf8"),
+    ) as {
+      assets: Array<{ localPath: string }>;
+    };
+
+    expect(report.status).toBe("PASS");
+    expect(report.networkRequests).toBe(0);
+    expect(report.assets).toHaveLength(4);
+    expect(report.assets.every((asset) => asset.status === "PASS")).toBe(true);
+    expect(manifest.assets.every((asset) => !/^https?:/u.test(asset.localPath))).toBe(true);
+  });
+
   it("validates local MIME/checksum without making network requests", () => {
     const fixture = fixtureRoot();
     const report = syncAssets({

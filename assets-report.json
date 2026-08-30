@@ -1,7 +1,12 @@
 {
   "status": "PASS",
   "networkRequests": 0,
-  "permissionGates": [],
+  "permissionGates": [
+    "docs/asset-permission-record.md",
+    "docs/asset-permission-record.md",
+    "docs/asset-permission-record.md",
+    "docs/asset-permission-record.md"
+  ],
   "issues": [],
   "assets": [
     {
@@ -10,8 +15,8 @@
       "required": true,
       "status": "PASS",
       "issues": [],
-      "sizeBytes": 380,
-      "observedSha256": "87cd83348819663435b9fd2786846a2030dfd3108789e6e2ae7cd6cd95902cc6",
+      "sizeBytes": 31740,
+      "observedSha256": "7b123935426906315b5b8ca35ba44a46ee1f1ef23a77a0d181f56883cc12e10f",
       "observedMime": "image/svg+xml"
     },
     {
@@ -20,8 +25,8 @@
       "required": true,
       "status": "PASS",
       "issues": [],
-      "sizeBytes": 383,
-      "observedSha256": "ada12e9e5697aaacee38f01102ab407efddfca00049886ee47bba1463c83f6c6",
+      "sizeBytes": 5544,
+      "observedSha256": "63a9527e6dcd97fc1c2984747a54682f81b0ce5543f7bde775580b7193f3e35a",
       "observedMime": "image/svg+xml"
     },
     {
@@ -30,8 +35,8 @@
       "required": true,
       "status": "PASS",
       "issues": [],
-      "sizeBytes": 274,
-      "observedSha256": "e3640602132ccf74761fff5d47c88dd40be07304e911592e713835715ffbf8a8",
+      "sizeBytes": 5563,
+      "observedSha256": "4a805523fe6b96e4442805590c1168930b98520200b08dd8fddcff94bdd1c9b6",
       "observedMime": "image/svg+xml"
     },
     {
@@ -40,12 +45,12 @@
       "required": true,
       "status": "PASS",
       "issues": [],
-      "sizeBytes": 404,
-      "observedSha256": "3e05403d0846751f54993b9c09082fd79196a35bfda596e7584c0ac5a2247f75",
+      "sizeBytes": 409,
+      "observedSha256": "40c55c353441c37b8b20f62ed622914c1a19f1b1f18a223d996bef9f393be9a1",
       "observedMime": "image/svg+xml"
     }
   ],
-  "sourceVersion": "local-fixture-assets-1.0.0",
-  "extractedAt": "2026-08-29T12:00:00+00:00",
-  "manifestSha256": "9dc43d6b1813616d89a26e0d61effbac733093a0b21bbb1876b9ecad9fc15d05"
+  "sourceVersion": "tybayn/phasmo-cheat-sheet@ae543a7a5eae200e53b478e5068ed5f5c53f694b; Fantismal album iEI0tJo inspected 2026-08-30",
+  "extractedAt": "2026-08-30T17:15:00+00:00",
+  "manifestSha256": "1b4463778e99fc31e17720e68de94c207e406161a0ff2b99606eec44b7bf61ec"
 }

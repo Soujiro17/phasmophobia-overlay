@@ -8,6 +8,12 @@ import {
 } from "@phasmo/candidate-engine";
 import {
   cycleEvidenceState,
+  panelIds,
+  type LayoutDocumentV2,
+  type LayoutReadResult,
+  type MonitorContext,
+  type OverlayMode,
+  type PanelId,
   type Evidence,
   type EvidenceState,
   type Ghost,
@@ -31,7 +37,42 @@ export interface OverlayWindowPort {
   startDragging?(): Promise<void>;
   setOpacity?(opacity: number): Promise<void>;
   resetPosition?(): Promise<void>;
+  setMode?(mode: OverlayMode): Promise<void>;
+  initialize?(document: LayoutDocumentV2): Promise<void>;
+  setPanelVisible?(id: PanelId, visible: boolean): Promise<void>;
+  setPanelCollapsed?(id: PanelId, collapsed: boolean): Promise<void>;
+  setPanelBounds?(
+    id: PanelId,
+    bounds: LayoutDocumentV2["panels"][PanelId]["bounds"],
+  ): Promise<void>;
+  focusPanel?(id: PanelId): Promise<boolean>;
+  startPanelDragging?(id: PanelId): Promise<boolean>;
+  rescueInteraction?(): Promise<PanelId | null>;
+  getRecoveryState?(): Readonly<{ mode: OverlayMode; error: Error | null }>;
+  getLayout?(): LayoutDocumentV2 | null;
+  loadLayout?(monitor: MonitorContext): Promise<LayoutReadResult>;
+  persistLayout?(document: LayoutDocumentV2): Promise<void>;
+  resetLayout?(monitor: MonitorContext): Promise<LayoutDocumentV2>;
+  getMonitors?(): Promise<readonly MonitorContext[]>;
+  applyState?(state: OverlayPanelState): void;
+  subscribeState?(handler: (state: OverlayPanelState) => void): Promise<() => void>;
 }
+
+export type OverlayPanelState = Readonly<{
+  mode: OverlayMode;
+  layout: LayoutDocumentV2 | null;
+  panels: Readonly<
+    Record<
+      PanelId,
+      Readonly<{
+        bounds: LayoutDocumentV2["panels"][PanelId]["bounds"];
+        visible: boolean;
+        collapsed: boolean;
+        alwaysOnTop: boolean;
+      }>
+    >
+  >;
+}>;
 
 export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
 export type InteractionRescueStatusCheck = () => Promise<void>;
@@ -77,8 +118,68 @@ type CatalogState =
   | { status: "ready"; evidences: Evidence[]; ghosts: Ghost[]; maps: DomainMap[] }
   | { status: "error"; message: string };
 
-type ViewMode = "full" | "compact";
+type ViewMode = "full" | "compact" | "panels";
+
+/**
+ * Escape is a local transient-state affordance.  It must not be used as a
+ * second mode controller because every distributed panel renderer receives
+ * its mode from the native state snapshot contract.
+ */
+export type EscapeAction =
+  | "ignore"
+  | "cancel-drag"
+  | "dismiss-panel-error"
+  | "clear-selection"
+  | "collapse-details"
+  | "clear-search";
+
+export function resolveEscapeAction({
+  mode,
+  dragActive,
+  panelErrorVisible,
+  selectedGhost,
+  expandedCount,
+  searchActive,
+}: {
+  mode: OverlayMode;
+  dragActive: boolean;
+  panelErrorVisible: boolean;
+  selectedGhost: boolean;
+  expandedCount: number;
+  searchActive: boolean;
+}): EscapeAction {
+  if (mode === "gameplay") return "ignore";
+  if (dragActive) return "cancel-drag";
+  if (panelErrorVisible) return "dismiss-panel-error";
+  if (selectedGhost) return "clear-selection";
+  if (expandedCount > 0) return "collapse-details";
+  if (searchActive) return "clear-search";
+  return "ignore";
+}
 type Panel = "journal" | "hud" | "maps" | "settings";
+
+const distributedMonitor: MonitorContext = {
+  id: "renderer-default-monitor",
+  workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+  dpi: 96,
+};
+
+async function resolvePrimaryMonitor(
+  windowPort: OverlayWindowPort | undefined,
+): Promise<MonitorContext> {
+  const monitors = await windowPort?.getMonitors?.();
+  if (monitors?.length) return monitors[0]!;
+  return distributedMonitor;
+}
+
+type DistributedPanelState = Readonly<{ visible: boolean; collapsed: boolean }>;
+type DistributedPanelStates = Readonly<Record<PanelId, DistributedPanelState>>;
+const distributedPanelDefaults: DistributedPanelStates = {
+  evidence: { visible: true, collapsed: false },
+  timers: { visible: true, collapsed: false },
+  bpm: { visible: true, collapsed: false },
+  controls: { visible: true, collapsed: false },
+};
 
 const DEFAULT_POSITION: LayoutPosition = { x: 0, y: 0 };
 const STORAGE_KEY = "phasmo-overlay.layout.v1";
@@ -1088,12 +1189,303 @@ function SettingsPanel({
   );
 }
 
+function PanelFrame({
+  id,
+  title,
+  state,
+  onCollapse,
+  onHide,
+  onFocus,
+  onDrag,
+  children,
+}: {
+  id: PanelId;
+  title: string;
+  state: DistributedPanelState;
+  onCollapse: (id: PanelId) => void;
+  onHide: (id: PanelId) => void;
+  onFocus: (id: PanelId) => void;
+  onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  children: React.ReactNode;
+}) {
+  if (!state.visible) return null;
+  const titleId = `distributed-${id}-title`;
+  return (
+    <section
+      className={`distributed-panel distributed-panel-${id}`}
+      role="region"
+      aria-labelledby={titleId}
+      onFocus={() => onFocus(id)}
+    >
+      <header className="distributed-panel__header">
+        <h2 id={titleId}>{title}</h2>
+        <div className="distributed-panel__actions">
+          <button
+            type="button"
+            aria-expanded={!state.collapsed}
+            aria-label={`${state.collapsed ? "Expand" : "Collapse"} ${title}`}
+            onClick={() => onCollapse(id)}
+          >
+            {state.collapsed ? "Expand" : "Collapse"}
+          </button>
+          <button type="button" aria-label={`Hide ${title}`} onClick={() => onHide(id)}>
+            Hide
+          </button>
+        </div>
+      </header>
+      <button
+        type="button"
+        className="panel-drag-handle"
+        aria-label={`Move ${title} panel`}
+        onPointerDown={(event) => onDrag(id, event)}
+      >
+        <span aria-hidden="true">⋮⋮</span> Move panel
+      </button>
+      {!state.collapsed ? <div className="distributed-panel__body">{children}</div> : null}
+    </section>
+  );
+}
+
+function DistributedPanels({
+  activePanel,
+  catalog,
+  candidateState,
+  candidateResults,
+  candidateCount,
+  locale,
+  search,
+  expanded,
+  selectedGhostId,
+  timerState,
+  bpmState,
+  panelStates,
+  mode,
+  interactionMessage,
+  onSearch,
+  onCycle,
+  onToggleCandidate,
+  onSelectGhost,
+  onObservation,
+  onToggleZeroEvidence,
+  onTimerStart,
+  onTimerStop,
+  onTimerReset,
+  onBpmStart,
+  onBpmTap,
+  onBpmStop,
+  onModeToggle,
+  onCollapse,
+  onHide,
+  onShow,
+  onFocus,
+  onDrag,
+  onReset,
+  onResetSettings,
+  onRescue,
+}: {
+  activePanel?: PanelId | undefined;
+  catalog: Extract<CatalogState, { status: "ready" }>;
+  candidateState: CandidateEngineState;
+  candidateResults: CandidateResult[];
+  candidateCount: number;
+  locale: Locale;
+  search: string;
+  expanded: Set<string>;
+  selectedGhostId: string | null;
+  timerState: TimerEngineSnapshot;
+  bpmState: AudioSessionSnapshot;
+  panelStates: DistributedPanelStates;
+  mode: OverlayMode;
+  interactionMessage: string;
+  onSearch: (value: string) => void;
+  onCycle: (id: string) => void;
+  onToggleCandidate: (id: string) => void;
+  onSelectGhost: (id: string) => void;
+  onObservation: (observation: CandidateObservation) => void;
+  onToggleZeroEvidence: () => void;
+  onTimerStart: (kind: TimerKind) => void;
+  onTimerStop: (kind: TimerKind) => void;
+  onTimerReset: (kind: TimerKind) => void;
+  onBpmStart: () => void;
+  onBpmTap: () => void;
+  onBpmStop: () => void;
+  onModeToggle: () => void;
+  onCollapse: (id: PanelId) => void;
+  onHide: (id: PanelId) => void;
+  onShow: (id: PanelId) => void;
+  onFocus: (id: PanelId) => void;
+  onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  onReset: () => void;
+  onResetSettings: () => void;
+  onRescue: () => void;
+}) {
+  const timers = new Map(timerState.timers.map((timer) => [timer.kind, timer]));
+  const renderPanel = (id: PanelId, title: string, children: React.ReactNode) => (
+    <PanelFrame
+      key={id}
+      id={id}
+      title={title}
+      state={panelStates[id]}
+      onCollapse={onCollapse}
+      onHide={onHide}
+      onFocus={onFocus}
+      onDrag={onDrag}
+    >
+      {children}
+    </PanelFrame>
+  );
+  const shouldRender = (id: PanelId) => activePanel === undefined || activePanel === id;
+  return (
+    <div
+      className="distributed-overlay"
+      data-panel={activePanel}
+      aria-label="Distributed investigation panels"
+    >
+      {shouldRender("evidence")
+        ? renderPanel(
+            "evidence",
+            "Evidence and candidates",
+            <>
+              <CompactInvestigationPane
+                evidences={catalog.evidences}
+                ghosts={catalog.ghosts}
+                candidateState={candidateState}
+                candidateResults={candidateResults}
+                candidateCount={candidateCount}
+                locale={locale}
+                search={search}
+                expanded={expanded}
+                selectedGhostId={selectedGhostId}
+                onSearch={onSearch}
+                onCycle={onCycle}
+                onToggle={onToggleCandidate}
+                onSelect={onSelectGhost}
+              />
+              <button
+                type="button"
+                className={`zero-toggle ${candidateState.difficulty.zeroEvidence ? "active" : ""}`}
+                aria-pressed={candidateState.difficulty.zeroEvidence}
+                onClick={onToggleZeroEvidence}
+              >
+                {candidateState.difficulty.zeroEvidence
+                  ? "Exit Zero Evidence"
+                  : "Enter Zero Evidence"}
+              </button>
+              {candidateState.difficulty.zeroEvidence ? (
+                <ZeroEvidencePanel state={candidateState} onObservation={onObservation} />
+              ) : null}
+            </>,
+          )
+        : null}
+      {shouldRender("timers")
+        ? renderPanel(
+            "timers",
+            "Timers",
+            <div className="timer-panel-content" aria-label="Timer controls">
+              <TimerCard
+                kind="hunt"
+                timer={timers.get("hunt")}
+                onStart={() => onTimerStart("hunt")}
+                onStop={() => onTimerStop("hunt")}
+                onReset={() => onTimerReset("hunt")}
+              />
+              <TimerCard
+                kind="incense"
+                timer={timers.get("incense")}
+                onStart={() => onTimerStart("incense")}
+                onStop={() => onTimerStop("incense")}
+                onReset={() => onTimerReset("incense")}
+              />
+              <TimerCard
+                kind="cooldown"
+                timer={timers.get("cooldown")}
+                onStart={() => onTimerStart("cooldown")}
+                onStop={() => onTimerStop("cooldown")}
+                onReset={() => onTimerReset("cooldown")}
+              />
+            </div>,
+          )
+        : null}
+      {shouldRender("bpm")
+        ? renderPanel(
+            "bpm",
+            "BPM and movement",
+            <div className="bpm-panel-content" aria-live="polite">
+              <span>BPM</span>
+              <strong className="bpm-value">
+                {bpmState.measurement.bpm === null
+                  ? "—"
+                  : formatDecimal(bpmState.measurement.bpm, locale)}
+              </strong>
+              <span>m/s</span>
+              <strong className="bpm-value">
+                {bpmState.measurement.metersPerSecond === null
+                  ? "—"
+                  : formatDecimal(bpmState.measurement.metersPerSecond, locale)}
+              </strong>
+              <div className="bpm-panel-actions">
+                <button type="button" onClick={onBpmStart} disabled={bpmState.state === "running"}>
+                  Start BPM
+                </button>
+                <button type="button" onClick={onBpmTap} disabled={bpmState.state !== "running"}>
+                  Tap BPM
+                </button>
+                <button type="button" onClick={onBpmStop} disabled={bpmState.state !== "running"}>
+                  Stop BPM
+                </button>
+              </div>
+            </div>,
+          )
+        : null}
+      {shouldRender("controls")
+        ? renderPanel(
+            "controls",
+            "Controls",
+            <div className="controls-panel-content">
+              <p role="status" aria-live="polite">
+                {interactionMessage}
+              </p>
+              <button type="button" onClick={onModeToggle}>
+                {mode === "edit" ? "Enter Gameplay mode" : "Enter Edit mode"}
+              </button>
+              <div className="panel-recovery-actions">
+                {panelIds
+                  .filter((id) => !panelStates[id].visible)
+                  .map((id) => (
+                    <button type="button" key={id} onClick={() => onShow(id)}>
+                      Show {id} panel
+                    </button>
+                  ))}
+                <button type="button" onClick={onRescue}>
+                  Rescue interaction (Ctrl+Shift+I)
+                </button>
+              </div>
+              <div className="controls-secondary-actions">
+                <button type="button" onClick={onReset}>
+                  Reset investigation
+                </button>
+                <button type="button" onClick={onResetSettings}>
+                  Reset panel layout
+                </button>
+              </div>
+            </div>,
+          )
+        : null}
+    </div>
+  );
+}
+
 export function OverlayApp({
   services,
   initialViewMode = "full",
+  panelId,
+  ownsWindowLifecycle = true,
 }: {
   services: OverlayServices;
   initialViewMode?: ViewMode;
+  panelId?: PanelId | undefined;
+  /** Only the hidden controller creates/configures the shared panel surface. */
+  ownsWindowLifecycle?: boolean;
 }) {
   const settingsStore = useMemo(
     () => services.settings ?? new SettingsStore(),
@@ -1117,7 +1509,11 @@ export function OverlayApp({
   const settings = settingsDocument.settings;
   const locale: Locale = settings.locale;
   const t = createTranslator(locale);
-  const layout = services.layout ?? localLayout;
+  // Native panel bounds are persisted by the controller in physical
+  // coordinates. Keep the legacy localStorage position seam only for the
+  // single-window fallback; mixing both stores lets one renderer overwrite the
+  // native source of truth.
+  const layout = services.layout ?? (services.windowPort?.initialize ? undefined : localLayout);
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [candidateState, setCandidateState] = useState<CandidateEngineState>(() =>
     services.candidateEngine.initialState({ locale }),
@@ -1131,6 +1527,9 @@ export function OverlayApp({
   const [position, setPosition] = useState(() => settings.overlay.position);
   const [opacity, setOpacity] = useState(() => settings.overlay.opacity);
   const [scale, setScale] = useState(() => settings.overlay.scale);
+  const [panelStates, setPanelStates] = useState<DistributedPanelStates>(distributedPanelDefaults);
+  const [panelMode, setPanelMode] = useState<OverlayMode>("edit");
+  const [panelActionError, setPanelActionError] = useState<string | null>(null);
   const [dragOrigin, setDragOrigin] = useState<{
     pointerX: number;
     pointerY: number;
@@ -1185,6 +1584,46 @@ export function OverlayApp({
   }, [locale, settings.overlay.opacity, settings.overlay.position, settings.overlay.scale]);
 
   useEffect(() => {
+    const windowPort = services.windowPort;
+    if (!windowPort?.subscribeState) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void windowPort
+      .subscribeState((state) => {
+        if (!active) return;
+        windowPort.applyState?.(state);
+        setPanelMode(state.mode);
+        setPanelStates(
+          Object.fromEntries(
+            panelIds.map((id) => [
+              id,
+              { visible: state.panels[id].visible, collapsed: state.panels[id].collapsed },
+            ]),
+          ) as DistributedPanelStates,
+        );
+      })
+      .then((cleanup) => {
+        if (active) unsubscribe = cleanup;
+        else cleanup();
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setPanelActionError(
+            `Panel state synchronization unavailable: ${reason instanceof Error ? reason.message : String(reason)}`,
+          );
+      });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [services.windowPort]);
+
+  useEffect(() => {
+    // Native panel controllers apply the safe edit-mode baseline as part of
+    // their all-panels initialization. Calling the fan-out methods here would
+    // race that lifecycle while the remaining panel windows are still being
+    // materialized (notably for the BPM and Controls renderers).
+    if (services.windowPort?.initialize) return;
     // Edit mode is the safe native baseline. Keep these calls independent so a
     // topmost failure cannot prevent pointer events from being restored.
     const apply = async () => {
@@ -1210,6 +1649,40 @@ export function OverlayApp({
   }, [services.windowPort, settings.overlay.clickThrough]);
 
   useEffect(() => {
+    const windowPort = services.windowPort;
+    if (!windowPort?.loadLayout) return;
+    let active = true;
+    void resolvePrimaryMonitor(windowPort)
+      .then((monitor) => windowPort.loadLayout!(monitor))
+      .then(async (result) => {
+        if (!active) return;
+        setPanelStates(
+          Object.fromEntries(
+            panelIds.map((id) => [
+              id,
+              {
+                visible: result.document.panels[id].visible,
+                collapsed: result.document.panels[id].collapsed,
+              },
+            ]),
+          ) as DistributedPanelStates,
+        );
+        setPanelMode(windowPort.getRecoveryState?.().mode ?? "edit");
+        if (ownsWindowLifecycle && windowPort.initialize)
+          await windowPort.initialize(result.document);
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setPanelActionError(
+            `Panel layout unavailable: ${reason instanceof Error ? reason.message : String(reason)}`,
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [ownsWindowLifecycle, services.windowPort]);
+
+  useEffect(() => {
     let active = true;
     setCatalog({ status: "loading" });
     void Promise.all([
@@ -1233,6 +1706,7 @@ export function OverlayApp({
   }, [locale, services.maps, services.provider]);
 
   useEffect(() => {
+    if (!layout) return;
     let active = true;
     void layout.read().then((saved) => {
       if (active && saved) setPosition(saved);
@@ -1250,7 +1724,7 @@ export function OverlayApp({
         y: dragOrigin.y + event.clientY - dragOrigin.pointerY,
       });
     const onUp = () => {
-      void layout.write(position);
+      if (layout) void layout.write(position);
       setDragOrigin(null);
     };
     globalThis.addEventListener("pointermove", onMove);
@@ -1402,7 +1876,7 @@ export function OverlayApp({
   );
   const resetLayout = useCallback(() => {
     setPosition(DEFAULT_POSITION);
-    void layout.clear();
+    if (layout) void layout.clear();
     void services.windowPort?.resetPosition?.();
   }, [layout, services.windowPort]);
   const updateOpacity = useCallback(
@@ -1445,6 +1919,7 @@ export function OverlayApp({
     (interactive: boolean) => {
       void (async () => {
         const failures: unknown[] = [];
+        const nextMode: OverlayMode = interactive ? "edit" : "gameplay";
         try {
           // Reassert topmost whenever Edit mode is requested, including rescue.
           await services.windowPort?.setAlwaysOnTop?.(true);
@@ -1452,17 +1927,23 @@ export function OverlayApp({
           failures.push(reason);
         }
         try {
-          await services.windowPort?.setInteractive?.(interactive);
+          if (services.windowPort?.setMode) await services.windowPort.setMode(nextMode);
+          else await services.windowPort?.setInteractive?.(interactive);
         } catch (reason) {
           failures.push(reason);
         }
         if (failures.length) {
           const reason = failures[0];
+          setPanelActionError(
+            reason instanceof Error ? reason.message : "Native panel mode could not be applied",
+          );
           setError(
             reason instanceof Error ? reason.message : "No se pudo aplicar el modo de interacción",
           );
           return;
         }
+        setPanelMode(nextMode);
+        setPanelActionError(null);
         try {
           persistSettings({
             ...settingsDocument,
@@ -1481,15 +1962,96 @@ export function OverlayApp({
     [persistSettings, services.windowPort, settingsDocument],
   );
 
+  const panelError = useCallback((reason: unknown, fallback: string) => {
+    const message = reason instanceof Error ? reason.message : String(reason);
+    setPanelActionError(`${fallback}: ${message}`);
+  }, []);
+  const persistPanelLayout = useCallback(async () => {
+    const current = services.windowPort?.getLayout?.();
+    if (current && services.windowPort?.persistLayout) {
+      await services.windowPort.persistLayout(current);
+    }
+  }, [services.windowPort]);
+  const panelFocus = useCallback(
+    (id: PanelId) => {
+      if (panelMode !== "edit" || !services.windowPort?.focusPanel) return;
+      void services.windowPort
+        .focusPanel(id)
+        .catch((reason: unknown) => panelError(reason, `Unable to focus ${id} panel`));
+    },
+    [panelError, panelMode, services.windowPort],
+  );
+  const panelDrag = useCallback(
+    (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 || panelMode !== "edit") return;
+      event.preventDefault();
+      if (!services.windowPort?.startPanelDragging) {
+        panelError(new Error("Native panel drag is unavailable"), "Unable to move panel");
+        return;
+      }
+      void services.windowPort
+        .startPanelDragging(id)
+        .catch((reason: unknown) => panelError(reason, `Unable to move ${id} panel`));
+    },
+    [panelError, panelMode, services.windowPort],
+  );
+  const panelCollapse = useCallback(
+    (id: PanelId) => {
+      const collapsed = !panelStates[id].collapsed;
+      void (async () => {
+        try {
+          await services.windowPort?.setPanelCollapsed?.(id, collapsed);
+          await persistPanelLayout();
+          setPanelStates((current) => ({ ...current, [id]: { ...current[id], collapsed } }));
+          setPanelActionError(null);
+        } catch (reason) {
+          panelError(reason, `Unable to ${collapsed ? "collapse" : "expand"} ${id} panel`);
+        }
+      })();
+    },
+    [panelError, panelStates, persistPanelLayout, services.windowPort],
+  );
+  const panelVisibility = useCallback(
+    (id: PanelId, visible: boolean) => {
+      void (async () => {
+        try {
+          await services.windowPort?.setPanelVisible?.(id, visible);
+          await persistPanelLayout();
+          setPanelStates((current) => ({ ...current, [id]: { ...current[id], visible } }));
+          setPanelActionError(null);
+        } catch (reason) {
+          panelError(reason, `Unable to ${visible ? "show" : "hide"} ${id} panel`);
+        }
+      })();
+    },
+    [panelError, persistPanelLayout, services.windowPort],
+  );
+  const panelRescue = useCallback(() => {
+    void (async () => {
+      try {
+        if (services.windowPort?.rescueInteraction) await services.windowPort.rescueInteraction();
+        else await services.windowPort?.setInteractive?.(true);
+        setPanelMode("edit");
+        setPanelActionError(null);
+      } catch (reason) {
+        panelError(reason, "Interaction rescue failed; use Ctrl+Shift+I or native focus");
+      }
+    })();
+  }, [panelError, services.windowPort]);
+
   useEffect(() => {
     if (!services.interactionRescueStatus) return;
     void services.interactionRescueStatus().catch((reason: unknown) => {
       // The shortcut is optional. Keep the app interactive and explain the
       // visible/manual recovery path when native registration is unavailable.
-      void Promise.all([
-        services.windowPort?.setAlwaysOnTop?.(true),
-        services.windowPort?.setInteractive?.(true),
-      ]).catch(() => undefined);
+      // Native panel controllers already establish this baseline during their
+      // all-panels initialization; a second fan-out here would race startup.
+      if (!services.windowPort?.initialize) {
+        void Promise.all([
+          services.windowPort?.setAlwaysOnTop?.(true),
+          services.windowPort?.setInteractive?.(true),
+        ]).catch(() => undefined);
+      }
       setError(
         `No se pudo registrar el atajo de rescate Ctrl+Shift+I. La aplicación seguirá en modo Edición: usa el botón «Overlay mode» para alternar y «Escape» cuando la ventana tenga el foco. Detalle: ${reason instanceof Error ? reason.message : String(reason)}`,
       );
@@ -1503,9 +2065,15 @@ export function OverlayApp({
     void services
       .interactionRescue(() => {
         if (!active) return;
-        // The native rescue action restores pointer events before this state update.
-        setInteractiveMode(true);
-        setViewMode("compact");
+        // The native rescue action restores pointer events and publishes the
+        // authoritative mode snapshot. Only the legacy single-window seam
+        // needs the renderer-side fallback call; distributed panels must not
+        // fan out duplicate native rescue operations.
+        if (!services.windowPort?.setMode && services.windowPort?.setInteractive) {
+          void services.windowPort.setInteractive(true);
+        }
+        setPanelMode("edit");
+        if (initialViewMode !== "panels") setViewMode("compact");
       })
       .then((cleanup) => {
         if (active) unsubscribe = cleanup;
@@ -1521,11 +2089,15 @@ export function OverlayApp({
       active = false;
       unsubscribe?.();
     };
-  }, [services.interactionRescue, setInteractiveMode]);
+  }, [initialViewMode, services.interactionRescue, services.windowPort]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      // A renderer that already handled this event owns it. This matters for
+      // test hosts that mount multiple renderers in one document and mirrors
+      // the focused-window ownership of the native distributed panels.
+      if (event.defaultPrevented) return;
       if (
         target?.isContentEditable ||
         target?.tagName === "INPUT" ||
@@ -1534,9 +2106,41 @@ export function OverlayApp({
       )
         return;
       if (event.key === "Escape") {
-        event.preventDefault();
-        setInteractiveMode(true);
-        setViewMode("compact");
+        // Native P7 state is authoritative when available. Escape may only
+        // settle transient local UI in Edit; it never fans out mode changes.
+        const mode = services.windowPort?.getRecoveryState?.().mode ?? panelMode;
+        const action = resolveEscapeAction({
+          mode,
+          dragActive: dragOrigin !== null,
+          panelErrorVisible: panelActionError !== null,
+          selectedGhost: selectedGhostId !== null,
+          expandedCount: expanded.size,
+          searchActive: search.trim().length > 0,
+        });
+        switch (action) {
+          case "cancel-drag":
+            event.preventDefault();
+            setDragOrigin(null);
+            return;
+          case "dismiss-panel-error":
+            event.preventDefault();
+            setPanelActionError(null);
+            return;
+          case "clear-selection":
+            event.preventDefault();
+            setSelectedGhostId(null);
+            return;
+          case "collapse-details":
+            event.preventDefault();
+            setExpanded(new Set());
+            return;
+          case "clear-search":
+            event.preventDefault();
+            setSearch("");
+            return;
+          case "ignore":
+            return;
+        }
       }
       if (event.key === "j" && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
@@ -1554,7 +2158,16 @@ export function OverlayApp({
     };
     globalThis.addEventListener("keydown", onKey);
     return () => globalThis.removeEventListener("keydown", onKey);
-  }, [reset, setInteractiveMode]);
+  }, [
+    dragOrigin,
+    expanded,
+    panelActionError,
+    panelMode,
+    reset,
+    search,
+    selectedGhostId,
+    services.windowPort,
+  ]);
 
   const compactInvestigation =
     catalog.status === "ready" ? (
@@ -1610,7 +2223,7 @@ export function OverlayApp({
       className={`overlay-app mode-${viewMode} theme-${settings.theme}`}
       aria-labelledby="app-title"
     >
-      {viewMode !== "compact" ? (
+      {viewMode === "full" ? (
         <header className="app-header">
           <div>
             <p className="eyebrow">{t("app.eyebrow")}</p>
@@ -1639,6 +2252,19 @@ export function OverlayApp({
           </button>
         </div>
       ) : null}
+      {panelActionError ? (
+        <div className="error-banner panel-action-error" role="alert" aria-live="assertive">
+          <strong>Panel interaction needs attention</strong>
+          <span>{panelActionError}</span>
+          <button
+            type="button"
+            onClick={() => setPanelActionError(null)}
+            aria-label="Dismiss panel error"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       {catalog.status === "loading" ? (
         <div className="loading-state" role="status" aria-live="polite">
           Loading local investigation data…
@@ -1655,7 +2281,71 @@ export function OverlayApp({
       ) : null}
       {catalog.status === "ready" ? (
         <>
-          {viewMode !== "compact" ? (
+          {viewMode === "panels" ? (
+            <DistributedPanels
+              activePanel={panelId}
+              catalog={catalog}
+              candidateState={candidateState}
+              candidateResults={filteredResults.filter((result) => result.compatible)}
+              candidateCount={results.filter((result) => result.compatible).length}
+              locale={locale}
+              search={search}
+              expanded={expanded}
+              selectedGhostId={selectedGhostId}
+              timerState={timerState}
+              bpmState={bpmState}
+              panelStates={panelStates}
+              mode={panelMode}
+              interactionMessage={
+                panelActionError ??
+                (panelMode === "edit"
+                  ? "Edit mode: panel controls are interactive."
+                  : "Gameplay mode: panel content is click-through.")
+              }
+              onSearch={setSearch}
+              onCycle={cycle}
+              onToggleCandidate={(id) =>
+                setExpanded((current) => {
+                  const next = new Set(current);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+              onSelectGhost={setSelectedGhostId}
+              onObservation={addObservation}
+              onToggleZeroEvidence={toggleZeroEvidence}
+              onTimerStart={startTimer}
+              onTimerStop={stopTimer}
+              onTimerReset={resetTimer}
+              onBpmStart={startBpm}
+              onBpmTap={tapBpm}
+              onBpmStop={stopBpm}
+              onModeToggle={() => setInteractiveMode(panelMode !== "edit")}
+              onCollapse={(id) => panelCollapse(id)}
+              onHide={(id) => panelVisibility(id, false)}
+              onShow={(id) => panelVisibility(id, true)}
+              onFocus={panelFocus}
+              onDrag={panelDrag}
+              onReset={reset}
+              onResetSettings={() => {
+                void (async () => {
+                  try {
+                    if (services.windowPort?.resetLayout) {
+                      const monitor = await resolvePrimaryMonitor(services.windowPort);
+                      await services.windowPort.resetLayout(monitor);
+                    }
+                    setPanelStates(distributedPanelDefaults);
+                    setPanelActionError(null);
+                  } catch (reason) {
+                    panelError(reason, "Unable to reset panel layout");
+                  }
+                })();
+              }}
+              onRescue={panelRescue}
+            />
+          ) : null}
+          {viewMode === "full" ? (
             <nav className="panel-tabs" aria-label={t("nav.label")}>
               <button
                 type="button"
@@ -1697,7 +2387,7 @@ export function OverlayApp({
               </button>
             </nav>
           ) : null}
-          {viewMode === "compact" || panel === "hud" ? (
+          {viewMode !== "panels" && (viewMode === "compact" || panel === "hud") ? (
             <div className="hud-stage">{hud}</div>
           ) : null}
           {viewMode === "full" && panel === "journal" ? (

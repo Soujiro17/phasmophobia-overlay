@@ -4,11 +4,17 @@ import {
   GlobalShortcutService,
   INTERACTION_RESCUE_EVENT,
   INTERACTION_RESCUE_SHORTCUT,
+  migrateShortcutBindings,
   ShortcutNotRegisteredError,
   ShortcutValidationError,
   type ShortcutBackend,
   type ShortcutBindingStore,
 } from "../../apps/desktop/src/native/shortcuts";
+import {
+  createInteractionRescueSubscription,
+  createPanelStateSubscription,
+} from "../../apps/desktop/src/App";
+import { PANEL_WINDOW_STATE_EVENT } from "../../apps/desktop/src/native/window";
 
 function mockBackend() {
   const registrations = new Map<string, () => void | Promise<void>>();
@@ -70,7 +76,7 @@ describe("global shortcut service seam", () => {
     await expect(service.register("toggle-interaction", " f8 ", vi.fn())).rejects.toMatchObject({
       code: "SHORTCUT_CONFLICT",
       existingAction: "toggle-overlay",
-      requestedAction: "toggle-interaction",
+      requestedAction: "toggle-edit-mode",
     });
     expect(backend.register).toHaveBeenCalledOnce();
     await expect(service.dispatch("toggle-interaction")).rejects.toThrow(
@@ -106,5 +112,101 @@ describe("global shortcut service seam", () => {
     );
     expect(service.getBindings()).toEqual([{ action: "toggle-overlay", shortcut: "F8" }]);
     expect(backend.unregister).not.toHaveBeenCalled();
+  });
+
+  it("reserves rescue and migrates the legacy interaction action", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+
+    await expect(
+      service.register("toggle-edit-mode", INTERACTION_RESCUE_SHORTCUT, vi.fn()),
+    ).rejects.toMatchObject({
+      code: "SHORTCUT_RESERVED",
+    });
+    expect(backend.register).not.toHaveBeenCalled();
+
+    expect(migrateShortcutBindings({ "toggle-interaction": " ctrl+shift+i " })).toEqual({
+      bindings: { "toggle-edit-mode": "CTRL+SHIFT+P" },
+      repairedReservedShortcut: true,
+    });
+  });
+
+  it("registers the rescue event with the stable name and forwards the handler", async () => {
+    const rescue = vi.fn();
+    const unsubscribe = vi.fn();
+    const subscribe = vi.fn(async (event: string, handler: () => void) => {
+      expect(event).toBe(INTERACTION_RESCUE_EVENT);
+      handler();
+      return unsubscribe;
+    });
+
+    await expect(createInteractionRescueSubscription(subscribe)(rescue)).resolves.toBe(
+      unsubscribe,
+    );
+    expect(rescue).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces rescue and state-listener delivery failures to the renderer", async () => {
+    const failure = new Error("event bridge unavailable");
+    const subscribe = vi.fn(async () => {
+      throw failure;
+    });
+
+    await expect(createInteractionRescueSubscription(subscribe)(vi.fn())).rejects.toBe(failure);
+    await expect(createPanelStateSubscription(subscribe)(vi.fn())).rejects.toBe(failure);
+  });
+
+  it("subscribes every renderer to the authoritative panel state event", async () => {
+    const state = vi.fn();
+    const subscribe = vi.fn(async (event: string, handler: (payload: unknown) => void) => {
+      expect(event).toBe(PANEL_WINDOW_STATE_EVENT);
+      handler({
+        mode: "gameplay",
+        layout: null,
+        panels: {
+          evidence: { bounds: { x: 24, y: 24, width: 360, height: 420 }, visible: true, collapsed: false, alwaysOnTop: true },
+          timers: { bounds: { x: 1596, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+          bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
+          controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
+        },
+      });
+      return () => undefined;
+    });
+
+    await createPanelStateSubscription(subscribe)(state);
+    expect(state).toHaveBeenCalledWith(expect.objectContaining({ mode: "gameplay" }));
+  });
+
+  it("skips malformed and duplicate persisted bindings without partial restore failure", () => {
+    expect(
+      migrateShortcutBindings({
+        "toggle-overlay": " ctrl+o ",
+        "start-stop-hunt": "CTRL+O",
+        "start-incense": "   ",
+        "unknown-action": "F12",
+        "reset-bpm": 42,
+      }),
+    ).toEqual({
+      bindings: { "toggle-overlay": "CTRL+O" },
+      repairedReservedShortcut: false,
+    });
+  });
+
+  it("preserves all existing bindings when unregistering a native key fails", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+    await service.register("toggle-overlay", "F8", vi.fn());
+    await service.register("reset-bpm", "F9", vi.fn());
+    vi.mocked(backend.unregister).mockRejectedValueOnce(new Error("native release denied"));
+
+    await expect(service.unregister("toggle-overlay")).rejects.toMatchObject({
+      code: "SHORTCUT_REGISTRATION_FAILED",
+      message: "Could not unregister toggle-overlay from F8: native release denied",
+    });
+    expect(service.getBindings()).toEqual([
+      { action: "toggle-overlay", shortcut: "F8" },
+      { action: "reset-bpm", shortcut: "F9" },
+    ]);
+    await expect(service.dispatch("toggle-overlay")).resolves.toBeUndefined();
   });
 });
