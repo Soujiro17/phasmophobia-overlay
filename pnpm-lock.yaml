@@ -112,7 +112,11 @@ importers:
         specifier: ^2.11.4
         version: 2.11.4
 
-  packages/bpm: {}
+  packages/bpm:
+    dependencies:
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/candidate-engine:
     dependencies:
