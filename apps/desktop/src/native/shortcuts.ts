@@ -12,6 +12,11 @@ export const LEGACY_TOGGLE_INTERACTION_ACTION = "toggle-interaction" as const;
 export const INTERACTION_RESCUE_SHORTCUT = "CTRL+SHIFT+I" as const;
 export const DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT = "CTRL+SHIFT+P" as const;
 export const INTERACTION_RESCUE_EVENT = "overlay-interaction-rescue" as const;
+export const RUNTIME_SHORTCUT_EVENT = "overlay-runtime-shortcut" as const;
+export const runtimeShortcutCommands = {
+  register: "shortcut_register",
+  unregister: "shortcut_unregister",
+} as const;
 
 export type ShortcutAction = (typeof shortcutActions)[number];
 export type LegacyShortcutAction = typeof LEGACY_TOGGLE_INTERACTION_ACTION;
@@ -33,8 +38,23 @@ export const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutAction, string>> = {
 };
 
 export interface ShortcutBackend {
-  register(shortcut: string, handler: ShortcutHandler): Promise<void>;
+  register(shortcut: string, handler: ShortcutHandler, action?: ShortcutAction): Promise<void>;
   unregister(shortcut: string): Promise<void>;
+}
+
+/** Tauri bridge used by the hidden controller renderer for configurable keys. */
+export function createTauriShortcutBackend(invoke: {
+  <T>(command: string, args?: Readonly<Record<string, unknown>>): Promise<T>;
+}): ShortcutBackend {
+  return {
+    register(shortcut, _handler, action) {
+      if (!action) return Promise.reject(new ShortcutValidationError("Shortcut action is required"));
+      return invoke<void>(runtimeShortcutCommands.register, { shortcut, action });
+    },
+    unregister(shortcut) {
+      return invoke<void>(runtimeShortcutCommands.unregister, { shortcut });
+    },
+  };
 }
 
 export interface ShortcutBindingStore {
@@ -209,7 +229,7 @@ export class GlobalShortcutService {
 
     try {
       // Register replacement first so a native failure never drops the old key.
-      await this.backend.register(shortcut, () => this.dispatch(action));
+      await this.backend.register(shortcut, () => this.dispatch(action), action);
       if (current) {
         try {
           await this.backend.unregister(current.shortcut);

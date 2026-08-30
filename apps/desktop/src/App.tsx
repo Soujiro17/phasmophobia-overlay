@@ -3,9 +3,17 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { panelIdSchema, type PanelId } from "@phasmo/domain";
+import { SettingsStore } from "@phasmo/settings";
 import { OverlayApp } from "@phasmo/ui";
 import { createOfflineServices } from "./offline-services";
-import { INTERACTION_RESCUE_EVENT } from "./native/shortcuts";
+import {
+  GlobalShortcutService,
+  INTERACTION_RESCUE_EVENT,
+  RUNTIME_SHORTCUT_EVENT,
+  createTauriShortcutBackend,
+  shortcutActions,
+  type ShortcutAction,
+} from "./native/shortcuts";
 import {
   overlayWindowCommands,
   PANEL_WINDOW_STATE_EVENT,
@@ -51,6 +59,18 @@ export const createPanelStateSubscription = (
       if (state) handler(state);
     });
 
+export const createRuntimeShortcutSubscription = (
+  subscribe: PanelStateListener = (event, handler) =>
+    listen(event, (message) => {
+      handler(message.payload);
+    }),
+) =>
+  (handler: (action: ShortcutAction) => void): Promise<() => void> =>
+    subscribe(RUNTIME_SHORTCUT_EVENT, (payload) => {
+      if (typeof payload === "string" && (shortcutActions as readonly string[]).includes(payload))
+        handler(payload as ShortcutAction);
+    });
+
 export function App() {
   const panelId = nativePanelId();
   const services = useMemo(() => createOfflineServices(), []);
@@ -67,6 +87,12 @@ export function App() {
     () => (isTauriRuntime() ? createInteractionRescueSubscription() : undefined),
     [],
   );
+  // Register configurable keys once from the hidden controller window; panel
+  // renderers must not compete for the same native registration.
+  const runtimeShortcuts = useMemo(() => {
+    if (!isTauriRuntime() || panelId) return undefined;
+    return new GlobalShortcutService(createTauriShortcutBackend(invoke));
+  }, [panelId]);
   const [candidateEngine, setCandidateEngine] = useState<CandidateEngine | null>(null);
 
   useEffect(() => {
@@ -78,6 +104,60 @@ export function App() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!runtimeShortcuts) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const settings = new SettingsStore().load().settings.settings.hotkeys;
+    const handlers: Readonly<Record<ShortcutAction, () => void>> = {
+      "toggle-overlay": () => void windowController?.toggleOverlay(),
+      "toggle-edit-mode": () =>
+        void windowController?.setMode(windowController.getMode() === "edit" ? "gameplay" : "edit"),
+      "start-stop-hunt": () => {
+        const timer = services.timers.getTimer("hunt");
+        if (timer?.status === "running" || timer?.status === "paused") services.timers.stopHunt();
+        else services.timers.startHunt();
+      },
+      "start-incense": () => void services.timers.startIncense(),
+      "start-cooldown": () => void services.timers.startCooldown(),
+      "bpm-tap": () => {
+        try {
+          services.bpm.tap();
+        } catch {
+          // BPM panel presents source/session errors; a global key never crashes the shell.
+        }
+      },
+      "reset-bpm": () => void services.bpm.reset(),
+    };
+    const configured: Readonly<Record<ShortcutAction, string>> = {
+      "toggle-overlay": settings.toggleOverlay,
+      "toggle-edit-mode": settings.toggleInteraction,
+      "start-stop-hunt": settings.startStopHunt,
+      "start-incense": settings.startIncense,
+      "start-cooldown": settings.startCooldown,
+      "bpm-tap": settings.bpmTap,
+      "reset-bpm": settings.resetBpm,
+    };
+    void (async () => {
+      try {
+        unsubscribe = await createRuntimeShortcutSubscription()((action) => {
+          void runtimeShortcuts.dispatch(action).catch(() => undefined);
+        });
+        for (const action of shortcutActions) {
+          if (!active) return;
+          await runtimeShortcuts.register(action, configured[action], handlers[action]);
+        }
+      } catch {
+        // Registration conflicts are shown through the existing rescue status path.
+      }
+    })();
+    return () => {
+      active = false;
+      unsubscribe?.();
+      void runtimeShortcuts.clear().catch(() => undefined);
+    };
+  }, [runtimeShortcuts, services, windowController]);
 
   if (!candidateEngine) {
     return (

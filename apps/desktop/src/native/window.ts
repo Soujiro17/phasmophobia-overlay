@@ -1,5 +1,6 @@
 import {
   createDefaultLayout,
+  clampPanelVerticalBounds,
   layoutDocumentV2Schema,
   MIN_VISIBLE_HEIGHT,
   MIN_VISIBLE_WIDTH,
@@ -7,6 +8,7 @@ import {
   panelIds,
   panelIdSchema,
   readLayoutDocument,
+  recoverHiddenPanels,
   type LayoutDocumentV2,
   type LayoutReadResult,
   type MonitorContext,
@@ -27,6 +29,7 @@ export const panelWindowCommands = {
   setAlwaysOnTop: "panel_set_always_on_top",
   focus: "panel_focus",
   startDragging: "panel_start_dragging",
+  resizeVertical: "panel_resize_vertical",
   getMonitors: "panel_get_monitors",
   layoutRead: "panel_layout_read",
   layoutWrite: "panel_layout_write",
@@ -155,6 +158,8 @@ export interface PanelWindowAdapter {
   setAlwaysOnTop(id: PanelId, value: boolean): Promise<void>;
   focus(id: PanelId): Promise<void>;
   startDragging(id: PanelId): Promise<void>;
+  /** Optional for compatibility; falls back to setBounds when absent. */
+  setVerticalBounds?(id: PanelId, bounds: PhysicalRect): Promise<void>;
   getMonitors(): Promise<readonly MonitorContext[]>;
 }
 
@@ -244,6 +249,16 @@ export class TauriPanelWindowAdapter implements PanelWindowAdapter {
     return this.invoke<void>(panelWindowCommands.startDragging, { id: safeId }).catch((error) => {
       throw callError(`Dragging ${safeId} panel`, error);
     });
+  }
+
+  setVerticalBounds(id: PanelId, bounds: PhysicalRect): Promise<void> {
+    const safeId = panelId(id);
+    const safeBounds = assertPhysicalRect(bounds);
+    return this.invoke<void>(panelWindowCommands.resizeVertical, { id: safeId, ...safeBounds }).catch(
+      (error) => {
+        throw callError(`Resizing ${safeId} panel vertically`, error);
+      },
+    );
   }
 
   async getMonitors(): Promise<readonly MonitorContext[]> {
@@ -458,12 +473,23 @@ export class PanelWindowController {
           throw error;
         }
       } else await this.adapter.hide(safeId);
-      if (this.layout) {
-        this.layout = {
-          ...this.layout,
-          panels: { ...this.layout.panels, [safeId]: { ...this.layout.panels[safeId], visible } },
-        };
+      if (!this.layout) return;
+      const next = {
+        ...this.layout,
+        panels: { ...this.layout.panels, [safeId]: { ...this.layout.panels[safeId], visible } },
+      };
+      try {
+        if (this.layoutStore) await this.layoutStore.write(next);
+      } catch (error) {
+        try {
+          if (visible) await this.adapter.hide(safeId);
+          else await this.adapter.show(safeId);
+        } catch {
+          // Keep the original persistence error as the actionable failure.
+        }
+        throw error;
       }
+      this.layout = next;
     });
   }
 
@@ -478,6 +504,8 @@ export class PanelWindowController {
   async setPanelBounds(id: PanelId, bounds: PhysicalRect): Promise<void> {
     const safeId = panelId(id);
     const safeBounds = assertPhysicalRect(bounds);
+    const previousLayout = this.layout;
+    const previousBounds = previousLayout?.panels[safeId].bounds;
     await this.operation(`Moving ${safeId} panel`, async () => {
       await this.adapter.setBounds(safeId, safeBounds);
       const current = this.layout?.panels[safeId];
@@ -490,7 +518,20 @@ export class PanelWindowController {
             }
           : safeBounds;
         const next: PanelLayout = { ...current, bounds: safeBounds, expandedBounds };
-        this.layout = { ...this.layout, panels: { ...this.layout.panels, [safeId]: next } };
+        const nextLayout = { ...this.layout, panels: { ...this.layout.panels, [safeId]: next } };
+        try {
+          if (this.layoutStore) await this.layoutStore.write(nextLayout);
+        } catch (error) {
+          if (previousBounds) {
+            try {
+              await this.adapter.setBounds(safeId, previousBounds);
+            } catch {
+              // Keep the persistence error as the primary recovery message.
+            }
+          }
+          throw error;
+        }
+        this.layout = nextLayout;
       }
     });
   }
@@ -499,30 +540,106 @@ export class PanelWindowController {
     const safeId = panelId(id);
     if (typeof collapsed !== "boolean")
       throw new WindowAdapterError("Collapsed state must be boolean");
-    if (bounds !== undefined) await this.setPanelBounds(safeId, bounds);
     if (!this.layout) return;
-    // Re-read after an optional move: setPanelBounds commits the translated
-    // expanded rectangle, and collapsing must operate on that latest state.
-    const panel = this.layout.panels[safeId];
-    const expandedBounds = panel.collapsed ? panel.expandedBounds : panel.bounds;
+    const previousLayout = this.layout;
+    const previousBounds = previousLayout.panels[safeId].bounds;
+    const current = previousLayout.panels[safeId];
+    const moved = bounds ?? current.bounds;
+    const translatedExpanded = bounds
+      ? current.collapsed
+        ? {
+            ...current.expandedBounds,
+            x: current.expandedBounds.x + bounds.x - current.bounds.x,
+            y: current.expandedBounds.y + bounds.y - current.bounds.y,
+          }
+        : bounds
+      : current.expandedBounds;
+    const expandedBounds = translatedExpanded;
     const nextBounds = collapsed
       ? {
-          x: panel.bounds.x,
-          y: panel.bounds.y,
-          width: Math.max(MIN_VISIBLE_WIDTH, panel.bounds.width),
+          x: moved.x,
+          y: moved.y,
+          width: Math.max(MIN_VISIBLE_WIDTH, moved.width),
           height: MIN_VISIBLE_HEIGHT,
         }
       : expandedBounds;
-    await this.operation(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, () =>
-      this.adapter.setBounds(safeId, nextBounds),
-    );
-    this.layout = {
-      ...this.layout,
-      panels: {
-        ...this.layout.panels,
-        [safeId]: { ...panel, collapsed, bounds: nextBounds, expandedBounds },
-      },
-    };
+    await this.operation(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, async () => {
+      if (bounds) await this.adapter.setBounds(safeId, moved);
+      await this.adapter.setBounds(safeId, nextBounds);
+      const nextLayout = {
+        ...previousLayout,
+        panels: {
+          ...previousLayout.panels,
+          [safeId]: { ...current, collapsed, bounds: nextBounds, expandedBounds },
+        },
+      };
+      try {
+        if (this.layoutStore) await this.layoutStore.write(nextLayout);
+      } catch (error) {
+        try {
+          await this.adapter.setBounds(safeId, previousBounds);
+        } catch {
+          // Keep the original persistence failure visible to the caller.
+        }
+        throw error;
+      }
+      this.layout = nextLayout;
+    });
+  }
+
+  /** Apply the shared vertical-only bounds contract and persist atomically. */
+  async resizePanelVertically(id: PanelId, requestedHeight: number): Promise<PhysicalRect> {
+    const safeId = panelId(id);
+    if (!this.layout) throw new WindowAdapterError("Cannot resize before panel layout is loaded");
+    const current = this.layout.panels[safeId];
+    const previousLayout = this.layout;
+    const monitors = await this.getMonitors();
+    const monitor = monitors.find((candidate) => {
+      const right = candidate.workArea.x + candidate.workArea.width;
+      const bottom = candidate.workArea.y + candidate.workArea.height;
+      return current.bounds.x < right && current.bounds.x + current.bounds.width > candidate.workArea.x && current.bounds.y < bottom && current.bounds.y + current.bounds.height > candidate.workArea.y;
+    }) ?? monitors[0];
+    if (!monitor) throw new WindowAdapterError("No monitor is available for panel resize");
+    const nextBounds = clampPanelVerticalBounds(safeId, current.bounds, requestedHeight, monitor);
+    await this.operation(`Resizing ${safeId} panel vertically`, async () => {
+      if (this.adapter.setVerticalBounds) await this.adapter.setVerticalBounds(safeId, nextBounds);
+      else await this.adapter.setBounds(safeId, nextBounds);
+      const nextPanel = {
+        ...current,
+        bounds: nextBounds,
+        expandedBounds: current.collapsed ? { ...current.expandedBounds, height: nextBounds.height } : nextBounds,
+      };
+      const nextLayout = { ...previousLayout, panels: { ...previousLayout.panels, [safeId]: nextPanel } };
+      try {
+        if (this.layoutStore) await this.layoutStore.write(nextLayout);
+      } catch (error) {
+        try {
+          await this.adapter.setBounds(safeId, current.bounds);
+        } catch {
+          // Keep the persistence error as the primary failure.
+        }
+        throw error;
+      }
+      this.layout = nextLayout;
+    });
+    return nextBounds;
+  }
+
+  async recoverPanels(invocation = 1): Promise<PanelId | null> {
+    if (!this.layout) return null;
+    const recovery = recoverHiddenPanels(this.layout, invocation);
+    for (const id of recovery.shownPanelIds) await this.showPanel(id);
+    if (recovery.focusPanelId) await this.focusPanel(recovery.focusPanelId);
+    return recovery.focusPanelId;
+  }
+
+  /** Toggle all visible panels, while guaranteeing recovery from all-hidden state. */
+  async toggleOverlay(): Promise<PanelId | null> {
+    if (!this.layout) return null;
+    const visible = this.visiblePanelIds();
+    if (visible.length === 0) return this.recoverPanels(1);
+    for (const id of visible) await this.hidePanel(id);
+    return null;
   }
 
   async focusPanel(id: PanelId): Promise<boolean> {
@@ -540,7 +657,11 @@ export class PanelWindowController {
   }
 
   async rescueInteraction(): Promise<PanelId | null> {
-    const visible = this.visiblePanelIds();
+    let visible = this.visiblePanelIds();
+    if (visible.length === 0 && this.layout) {
+      await this.recoverPanels(1);
+      visible = this.visiblePanelIds();
+    }
     await this.operation("Restoring panel interaction", async () => {
       const changed: PanelId[] = [];
       try {

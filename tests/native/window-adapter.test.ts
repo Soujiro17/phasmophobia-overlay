@@ -211,4 +211,54 @@ describe("panel window controller", () => {
       "Moving evidence panel failed: permission denied",
     );
   });
+
+  it("bridges constrained vertical resize through its dedicated command", async () => {
+    const invokeMock = vi.fn(async () => undefined);
+    const adapter = new TauriPanelWindowAdapter(invokeMock as unknown as Invoke);
+    await adapter.setVerticalBounds("timers", { x: 100, y: 20, width: 300, height: 160 });
+    expect(invokeMock).toHaveBeenCalledWith(panelWindowCommands.resizeVertical, {
+      id: "timers",
+      x: 100,
+      y: 20,
+      width: 300,
+      height: 160,
+    });
+  });
+
+  it("reveals controls when rescue is invoked with every panel hidden", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    const document = createDefaultLayout(monitor);
+    for (const panel of Object.values(document.panels)) panel.visible = false;
+    await controller.initialize(document);
+    calls.length = 0;
+
+    await expect(controller.rescueInteraction()).resolves.toBe("controls");
+    expect(controller.getLayout()?.panels.controls.visible).toBe(true);
+    expect(controller.getMode()).toBe("edit");
+    expect(calls).toContain("show:controls");
+    expect(calls).toContain("focus:controls");
+  });
+
+  it("keeps the previous collapse state when native resize fails", async () => {
+    const { adapter } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+    vi.mocked(adapter.setBounds).mockRejectedValueOnce(new Error("resize denied"));
+
+    await expect(controller.setPanelCollapsed("evidence", true)).rejects.toThrow("resize denied");
+    expect(controller.getLayout()?.panels.evidence.collapsed).toBe(false);
+    expect(controller.getLayout()?.panels.evidence.bounds).toEqual(rect);
+  });
+
+  it("resizes only the vertical axis using monitor-safe minimum bounds", async () => {
+    const { adapter } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+
+    const next = await controller.resizePanelVertically("evidence", 1);
+    expect(next).toEqual({ ...rect, height: 180 });
+    expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", next);
+    expect(controller.getLayout()?.panels.evidence.bounds).toEqual(next);
+  });
 });

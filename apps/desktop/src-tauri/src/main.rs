@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl};
 
 const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue";
+const RUNTIME_SHORTCUT_EVENT: &str = "overlay-runtime-shortcut";
 const PANEL_WINDOW_STATE_EVENT: &str = "overlay-panel-state";
 const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
 const LAYOUT_FILE_NAME: &str = "layout-v2.json";
@@ -16,13 +17,16 @@ const MIN_VIRTUAL_COORDINATE: i64 = -10_000_000;
 const MAX_VIRTUAL_COORDINATE: i64 = 10_000_000;
 const MAX_RECT_DIMENSION: i64 = 10_000_000;
 const PANEL_IDS: [&str; 4] = ["evidence", "timers", "bpm", "controls"];
+const MIN_VISIBLE_WIDTH: i32 = 48;
+const MIN_VISIBLE_HEIGHT: i32 = 32;
 #[cfg(test)]
-const STABLE_PANEL_COMMANDS: [&str; 14] = [
+const STABLE_PANEL_COMMANDS: [&str; 15] = [
     "panel_create",
     "panel_show",
     "panel_hide",
     "panel_destroy",
     "panel_set_bounds",
+    "panel_resize_vertical",
     "panel_set_interactive",
     "panel_set_always_on_top",
     "panel_focus",
@@ -123,6 +127,7 @@ struct InteractionRescueRegistration {
     failure: Mutex<Option<String>>,
     delivery_failure: Mutex<Option<String>>,
     pressed: Mutex<bool>,
+    runtime_pressed: Mutex<BTreeMap<String, bool>>,
 }
 
 /// Serializes native window creation/destruction and layout persistence used by
@@ -341,6 +346,14 @@ fn sync_layout_state(state: &PanelWindowState, document: LayoutDocumentV2) -> Re
     Ok(())
 }
 
+fn state_layout(state: &PanelWindowState) -> Result<Option<LayoutDocumentV2>, String> {
+    state
+        .data
+        .lock()
+        .map(|data| data.layout.clone())
+        .map_err(|_| "panel state is unavailable".to_owned())
+}
+
 fn validate_layout(document: LayoutDocumentV2) -> Result<LayoutDocumentV2, String> {
     if document.schema_version != LAYOUT_SCHEMA_VERSION {
         return Err(format!(
@@ -455,8 +468,8 @@ fn scale_logical(value: i32, dpi: f64) -> i32 {
 fn clamp_rect(rect: PhysicalRect, work_area: PhysicalRect) -> PhysicalRect {
     let width = rect.width.min(work_area.width);
     let height = rect.height.min(work_area.height);
-    let min_visible_width = 48.min(width).min(work_area.width);
-    let min_visible_height = 32.min(height).min(work_area.height);
+    let min_visible_width = MIN_VISIBLE_WIDTH.min(width).min(work_area.width);
+    let min_visible_height = MIN_VISIBLE_HEIGHT.min(height).min(work_area.height);
     let min_x = work_area.x - width + min_visible_width;
     let max_x = work_area.x + work_area.width - min_visible_width;
     let min_y = work_area.y - height + min_visible_height;
@@ -476,7 +489,33 @@ fn rect_is_off_screen(rect: PhysicalRect, work_area: PhysicalRect) -> bool {
         (rect.y as i64 + rect.height as i64).min(work_area.y as i64 + work_area.height as i64);
     let left = (rect.x as i64).max(work_area.x as i64);
     let top = (rect.y as i64).max(work_area.y as i64);
-    right - left < 48 || bottom - top < 32
+    right - left < i64::from(MIN_VISIBLE_WIDTH) || bottom - top < i64::from(MIN_VISIBLE_HEIGHT)
+}
+
+fn vertical_resize_rect(
+    rect: PhysicalRect,
+    id: PanelId,
+    monitor: &LayoutMonitor,
+) -> Result<PhysicalRect, String> {
+    validate_rect(rect, "vertical panel resize")?;
+    let minimum_height = match id {
+        PanelId::Evidence => 180,
+        PanelId::Timers => 160,
+        PanelId::Bpm => 140,
+        PanelId::Controls => 120,
+    };
+    let height = rect
+        .height
+        .max(scale_logical(minimum_height, monitor.dpi))
+        .min(monitor.work_area.height);
+    let visible_height = MIN_VISIBLE_HEIGHT.min(height).min(monitor.work_area.height);
+    let min_y = monitor.work_area.y - height + visible_height;
+    let max_y = monitor.work_area.y + monitor.work_area.height - visible_height;
+    Ok(PhysicalRect {
+        y: rect.y.clamp(min_y, max_y),
+        height,
+        ..rect
+    })
 }
 
 fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
@@ -1023,6 +1062,7 @@ fn panel_show(
         .layout_lock
         .lock()
         .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
     panel_window(&app, id)?.show().map_err(|error| {
         format!(
             "cannot show {} panel; verify its native window exists: {error}",
@@ -1035,6 +1075,18 @@ fn panel_show(
             panel.visible = true;
         }
     })?;
+    if let Some(layout) = state_layout(&state)? {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            let _ = panel_window(&app, id)?.hide();
+            if let Some(previous) = previous_layout {
+                sync_layout_state(&state, previous)?;
+            }
+            return Err(format!(
+                "cannot persist showing {} panel: {error}",
+                id.as_str()
+            ));
+        }
+    }
     emit_panel_state(&app, &state)
 }
 
@@ -1050,6 +1102,7 @@ fn panel_hide(
         .layout_lock
         .lock()
         .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
     panel_window(&app, id)?.hide().map_err(|error| {
         format!(
             "cannot hide {} panel; verify its native window exists: {error}",
@@ -1062,6 +1115,18 @@ fn panel_hide(
             panel.visible = false;
         }
     })?;
+    if let Some(layout) = state_layout(&state)? {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            let _ = panel_window(&app, id)?.show();
+            if let Some(previous) = previous_layout {
+                sync_layout_state(&state, previous)?;
+            }
+            return Err(format!(
+                "cannot persist hiding {} panel: {error}",
+                id.as_str()
+            ));
+        }
+    }
     emit_panel_state(&app, &state)
 }
 
@@ -1118,6 +1183,10 @@ fn panel_set_bounds(
         .layout_lock
         .lock()
         .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
+    let previous_bounds = previous_layout
+        .as_ref()
+        .and_then(|layout| layout.panels.get(id.as_str()).map(|panel| panel.bounds));
     apply_bounds(&panel_window(&app, id)?, rect)?;
     update_panel_and_layout(&state, id, |runtime, layout| {
         runtime.bounds = rect;
@@ -1133,6 +1202,99 @@ fn panel_set_bounds(
             }
         }
     })?;
+    if let Some(layout) = state_layout(&state)? {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            if let Some(previous) = previous_bounds {
+                let _ = apply_bounds(&panel_window(&app, id)?, previous);
+            }
+            if let Some(previous) = previous_layout {
+                sync_layout_state(&state, previous)?;
+            }
+            return Err(format!(
+                "cannot persist {} panel bounds: {error}",
+                id.as_str()
+            ));
+        }
+    }
+    emit_panel_state(&app, &state)
+}
+
+/// Apply a constrained vertical-only resize. Horizontal coordinates and width
+/// are preserved, while minimum size, monitor bounds, and recovery visibility
+/// are enforced by the native boundary.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn panel_resize_vertical(
+    app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    let monitors = current_monitors(&app)?;
+    let rect = PhysicalRect {
+        x,
+        y,
+        width,
+        height,
+    };
+    let monitor = monitors
+        .iter()
+        .find(|monitor| {
+            let right = i64::from(rect.x) + i64::from(rect.width);
+            let bottom = i64::from(rect.y) + i64::from(rect.height);
+            right > i64::from(monitor.work_area.x)
+                && i64::from(rect.x) < i64::from(monitor.work_area.x + monitor.work_area.width)
+                && bottom > i64::from(monitor.work_area.y)
+                && i64::from(rect.y) < i64::from(monitor.work_area.y + monitor.work_area.height)
+        })
+        .or_else(|| monitors.first())
+        .ok_or_else(|| "no monitor is available for panel resize".to_owned())?;
+    let constrained = vertical_resize_rect(rect, id, monitor)?;
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
+    let previous = previous_layout
+        .as_ref()
+        .and_then(|layout| layout.panels.get(id.as_str()).map(|panel| panel.bounds));
+    apply_bounds(&panel_window(&app, id)?, constrained)?;
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.bounds = constrained;
+        if let Some(panel) = layout {
+            panel.bounds = constrained;
+            if !panel.collapsed {
+                panel.expanded_bounds = constrained;
+            } else {
+                panel.expanded_bounds.height = constrained.height;
+            }
+        }
+    })?;
+    let layout = state
+        .data
+        .lock()
+        .map_err(|_| "panel state is unavailable".to_owned())?
+        .layout
+        .clone();
+    if let Some(layout) = layout {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            if let Some(previous) = previous {
+                let _ = apply_bounds(&panel_window(&app, id)?, previous);
+                if let Some(previous_layout) = previous_layout {
+                    let _ = sync_layout_state(&state, previous_layout);
+                }
+            }
+            return Err(format!(
+                "cannot persist vertical {} panel resize: {error}",
+                id.as_str()
+            ));
+        }
+    }
     emit_panel_state(&app, &state)
 }
 
@@ -1404,6 +1566,50 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
                 let mut focus_label: Option<String> = None;
                 let mut rescue_succeeded = true;
                 let mut changed: Vec<(PanelId, bool, bool)> = Vec::new();
+                let all_hidden = app
+                    .state::<PanelWindowState>()
+                    .data
+                    .lock()
+                    .ok()
+                    .map(|data| data.panels.values().all(|panel| !panel.visible))
+                    .unwrap_or(false);
+                if all_hidden {
+                    // A fully hidden layout must remain recoverable. Reveal the
+                    // controls window before the normal visible-panel fan-out.
+                    let controls = app.get_webview_window(PanelId::Controls.label());
+                    if let Some(window) = controls {
+                        if window.show().is_err()
+                            || window.set_ignore_cursor_events(false).is_err()
+                            || window.set_always_on_top(true).is_err()
+                        {
+                            rescue_succeeded = false;
+                        } else {
+                            let state = app.state::<PanelWindowState>();
+                            let _ = update_panel_and_layout(
+                                &state,
+                                PanelId::Controls,
+                                |runtime, layout| {
+                                    runtime.visible = true;
+                                    runtime.interactive = true;
+                                    runtime.always_on_top = true;
+                                    if let Some(panel) = layout {
+                                        panel.visible = true;
+                                    }
+                                },
+                            );
+                            let layout =
+                                state.data.lock().ok().and_then(|data| data.layout.clone());
+                            if let Some(layout) = layout {
+                                if write_layout_document(app, &layout).is_err() {
+                                    let _ = window.hide();
+                                    rescue_succeeded = false;
+                                }
+                            }
+                        }
+                    } else {
+                        rescue_succeeded = false;
+                    }
+                }
                 for id in PanelId::all() {
                     if let Some(window) = app.get_webview_window(id.label()) {
                         let visible = match window.is_visible() {
@@ -1520,6 +1726,61 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Register one configurable runtime shortcut. The plugin owns OS-level
+/// collision detection; this command never unregisters an existing binding.
+#[tauri::command]
+fn shortcut_register<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    shortcut: String,
+    action: String,
+) -> Result<(), String> {
+    let normalized = shortcut.trim().to_ascii_lowercase();
+    if normalized.is_empty() {
+        return Err("shortcut cannot be empty".to_owned());
+    }
+    if normalized == INTERACTION_RESCUE_SHORTCUT {
+        return Err("Ctrl+Shift+I is reserved for interaction rescue".to_owned());
+    }
+    if action.trim().is_empty() {
+        return Err("shortcut action cannot be empty".to_owned());
+    }
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let runtime_key = normalized.clone();
+    let runtime_action = action.clone();
+    app.global_shortcut()
+        .on_shortcut(normalized.as_str(), move |app, _shortcut, event| {
+            let state = app.state::<InteractionRescueRegistration>();
+            let Ok(mut pressed) = state.runtime_pressed.lock() else {
+                return;
+            };
+            if event.state == ShortcutState::Released {
+                pressed.insert(runtime_key.clone(), false);
+                return;
+            }
+            if event.state != ShortcutState::Pressed
+                || pressed.get(&runtime_key).copied().unwrap_or(false)
+            {
+                return;
+            }
+            pressed.insert(runtime_key.clone(), true);
+            drop(pressed);
+            let _ = app.emit(RUNTIME_SHORTCUT_EVENT, runtime_action.clone());
+        })
+        .map_err(|error| format!("could not register shortcut {shortcut}: {error}"))
+}
+
+#[tauri::command]
+fn shortcut_unregister<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    shortcut: String,
+) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let normalized = shortcut.trim().to_ascii_lowercase();
+    app.global_shortcut()
+        .unregister(normalized.as_str())
+        .map_err(|error| format!("could not unregister shortcut {shortcut}: {error}"))
+}
+
 #[cfg(feature = "test-harness")]
 #[tauri::command]
 fn test_harness_state() -> Result<String, String> {
@@ -1559,6 +1820,7 @@ fn main() {
             panel_hide,
             panel_destroy,
             panel_set_bounds,
+            panel_resize_vertical,
             panel_set_interactive,
             panel_set_always_on_top,
             panel_focus,
@@ -1568,6 +1830,8 @@ fn main() {
             panel_layout_write,
             panel_layout_reset,
             overlay_get_interaction_rescue_status,
+            shortcut_register,
+            shortcut_unregister,
             #[cfg(feature = "test-harness")]
             test_harness_state,
             #[cfg(feature = "test-harness")]
@@ -1617,10 +1881,10 @@ mod tests {
 
     #[test]
     fn stable_ipc_command_contract_is_complete_and_panel_qualified() {
-        assert_eq!(STABLE_PANEL_COMMANDS.len(), 14);
+        assert_eq!(STABLE_PANEL_COMMANDS.len(), 15);
         assert!(STABLE_PANEL_COMMANDS
             .iter()
-            .take(13)
+            .take(14)
             .all(|command| command.starts_with("panel_")));
         assert_eq!(
             STABLE_PANEL_COMMANDS.last(),
@@ -1685,6 +1949,35 @@ mod tests {
         ] {
             assert!(validate_rect(rect, "test").is_err());
         }
+    }
+
+    #[test]
+    fn vertical_resize_preserves_horizontal_geometry_and_clamps_dpi_minimum() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 144.0,
+        };
+        let resized = vertical_resize_rect(
+            PhysicalRect {
+                x: 100,
+                y: -1_000,
+                width: 320,
+                height: 1,
+            },
+            PanelId::Timers,
+            &monitor,
+        )
+        .unwrap();
+        assert_eq!(resized.x, 100);
+        assert_eq!(resized.width, 320);
+        assert_eq!(resized.height, 240);
+        assert_eq!(resized.y, -208);
     }
 
     #[test]
