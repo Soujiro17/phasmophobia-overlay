@@ -118,6 +118,43 @@ type CatalogState =
   | { status: "error"; message: string };
 
 type ViewMode = "full" | "compact" | "panels";
+
+/**
+ * Escape is a local transient-state affordance.  It must not be used as a
+ * second mode controller because every distributed panel renderer receives
+ * its mode from the native state snapshot contract.
+ */
+export type EscapeAction =
+  | "ignore"
+  | "cancel-drag"
+  | "dismiss-panel-error"
+  | "clear-selection"
+  | "collapse-details"
+  | "clear-search";
+
+export function resolveEscapeAction({
+  mode,
+  dragActive,
+  panelErrorVisible,
+  selectedGhost,
+  expandedCount,
+  searchActive,
+}: {
+  mode: OverlayMode;
+  dragActive: boolean;
+  panelErrorVisible: boolean;
+  selectedGhost: boolean;
+  expandedCount: number;
+  searchActive: boolean;
+}): EscapeAction {
+  if (mode === "gameplay") return "ignore";
+  if (dragActive) return "cancel-drag";
+  if (panelErrorVisible) return "dismiss-panel-error";
+  if (selectedGhost) return "clear-selection";
+  if (expandedCount > 0) return "collapse-details";
+  if (searchActive) return "clear-search";
+  return "ignore";
+}
 type Panel = "journal" | "hud" | "maps" | "settings";
 
 const distributedMonitor: MonitorContext = {
@@ -2034,6 +2071,10 @@ export function OverlayApp({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      // A renderer that already handled this event owns it. This matters for
+      // test hosts that mount multiple renderers in one document and mirrors
+      // the focused-window ownership of the native distributed panels.
+      if (event.defaultPrevented) return;
       if (
         target?.isContentEditable ||
         target?.tagName === "INPUT" ||
@@ -2042,9 +2083,41 @@ export function OverlayApp({
       )
         return;
       if (event.key === "Escape") {
-        event.preventDefault();
-        setInteractiveMode(true);
-        setViewMode("compact");
+        // Native P7 state is authoritative when available. Escape may only
+        // settle transient local UI in Edit; it never fans out mode changes.
+        const mode = services.windowPort?.getRecoveryState?.().mode ?? panelMode;
+        const action = resolveEscapeAction({
+          mode,
+          dragActive: dragOrigin !== null,
+          panelErrorVisible: panelActionError !== null,
+          selectedGhost: selectedGhostId !== null,
+          expandedCount: expanded.size,
+          searchActive: search.trim().length > 0,
+        });
+        switch (action) {
+          case "cancel-drag":
+            event.preventDefault();
+            setDragOrigin(null);
+            return;
+          case "dismiss-panel-error":
+            event.preventDefault();
+            setPanelActionError(null);
+            return;
+          case "clear-selection":
+            event.preventDefault();
+            setSelectedGhostId(null);
+            return;
+          case "collapse-details":
+            event.preventDefault();
+            setExpanded(new Set());
+            return;
+          case "clear-search":
+            event.preventDefault();
+            setSearch("");
+            return;
+          case "ignore":
+            return;
+        }
       }
       if (event.key === "j" && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
@@ -2062,7 +2135,16 @@ export function OverlayApp({
     };
     globalThis.addEventListener("keydown", onKey);
     return () => globalThis.removeEventListener("keydown", onKey);
-  }, [reset, setInteractiveMode]);
+  }, [
+    dragOrigin,
+    expanded,
+    panelActionError,
+    panelMode,
+    reset,
+    search,
+    selectedGhostId,
+    services.windowPort,
+  ]);
 
   const compactInvestigation =
     catalog.status === "ready" ? (

@@ -12,6 +12,7 @@ import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
 import {
   OverlayApp,
+  resolveEscapeAction,
   type OverlayPanelState,
   type OverlayServices,
   type TimerRenderClock,
@@ -104,21 +105,169 @@ describe("S8 investigation renderer", () => {
     expect(renderClock.active).toBe(false);
   }, 30_000);
 
-  it("restores edit mode through the Escape route from compact overlay mode", async () => {
-    const user = userEvent.setup();
-    const setInteractive = vi.fn(async () => undefined);
+  it("does not intercept Escape or fan out mode changes during gameplay", async () => {
+    const setMode = vi.fn(async () => undefined);
     render(
       <OverlayApp
         initialViewMode="compact"
-        services={{ ...(await services()), windowPort: { setInteractive } }}
+        services={{
+          ...(await services()),
+          windowPort: {
+            setMode,
+            getRecoveryState: () => ({ mode: "gameplay", error: null }),
+          },
+        }}
       />,
     );
     await screen.findByRole("region", { name: "Compact HUD" });
 
-    await user.keyboard("{Escape}");
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
 
-    await waitFor(() => expect(setInteractive).toHaveBeenLastCalledWith(true));
+    expect(event.defaultPrevented).toBe(false);
+    expect(setMode).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Overlay mode" })).toBeVisible();
+  });
+
+  it("cancels edit transients without changing mode or focus", async () => {
+    const user = userEvent.setup();
+    const setMode = vi.fn(async () => undefined);
+    const focusPanel = vi.fn(async () => true);
+    render(
+      <OverlayApp
+        services={{
+          ...(await services()),
+          windowPort: {
+            setMode,
+            focusPanel,
+            getRecoveryState: () => ({ mode: "edit", error: null }),
+          },
+        }}
+      />,
+    );
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Expand Spirit" }));
+    expect(screen.getByText("Abilities")).toBeVisible();
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
+
+    await waitFor(() => expect(screen.queryByText("Abilities")).not.toBeInTheDocument());
+    expect(event.defaultPrevented).toBe(true);
+    expect(setMode).not.toHaveBeenCalled();
+    expect(focusPanel).not.toHaveBeenCalled();
+  });
+
+  it("cancels the fallback drag without persisting a position", async () => {
+    const layout = {
+      read: vi.fn(async () => ({ x: 0, y: 0 })),
+      write: vi.fn(async () => undefined),
+      clear: vi.fn(async () => undefined),
+    };
+    render(
+      <OverlayApp
+        initialViewMode="compact"
+        services={{
+          ...(await services()),
+          layout,
+          windowPort: { getRecoveryState: () => ({ mode: "edit", error: null }) },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Compact HUD" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Move overlay window" }), {
+      button: 0,
+      clientX: 12,
+      clientY: 12,
+    });
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
+    fireEvent.pointerMove(window, { clientX: 32, clientY: 32 });
+    fireEvent.pointerUp(window);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(layout.write).not.toHaveBeenCalled();
+  });
+
+  it("keeps Escape ownership local when multiple renderers are mounted", async () => {
+    const user = userEvent.setup();
+    const firstSetMode = vi.fn(async () => undefined);
+    const secondSetMode = vi.fn(async () => undefined);
+    const first = await services();
+    const second = await services();
+    render(
+      <>
+        <OverlayApp
+          services={{
+            ...first,
+            windowPort: {
+              setMode: firstSetMode,
+              getRecoveryState: () => ({ mode: "edit", error: null }),
+            },
+          }}
+        />
+        <OverlayApp
+          services={{
+            ...second,
+            windowPort: {
+              setMode: secondSetMode,
+              getRecoveryState: () => ({ mode: "edit", error: null }),
+            },
+          }}
+        />
+      </>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("heading", { name: "Candidates" })).toHaveLength(2),
+    );
+    const selectButtons = screen.getAllByRole("button", { name: "Select Spirit" });
+    await user.click(selectButtons[0]!);
+    await user.click(selectButtons[1]!);
+    expect(screen.getAllByRole("button", { name: "Deselect Spirit" })).toHaveLength(2);
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    globalThis.dispatchEvent(event);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: "Deselect Spirit" })).toHaveLength(1),
+    );
+    expect(event.defaultPrevented).toBe(true);
+    expect(firstSetMode).not.toHaveBeenCalled();
+    expect(secondSetMode).not.toHaveBeenCalled();
+  });
+
+  it("resolves Escape to local edit actions and never to a gameplay mode action", () => {
+    expect(
+      resolveEscapeAction({
+        mode: "gameplay",
+        dragActive: true,
+        panelErrorVisible: true,
+        selectedGhost: true,
+        expandedCount: 1,
+        searchActive: true,
+      }),
+    ).toBe("ignore");
+    expect(
+      resolveEscapeAction({
+        mode: "edit",
+        dragActive: true,
+        panelErrorVisible: false,
+        selectedGhost: false,
+        expandedCount: 0,
+        searchActive: false,
+      }),
+    ).toBe("cancel-drag");
+    expect(
+      resolveEscapeAction({
+        mode: "edit",
+        dragActive: false,
+        panelErrorVisible: false,
+        selectedGhost: false,
+        expandedCount: 1,
+        searchActive: true,
+      }),
+    ).toBe("collapse-details");
   });
 
   it("restores pointer input through the native rescue subscription and moves by the drag handle", async () => {
@@ -415,9 +564,12 @@ describe("S8 investigation renderer", () => {
       />,
     );
     await screen.findByRole("region", { name: "Evidence and candidates" });
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Move Evidence and candidates panel" }), {
-      button: 0,
-    });
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Move Evidence and candidates panel" }),
+      {
+        button: 0,
+      },
+    );
     await waitFor(() => expect(startPanelDragging).toHaveBeenCalledWith("evidence"));
     expect(persistLayout).not.toHaveBeenCalled();
 
