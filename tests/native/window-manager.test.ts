@@ -1,155 +1,138 @@
-import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
 
 import {
-  assertOpacity,
-  assertPosition,
-  overlayWindowCommands,
-  OverlayWindowController,
-  TauriOverlayWindowAdapter,
-  WindowAdapterError,
-  connectTrayReset,
-  type OverlayPosition,
-  type OverlayPositionStore,
-  type OverlayWindowAdapter,
-  type Invoke,
-} from "../../apps/desktop/src/native/window";
+  hitTestPanel,
+  physicalRectSchema,
+  panelIds,
+  type LayoutDocumentV2,
+} from "../../packages/domain/src/layout.ts";
 
-function mockAdapter() {
-  const show = vi.fn<() => Promise<void>>(async () => undefined);
-  const hide = vi.fn<() => Promise<void>>(async () => undefined);
-  const setAlwaysOnTop = vi.fn<(value: boolean) => Promise<void>>(async () => undefined);
-  const setClickThrough = vi.fn<(value: boolean) => Promise<void>>(async () => undefined);
-  const startDragging = vi.fn<() => Promise<void>>(async () => undefined);
-  const setOpacity = vi.fn<(value: number) => Promise<void>>(async () => undefined);
-  const setPosition = vi.fn<(position: OverlayPosition) => Promise<void>>(async () => undefined);
-  const resetPosition = vi.fn<() => Promise<void>>(async () => undefined);
-  return {
-    show,
-    hide,
-    setAlwaysOnTop,
-    setClickThrough,
-    startDragging,
-    setOpacity,
-    setPosition,
-    resetPosition,
-  } satisfies OverlayWindowAdapter & {
-    setPosition: (position: OverlayPosition) => Promise<void>;
-    resetPosition: () => Promise<void>;
+const root = resolve(process.cwd());
+const nativeSource = readFileSync(resolve(root, "apps/desktop/src-tauri/src/main.rs"), "utf8");
+const nativeConfig = JSON.parse(
+  readFileSync(resolve(root, "apps/desktop/src-tauri/tauri.conf.json"), "utf8"),
+) as {
+  app: {
+    windows: Array<{
+      label: string;
+      width: number;
+      height: number;
+      visible: boolean;
+      focus: boolean;
+      transparent: boolean;
+      decorations: boolean;
+      alwaysOnTop: boolean;
+      skipTaskbar: boolean;
+      shadow: boolean;
+    }>;
   };
-}
+};
 
-describe("Tauri overlay window seam", () => {
-  it("maps adapter methods to stable IPC commands and validates boundary values", async () => {
-    const calls: Array<{ command: string; args?: Readonly<Record<string, unknown>> }> = [];
-    const invokeImpl: Invoke = async <T>(
-      command: string,
-      args?: Readonly<Record<string, unknown>>,
-    ) => {
-      if (args === undefined) calls.push({ command });
-      else calls.push({ command, args });
-      return undefined as T;
-    };
-    const adapter = new TauriOverlayWindowAdapter(invokeImpl);
+const panelLabels = panelIds.map((id) => `panel-${id}`);
+const stableCommands = [
+  "panel_create",
+  "panel_show",
+  "panel_hide",
+  "panel_destroy",
+  "panel_set_bounds",
+  "panel_set_interactive",
+  "panel_set_always_on_top",
+  "panel_focus",
+  "panel_start_dragging",
+  "panel_get_monitors",
+  "panel_layout_read",
+  "panel_layout_write",
+  "panel_layout_reset",
+] as const;
 
-    await adapter.show();
-    await adapter.hide();
-    await adapter.setAlwaysOnTop(true);
-    await adapter.setClickThrough(false);
-    await adapter.startDragging();
-    await adapter.setOpacity(0.75);
-    await adapter.setPosition({ x: 10.4, y: -20.6 });
-    await adapter.resetPosition();
-
-    expect(calls).toEqual([
-      { command: overlayWindowCommands.show, args: undefined },
-      { command: overlayWindowCommands.hide, args: undefined },
-      { command: overlayWindowCommands.setAlwaysOnTop, args: { value: true } },
-      { command: overlayWindowCommands.setClickThrough, args: { value: false } },
-      { command: overlayWindowCommands.startDragging, args: undefined },
-      { command: overlayWindowCommands.setOpacity, args: { value: 0.75 } },
-      { command: overlayWindowCommands.setPosition, args: { x: 10, y: -21 } },
-      { command: overlayWindowCommands.resetPosition, args: undefined },
-    ]);
-    expect(() => assertOpacity(Number.NaN)).toThrow(WindowAdapterError);
-    expect(() => assertOpacity(-0.1)).toThrow(WindowAdapterError);
-    expect(() => assertOpacity(1.1)).toThrow(WindowAdapterError);
-    expect(() => assertPosition({ x: Infinity, y: 0 })).toThrow(WindowAdapterError);
+describe("native multi-panel window manager contract (deterministic)", () => {
+  it("declares exactly four panel labels and keeps main hidden/non-interactive", () => {
+    expect(panelLabels).toEqual(["panel-evidence", "panel-timers", "panel-bpm", "panel-controls"]);
+    expect(nativeConfig.app.windows).toHaveLength(1);
+    expect(nativeConfig.app.windows[0]).toMatchObject({
+      label: "main",
+      width: 1,
+      height: 1,
+      visible: false,
+      focus: false,
+    });
+    expect(nativeSource).toContain("create_panel_window(app.handle(), id, bounds)?");
+    expect(nativeSource).toContain("window.show().map_err");
+    expect(nativeSource).toContain('WebviewUrl::App(format!("index.html?panel={}"');
+    expect(nativeSource).toContain(".transparent(true)");
+    expect(nativeSource).toContain(".decorations(false)");
+    expect(nativeSource).toContain(".always_on_top(true)");
+    expect(nativeSource).toContain(".skip_taskbar(true)");
+    expect(nativeSource).toContain(".shadow(false)");
   });
 
-  it("toggles visibility, click-through and always-on-top through a mock adapter", async () => {
-    const adapter = mockAdapter();
-    const controller = new OverlayWindowController(adapter);
-
-    expect(controller.isVisible()).toBe(false);
-    expect(controller.isClickThrough()).toBe(false);
-    expect(controller.isAlwaysOnTop()).toBe(true);
-    expect(await controller.toggleVisibility()).toBe(true);
-    expect(await controller.toggleVisibility()).toBe(false);
-    await controller.setInteractive(true);
-    await controller.setInteractive(false);
-    await controller.setAlwaysOnTop(false);
-    await controller.setOpacity(0.5);
-
-    expect(controller.isVisible()).toBe(false);
-    expect(controller.isClickThrough()).toBe(true);
-    expect(controller.isAlwaysOnTop()).toBe(false);
-    expect(controller.getOpacity()).toBe(0.5);
-    expect(adapter.show).toHaveBeenCalledOnce();
-    expect(adapter.hide).toHaveBeenCalledOnce();
-    expect(adapter.setClickThrough).toHaveBeenNthCalledWith(1, false);
-    expect(adapter.setClickThrough).toHaveBeenNthCalledWith(2, true);
-    expect(adapter.setAlwaysOnTop).toHaveBeenCalledWith(false);
-    expect(adapter.setOpacity).toHaveBeenCalledWith(0.5);
-  });
-
-  it("persists, restores, rounds and resets positions", async () => {
-    const adapter = mockAdapter();
-    let stored: OverlayPosition | null = null;
-    const store: OverlayPositionStore = {
-      read: vi.fn(async () => stored),
-      write: vi.fn(async (position) => {
-        stored = position;
-      }),
-      clear: vi.fn(async () => {
-        stored = null;
-      }),
-    };
-    const controller = new OverlayWindowController(adapter, store);
-
-    await controller.persistPosition({ x: 22.7, y: -8.2 });
-    expect(stored).toEqual({ x: 23, y: -8 });
-    expect(await controller.restorePosition()).toEqual({ x: 23, y: -8 });
-    await controller.resetPosition();
-    expect(adapter.resetPosition).toHaveBeenCalledOnce();
-    expect(store.clear).toHaveBeenCalledOnce();
-    expect(await controller.restorePosition()).toBeNull();
-    await expect(controller.setOpacity(2)).rejects.toThrow(WindowAdapterError);
-
-    const withoutStore = new OverlayWindowController(mockAdapter());
-    await withoutStore.persistPosition({ x: 1, y: 2 });
-    expect(await withoutStore.restorePosition()).toBeNull();
-    await withoutStore.resetPosition();
-  });
-
-  it("connects a tray reset hook without coupling the tray implementation", async () => {
-    const adapter = mockAdapter();
-    const controller = new OverlayWindowController(adapter);
-    let resetHandler: (() => Promise<void>) | undefined;
-    const unsubscribe = vi.fn();
-    const stop = connectTrayReset(
-      {
-        onResetPosition: (handler) => {
-          resetHandler = handler;
-          return unsubscribe;
-        },
-      },
-      controller,
+  it("registers every panel-qualified command and no compact overlay lifecycle", () => {
+    for (const command of stableCommands) {
+      expect(nativeSource).toContain(command);
+    }
+    expect(nativeSource).toContain(
+      'const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue"',
     );
+    expect(nativeSource).toContain('const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i"');
+    expect(nativeSource).not.toContain("overlay_show");
+    expect(nativeSource).not.toContain("overlay_set_click_through");
+    expect(nativeSource).toContain("set_ignore_cursor_events(!interactive)");
+  });
 
-    expect(resetHandler).toBeDefined();
-    await resetHandler!();
-    stop();
-    expect(adapter.resetPosition).toHaveBeenCalledOnce();
-    expect(unsubscribe).toHaveBeenCalledOnce();
+  it("proves edit-only panel hit regions and empty/gameplay forwarding", () => {
+    const rect = (x: number, y: number, width: number, height: number) => ({
+      x,
+      y,
+      width,
+      height,
+    });
+    const panel = (
+      id: (typeof panelIds)[number],
+      bounds: ReturnType<typeof rect>,
+      zIndex: number,
+    ) => ({
+      id,
+      visible: true,
+      collapsed: false,
+      bounds,
+      expandedBounds: bounds,
+      zIndex,
+    });
+    const document: LayoutDocumentV2 = {
+      schemaVersion: 2,
+      monitor: { id: "primary", workArea: rect(0, 0, 1920, 1080), dpi: 96 },
+      panels: {
+        evidence: panel("evidence", rect(24, 24, 360, 420), 0),
+        timers: panel("timers", rect(1596, 24, 300, 240), 1),
+        bpm: panel("bpm", rect(24, 876, 280, 180), 2),
+        controls: panel("controls", rect(1576, 896, 320, 160), 3),
+      },
+    };
+    expect(physicalRectSchema.safeParse(document.monitor.workArea).success).toBe(true);
+    expect(hitTestPanel({ x: 100, y: 100 }, document, "edit")).toBe("evidence");
+    expect(hitTestPanel({ x: 900, y: 500 }, document, "edit")).toBeNull();
+    expect(hitTestPanel({ x: 100, y: 100 }, document, "gameplay")).toBeNull();
+  });
+
+  it("keeps physical geometry validation ahead of native calls", () => {
+    expect(nativeSource).toContain("if !x.is_finite() || !y.is_finite()");
+    expect(nativeSource).toContain("x.fract() != 0.0");
+    expect(nativeSource).toContain("MAX_VIRTUAL_COORDINATE");
+    expect(nativeSource).toContain("panel coordinates are outside the virtual-screen range");
+    expect(nativeSource).toContain("validate_physical_rect(x, y, width, height)?");
+    expect(nativeSource).toContain("PhysicalSize::new(bounds.width, bounds.height)");
+    expect(nativeSource).toContain("PhysicalPosition::new(bounds.x, bounds.y)");
+  });
+
+  it("exposes monitors/DPI and rescue as app-wide native seams", () => {
+    expect(nativeSource).toContain("monitor.scale_factor() * DPI_BASELINE");
+    expect(nativeSource).toContain("monitor.work_area()");
+    expect(nativeSource).toContain("let _ = window.set_ignore_cursor_events(false);");
+    expect(nativeSource).toContain("let _ = app.emit(INTERACTION_RESCUE_EVENT, ());");
+    expect(nativeSource).toContain("ShortcutState::Released");
+    expect(nativeSource).toContain("if *pressed");
   });
 });
