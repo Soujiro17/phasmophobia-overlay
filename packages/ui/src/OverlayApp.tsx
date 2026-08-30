@@ -218,6 +218,8 @@ function TimerCard({
 function HudPanel({
   candidateCount,
   selectedEvidence,
+  locale,
+  investigation,
   timerState,
   bpmState,
   onTimerStart,
@@ -237,6 +239,8 @@ function HudPanel({
 }: {
   candidateCount: number;
   selectedEvidence: string[];
+  locale: Locale;
+  investigation?: React.ReactNode;
   timerState: TimerEngineSnapshot;
   bpmState: AudioSessionSnapshot;
   onTimerStart: (kind: TimerKind) => void;
@@ -284,19 +288,29 @@ function HudPanel({
       <div className="hud-metrics" aria-label="Investigation summary">
         <div>
           <span>Candidates</span>
-          <strong aria-live="polite">{candidateCount}</strong>
+          <strong className="hud-metric-value" aria-live="polite">
+            {candidateCount}
+          </strong>
         </div>
         <div>
           <span>Evidence</span>
-          <strong>{selectedEvidence.length || "—"}</strong>
+          <strong className="hud-metric-value">{selectedEvidence.length || "—"}</strong>
         </div>
         <div>
           <span>BPM</span>
-          <strong>{bpmState.measurement.bpm ?? "—"}</strong>
+          <strong className="hud-metric-value">
+            {bpmState.measurement.bpm === null
+              ? "—"
+              : formatDecimal(bpmState.measurement.bpm, locale)}
+          </strong>
         </div>
         <div>
           <span>m/s</span>
-          <strong>{bpmState.measurement.metersPerSecond ?? "—"}</strong>
+          <strong className="hud-metric-value">
+            {bpmState.measurement.metersPerSecond === null
+              ? "—"
+              : formatDecimal(bpmState.measurement.metersPerSecond, locale)}
+          </strong>
         </div>
       </div>
       <div className="hud-evidence" aria-label="Selected evidences">
@@ -364,6 +378,97 @@ function HudPanel({
             onChange={(event) => onScaleChange(Number(event.target.value))}
           />
         </label>
+      </details>
+      {investigation}
+    </section>
+  );
+}
+
+function CompactInvestigationPane({
+  evidences,
+  ghosts,
+  candidateState,
+  candidateResults,
+  candidateCount,
+  locale,
+  search,
+  expanded,
+  selectedGhostId,
+  onSearch,
+  onCycle,
+  onToggle,
+  onSelect,
+}: {
+  evidences: Evidence[];
+  ghosts: Ghost[];
+  candidateState: CandidateEngineState;
+  candidateResults: CandidateResult[];
+  candidateCount: number;
+  locale: Locale;
+  search: string;
+  expanded: Set<string>;
+  selectedGhostId: string | null;
+  onSearch: (value: string) => void;
+  onCycle: (id: string) => void;
+  onToggle: (id: string) => void;
+  onSelect: (id: string) => void;
+}) {
+  const ghostsById = useMemo(() => new Map(ghosts.map((ghost) => [ghost.id, ghost])), [ghosts]);
+  return (
+    <section className="compact-investigation" aria-label="Investigation tools">
+      <details open>
+        <summary>
+          <span className="compact-summary-label">Investigation filters and candidates</span>
+          <span>{candidateCount} remaining</span>
+        </summary>
+        <EvidencePanel
+          evidences={evidences}
+          state={candidateState}
+          onCycle={onCycle}
+          locale={locale}
+        />
+        <section className="compact-candidates" aria-labelledby="compact-candidates-title">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">Local catalog</p>
+              <h3 id="compact-candidates-title">Candidates</h3>
+            </div>
+            <strong className="candidate-count" aria-live="polite">
+              {candidateCount} remaining
+            </strong>
+          </div>
+          <label className="compact-search">
+            Filter ghosts
+            <input
+              type="search"
+              aria-label="Filter ghosts"
+              placeholder="Name or ID"
+              value={search}
+              onChange={(event) => onSearch(event.target.value)}
+            />
+          </label>
+          <div className="ghost-list">
+            {candidateResults.length ? (
+              candidateResults.map((result) => (
+                <GhostCard
+                  key={result.ghostId}
+                  result={result}
+                  localizedGhost={ghostsById.get(result.ghostId)}
+                  expanded={expanded.has(result.ghostId)}
+                  selected={selectedGhostId === result.ghostId}
+                  locale={locale}
+                  onToggle={() => onToggle(result.ghostId)}
+                  onSelect={() => onSelect(result.ghostId)}
+                />
+              ))
+            ) : (
+              <div className="empty-state">
+                <h3>No candidates</h3>
+                <p>Reset evidence or remove a restriction to restore candidates.</p>
+              </div>
+            )}
+          </div>
+        </section>
       </details>
     </section>
   );
@@ -1142,7 +1247,7 @@ export function OverlayApp({
         searchValue(text(result.ghost.name, locale)).includes(query) ||
         searchValue(result.ghost.id).includes(query),
     );
-  }, [results, search]);
+  }, [locale, results, search]);
   const selectedEvidence = useMemo(
     () =>
       catalog.status === "ready"
@@ -1386,10 +1491,37 @@ export function OverlayApp({
     return () => globalThis.removeEventListener("keydown", onKey);
   }, [reset, setInteractiveMode]);
 
+  const compactInvestigation =
+    catalog.status === "ready" ? (
+      <CompactInvestigationPane
+        evidences={catalog.evidences}
+        ghosts={catalog.ghosts}
+        candidateState={candidateState}
+        candidateResults={filteredResults.filter((result) => result.compatible)}
+        candidateCount={results.filter((result) => result.compatible).length}
+        locale={locale}
+        search={search}
+        expanded={expanded}
+        selectedGhostId={selectedGhostId}
+        onSearch={setSearch}
+        onCycle={cycle}
+        onToggle={(id) =>
+          setExpanded((current) => {
+            const next = new Set(current);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+          })
+        }
+        onSelect={setSelectedGhostId}
+      />
+    ) : undefined;
   const hud = (
     <HudPanel
       candidateCount={results.filter((result) => result.compatible).length}
       selectedEvidence={selectedEvidence}
+      locale={locale}
+      investigation={viewMode === "compact" ? compactInvestigation : undefined}
       timerState={timerState}
       bpmState={bpmState}
       onTimerStart={startTimer}

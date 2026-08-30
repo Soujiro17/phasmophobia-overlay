@@ -347,6 +347,10 @@ h4 {
 .evidence-button small {
   display: block;
 }
+.evidence-button > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .evidence-button small {
   color: #8fa3ae;
   margin-top: 2px;
@@ -561,6 +565,9 @@ select {
   flex-wrap: wrap;
   user-select: none;
 }
+.hud-panel__header > div {
+  min-width: 0;
+}
 .hud-panel__actions {
   display: flex;
   min-width: 0;
@@ -602,6 +609,7 @@ select {
   margin-top: 18px;
 }
 .hud-metrics div {
+  min-width: 0;
   background: #1a2a31;
   border-radius: 8px;
   padding: 10px;
@@ -619,6 +627,10 @@ select {
   font-size: 1.25rem;
   margin-top: 5px;
 }
+.hud-metric-value {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+}
 .hud-evidence {
   display: flex;
   flex-wrap: wrap;
@@ -628,6 +640,8 @@ select {
   font-size: 0.75rem;
 }
 .hud-evidence span {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: #263841;
   border-radius: 5px;
   padding: 4px 7px;
@@ -647,6 +661,9 @@ select {
 }
 .timer-card h3 {
   font-size: 0.8rem;
+}
+.timer-card__heading {
+  flex-wrap: wrap;
 }
 .timer-status {
   font-size: 0.6rem;
@@ -687,6 +704,63 @@ select {
 }
 .panel-adjustments input {
   padding: 0;
+}
+.compact-investigation {
+  width: 100%;
+  min-width: 0;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #33464f;
+}
+.compact-investigation > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #b8d8ce;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.compact-investigation > details > summary .compact-summary-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #b8d8ce;
+}
+.compact-investigation > details > summary span {
+  color: #72e6ba;
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.compact-investigation .evidence-panel,
+.compact-candidates {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 12px;
+  box-shadow: none;
+}
+.compact-investigation .evidence-panel {
+  background: #10191ecc;
+}
+.compact-candidates {
+  background: #10191eaa;
+  border: 1px solid #2c3f47;
+  border-radius: 9px;
+}
+.compact-candidates .ghost-card__header {
+  flex-wrap: wrap;
+}
+.compact-search {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  color: #a5b5bb;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.compact-search input {
+  width: 100%;
+  min-width: 0;
 }
 .map-panel {
   max-width: 760px;

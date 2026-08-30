@@ -7,6 +7,7 @@ import { LocalDataProvider } from "@phasmo/data";
 import snapshot from "../../content/snapshots/normalized-content.json";
 import assetManifest from "../../assets-manifest.json";
 import { OfflineMapService } from "@phasmo/maps";
+import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
 import { OverlayApp, type OverlayServices, type TimerRenderClock } from "@phasmo/ui";
@@ -152,6 +153,47 @@ describe("S8 investigation renderer", () => {
     expect(hud.getByRole("button", { name: "Start Incense" })).toBeVisible();
     expect(hud.getByRole("button", { name: "Start Cooldown" })).toBeVisible();
     expect(hud.getByRole("button", { name: "Start BPM" })).toBeVisible();
+  });
+
+  it("renders the Spanish catalog in compact mode and filters real candidates", async () => {
+    const user = userEvent.setup();
+    const settings = new SettingsStore({ storage: new MemorySettingsStorage() });
+    const loaded = settings.load();
+    settings.save({
+      ...loaded.settings,
+      settings: { ...loaded.settings.settings, locale: "es" },
+    });
+    render(<OverlayApp initialViewMode="compact" services={{ ...(await services()), settings }} />);
+    const hud = within(await screen.findByRole("region", { name: "Compact HUD" }));
+    expect(hud.getByRole("button", { name: /Caja espiritual: Desconocida/i })).toBeVisible();
+    expect(hud.getByRole("heading", { name: "Espíritu" })).toBeVisible();
+
+    const remaining = () => hud.getAllByText(/\d+ remaining/).map((element) => element.textContent);
+    const before = remaining();
+    await user.click(hud.getByRole("button", { name: /Caja espiritual: Desconocida/i }));
+    expect(hud.getByRole("button", { name: /Caja espiritual: Confirmada/i })).toBeVisible();
+    expect(remaining()).not.toEqual(before);
+
+    await user.click(hud.getByRole("button", { name: "Expand Espíritu" }));
+    expect(hud.getByText(/Usa primero las tres evidencias y después prueba:/)).toBeVisible();
+    const filter = hud.getByRole("searchbox", { name: "Filter ghosts" });
+    await user.type(filter, "no-such-ghost");
+    expect(hud.getByRole("heading", { name: "No candidates" })).toBeVisible();
+  });
+
+  it("formats long BPM fractions and keeps the metric on a stable numeric style", async () => {
+    const appServices = await services();
+    const bpm = new BpmAudioSession(createFixtureAudioSourceAdapter(), { precision: 0.000001 });
+    await bpm.start("fixture");
+    bpm.tap(1_000);
+    bpm.tap(1_487);
+    appServices.bpm = bpm;
+    render(<OverlayApp initialViewMode="compact" services={appServices} />);
+
+    const hud = within(await screen.findByRole("region", { name: "Compact HUD" }));
+    const metric = hud.getByText("123.2");
+    expect(metric).toHaveClass("hud-metric-value");
+    expect(metric.textContent).toMatch(/^\d+(\.\d{1,2})?$/);
   });
 
   it("supports journal search, selection, expansion, and reset", async () => {
