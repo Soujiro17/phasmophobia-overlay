@@ -362,3 +362,12 @@ export function validateAssetManifest(value: unknown): AssetManifest {
   if (issues.length > 0) throw new ContentValidationError(issues);
   return parsed.data;
 }
+
+export {
+  DataProviderError,
+  LocalDataProvider,
+  type DataProviderErrorCode,
+  type LocaleCatalog,
+  type LocalSnapshotLoader,
+  type PhasmoDataProvider,
+} from "./local-provider.ts";
