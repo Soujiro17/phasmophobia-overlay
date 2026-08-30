@@ -1,5 +1,6 @@
 import {
   contentVersionSchema,
+  catalogProvenanceSchema,
   evidenceSchema,
   gameMechanicsSchema,
   ghostSchema,
@@ -9,6 +10,40 @@ import {
 import { z } from "zod";
 
 export const DATA_PACKAGE = "@phasmo/data" as const;
+
+/** Ghost IDs supported by the catalog snapshot and candidate engine. */
+export const SUPPORTED_GHOST_IDS = [
+  "aswang",
+  "banshee",
+  "dayan",
+  "deildegast",
+  "demon",
+  "deogen",
+  "gallu",
+  "goryo",
+  "hantu",
+  "jinn",
+  "kormos",
+  "mare",
+  "mimic",
+  "moroi",
+  "myling",
+  "obake",
+  "obambo",
+  "oni",
+  "onryo",
+  "phantom",
+  "poltergeist",
+  "raiju",
+  "revenant",
+  "shade",
+  "spirit",
+  "thaye",
+  "the-twins",
+  "yokai",
+  "yurei",
+  "wraith",
+] as const;
 
 const id = z.string().trim().min(1);
 const text = z.string().trim().min(1);
@@ -113,6 +148,7 @@ export const sourcePayloadSchema = z
     ghosts: z.array(sourceGhostSchema),
     maps: z.array(sourceMapSchema),
     mechanics: gameMechanicsSchema,
+    provenance: catalogProvenanceSchema,
     locales: z.object({ en: localeCatalogSchema, es: localeCatalogSchema }).strict(),
   })
   .strict();
@@ -125,6 +161,7 @@ export const contentSnapshotSchema = z
     ghosts: z.array(ghostSchema),
     maps: z.array(mapSchema),
     mechanics: gameMechanicsSchema,
+    provenance: catalogProvenanceSchema,
     locales: z.object({ en: localeCatalogSchema, es: localeCatalogSchema }).strict(),
   })
   .strict();
@@ -155,6 +192,15 @@ const duplicateIds = (values: readonly string[], label: string): string[] => {
 
 const crossValidate = (snapshot: ContentSnapshot): string[] => {
   const issues: string[] = [];
+  const actualGhostIds = new Set(snapshot.ghosts.map((ghost) => ghost.id));
+  for (const ghostId of SUPPORTED_GHOST_IDS) {
+    if (!actualGhostIds.has(ghostId)) issues.push(`Missing supported ghost: ${ghostId}`);
+  }
+  for (const ghostId of actualGhostIds) {
+    if (!(SUPPORTED_GHOST_IDS as readonly string[]).includes(ghostId)) {
+      issues.push(`Unsupported ghost entry: ${ghostId}`);
+    }
+  }
   const evidenceIds = new Set(snapshot.evidences.map((evidence) => evidence.id));
   issues.push(
     ...duplicateIds(
@@ -177,6 +223,15 @@ const crossValidate = (snapshot: ContentSnapshot): string[] => {
 
   const behaviorIds: string[] = [];
   for (const ghost of snapshot.ghosts) {
+    if (ghost.abilities.length === 0) issues.push(`Ghost ${ghost.id} must have an ability`);
+    if (ghost.behaviors.length === 0) issues.push(`Ghost ${ghost.id} must have a behavior`);
+    if (ghost.tells.length === 0) issues.push(`Ghost ${ghost.id} must have a tell`);
+    if (ghost.confirmationTests.length === 0) {
+      issues.push(`Ghost ${ghost.id} must have a confirmation test`);
+    }
+    if (ghost.eliminationTests.length === 0) {
+      issues.push(`Ghost ${ghost.id} must have an elimination test`);
+    }
     for (const evidenceId of [
       ...ghost.evidenceIds,
       ...(ghost.forcedEvidenceIds ?? []),
@@ -300,6 +355,7 @@ export function normalizeContent(value: unknown, payloadSha256: string): Content
       })),
     })),
     mechanics: source.mechanics,
+    provenance: source.provenance,
     locales: source.locales,
   };
   return validateContentSnapshot(normalized);

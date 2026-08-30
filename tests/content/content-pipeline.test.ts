@@ -19,10 +19,19 @@ describe("S1 content normalization and runtime validation", () => {
   it("normalizes the fixture source into strict domain snapshots", () => {
     const snapshot = normalizeContent(fixture, checksum(fixture));
     expect(contentSnapshotSchema.parse(snapshot)).toEqual(snapshot);
-    expect(snapshot.ghosts[0]?.evidenceIds).toEqual(["spirit-box", "emf-level-5"]);
+    expect(snapshot.ghosts).toHaveLength(30);
+    expect(snapshot.ghosts.find((ghost) => ghost.id === "spirit")?.evidenceIds).toEqual([
+      "spirit-box",
+      "emf-level-5",
+      "ghost-writing",
+    ]);
     expect(snapshot.maps[0]?.floors[0]?.imageAssetId).toBe("map-training-ground");
     expect(snapshot.ghosts[0]?.confirmationTests[0]?.kind).toBe("confirmation");
     expect(snapshot.locales.en["ghost.spirit.name"]).toBe("Spirit");
+    expect(snapshot.locales.es["ghost.spirit.name"]).toBe("Espíritu");
+    expect(snapshot.provenance.confidence).toBe("medium");
+    expect(snapshot.mechanics.evidenceCountByDifficulty.nightmare).toBe(2);
+    expect(snapshot.mechanics.bpmReference.referenceBpm).toBe(120);
   });
 
   it("rejects malformed speed and sanity at the source boundary", () => {
@@ -73,6 +82,17 @@ describe("S1 content normalization and runtime validation", () => {
     delete (minimal.maps as Array<Record<string, unknown>>)[0]!.markers;
     (minimal.maps as Array<Record<string, unknown>>)[0]!.markers = [];
     expect(normalizeContent(minimal, "d".repeat(64)).ghosts[0]?.forcedEvidenceIds).toBeUndefined();
+  });
+
+  it("rejects an incomplete or unsupported roster", () => {
+    const snapshot = normalizeContent(fixture, "e".repeat(64));
+    const missing = structuredClone(snapshot) as typeof snapshot;
+    missing.ghosts = missing.ghosts.filter((ghost) => ghost.id !== "deildegast");
+    expect(() => validateContentSnapshot(missing)).toThrow("Missing supported ghost: deildegast");
+
+    const unsupported = structuredClone(snapshot) as typeof snapshot;
+    unsupported.ghosts[0]!.id = "invented-ghost";
+    expect(() => validateContentSnapshot(unsupported)).toThrow("Unsupported ghost entry");
   });
 
   it("rejects locale catalogs that cannot be merged deterministically", () => {

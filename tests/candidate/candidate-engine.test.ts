@@ -41,7 +41,15 @@ const resultFor = (state: CandidateEngineState, id: string) =>
 describe("S4 CandidateEngine deterministic rule boundary", () => {
   it("[TR-186][TR-187][TR-188][TR-189][TR-190][TR-191][TR-192][TR-228][TR-229] models unknown/confirmed/rejected evidence and reset immutably", () => {
     const initial = engine.initialState();
-    expect(initial.evidence).toEqual({ "emf-level-5": "unknown", "spirit-box": "unknown" });
+    expect(initial.evidence).toEqual({
+      "dots-projector": "unknown",
+      "emf-level-5": "unknown",
+      "freezing-temperatures": "unknown",
+      "ghost-orbs": "unknown",
+      "ghost-writing": "unknown",
+      "spirit-box": "unknown",
+      ultraviolet: "unknown",
+    });
     expect(engine.evaluate(initial).every((result) => result.status === "candidate")).toBe(true);
 
     const confirmed = engine.setEvidence(initial, "spirit-box", "confirmed");
@@ -52,7 +60,11 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     ).toBe(true);
     expect(resultFor(confirmed, "shade").status).toBe("confirmed");
 
-    const allConfirmed = engine.setEvidence(confirmed, "emf-level-5", "confirmed");
+    const allConfirmed = engine.setEvidence(
+      engine.setEvidence(confirmed, "emf-level-5", "confirmed"),
+      "ghost-writing",
+      "confirmed",
+    );
     expect(resultFor(allConfirmed, "spirit").status).toBe("confirmed");
     expect(resultFor(allConfirmed, "shade").status).toBe("eliminated");
 
@@ -141,6 +153,11 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     const result = resultFor(state, "spirit");
     expect(result.compatible).toBe(true);
     expect(result.reasons.map((reason) => reason.kind)).toEqual([
+      "evidence-unknown",
+      "evidence-unknown",
+      "evidence-unknown",
+      "evidence-unknown",
+      "evidence-unknown",
       "evidence-unknown",
       "evidence-unknown",
       "speed-compatible",
@@ -300,7 +317,7 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
       readFileSync(resolve(process.cwd(), "content/snapshots/normalized-content.json"), "utf8"),
     );
     const fromProvider = await CandidateEngine.fromProvider(provider, "es");
-    expect(fromProvider.evaluate(fromProvider.initialState())).toHaveLength(1);
+    expect(fromProvider.evaluate(fromProvider.initialState())).toHaveLength(30);
   });
 
   it("[TR-200][TR-201] rejects malformed state and difficulty at runtime", () => {

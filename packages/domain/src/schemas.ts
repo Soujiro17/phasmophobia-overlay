@@ -300,6 +300,98 @@ export const gameMechanicsSchema = z
     evidenceLimit: z.number().int().nonnegative(),
     huntSanityRange: huntSanitySchema,
     speedUnit: z.literal("m/s"),
+    evidenceCountByDifficulty: z
+      .object({
+        amateur: z.number().int().min(0).max(3),
+        intermediate: z.number().int().min(0).max(3),
+        professional: z.number().int().min(0).max(3),
+        nightmare: z.number().int().min(0).max(3),
+        insanity: z.number().int().min(0).max(3),
+      })
+      .strict(),
+    timerReference: z
+      .object({
+        incenseMs: z
+          .object({
+            normal: z.number().int().positive(),
+            demon: z.number().int().positive(),
+            spirit: z.number().int().positive(),
+          })
+          .strict(),
+        cooldownMs: z
+          .object({ normal: z.number().int().positive(), demon: z.number().int().positive() })
+          .strict(),
+        huntMs: z
+          .object({
+            amateur: z
+              .object({
+                small: z.number().int().positive(),
+                medium: z.number().int().positive(),
+                large: z.number().int().positive(),
+              })
+              .strict(),
+            intermediate: z
+              .object({
+                small: z.number().int().positive(),
+                medium: z.number().int().positive(),
+                large: z.number().int().positive(),
+              })
+              .strict(),
+            professional: z
+              .object({
+                small: z.number().int().positive(),
+                medium: z.number().int().positive(),
+                large: z.number().int().positive(),
+              })
+              .strict(),
+            nightmare: z
+              .object({
+                small: z.number().int().positive(),
+                medium: z.number().int().positive(),
+                large: z.number().int().positive(),
+              })
+              .strict(),
+            insanity: z
+              .object({
+                small: z.number().int().positive(),
+                medium: z.number().int().positive(),
+                large: z.number().int().positive(),
+              })
+              .strict(),
+          })
+          .strict(),
+      })
+      .strict(),
+    bpmReference: z
+      .object({
+        referenceSpeedMps: z.number().finite().positive(),
+        referenceBpm: z.number().finite().positive(),
+        strideMeters: z.number().finite().positive(),
+        precision: z.number().finite().positive(),
+      })
+      .strict(),
   })
   .strict();
 export type GameMechanics = z.infer<typeof gameMechanicsSchema>;
+
+export const provenanceConfidenceSchema = z.enum(["high", "medium", "low"]);
+export const catalogSourceSchema = z
+  .object({
+    id,
+    name: text,
+    retrievedAt: z.string().datetime({ offset: true }),
+    scope: text,
+    confidence: provenanceConfidenceSchema,
+  })
+  .strict();
+export const catalogProvenanceSchema = z
+  .object({
+    catalogId: id,
+    curatedAt: z.string().datetime({ offset: true }),
+    confidence: provenanceConfidenceSchema,
+    sources: z.array(catalogSourceSchema).min(1),
+    limitations: z.array(localizedText).min(1),
+  })
+  .strict();
+export type CatalogSource = z.infer<typeof catalogSourceSchema>;
+export type CatalogProvenance = z.infer<typeof catalogProvenanceSchema>;

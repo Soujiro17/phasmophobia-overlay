@@ -166,7 +166,35 @@ describe("domain runtime boundaries", () => {
     expect(
       parseDomain(
         gameMechanicsSchema,
-        { evidenceLimit: 3, huntSanityRange: sanity, speedUnit: "m/s" },
+        {
+          evidenceLimit: 3,
+          huntSanityRange: sanity,
+          speedUnit: "m/s",
+          evidenceCountByDifficulty: {
+            amateur: 3,
+            intermediate: 3,
+            professional: 3,
+            nightmare: 2,
+            insanity: 0,
+          },
+          timerReference: {
+            incenseMs: { normal: 90_000, demon: 60_000, spirit: 180_000 },
+            cooldownMs: { normal: 25_000, demon: 20_000 },
+            huntMs: {
+              amateur: { small: 25_000, medium: 30_000, large: 35_000 },
+              intermediate: { small: 35_000, medium: 40_000, large: 45_000 },
+              professional: { small: 50_000, medium: 60_000, large: 70_000 },
+              nightmare: { small: 50_000, medium: 60_000, large: 70_000 },
+              insanity: { small: 50_000, medium: 60_000, large: 70_000 },
+            },
+          },
+          bpmReference: {
+            referenceSpeedMps: 1.7,
+            referenceBpm: 120,
+            strideMeters: 0.85,
+            precision: 0.01,
+          },
+        },
         "GameMechanics",
       ),
     ).toBeDefined();

@@ -4,6 +4,8 @@ export {
   appSettingsSchema,
   bpmMeasurementSchema,
   contentVersionSchema,
+  catalogProvenanceSchema,
+  catalogSourceSchema,
   difficultySchema,
   difficultyModeSchema,
   evidenceKindSchema,
@@ -29,14 +31,16 @@ export {
   timerStatusSchema,
   hotkeyActionSchema,
   hotkeySettingsSchema,
-} from "./schemas";
+} from "./schemas.ts";
 
-export { DomainValidationError, parseDomain } from "./errors";
-export type { DomainIssue } from "./errors";
+export { DomainValidationError, parseDomain } from "./errors.ts";
+export type { DomainIssue } from "./errors.ts";
 export type {
   AppSettings,
   BpmMeasurement,
   ContentVersion,
+  CatalogProvenance,
+  CatalogSource,
   Difficulty,
   Evidence,
   EvidenceState,

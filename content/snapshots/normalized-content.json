@@ -1,28 +1,66 @@
 {
   "contentVersion": {
-    "schemaVersion": 1,
-    "sourceVersion": "local-fixture-1.0.0",
+    "schemaVersion": 2,
+    "sourceVersion": "spanish-investigation-2026.08.29",
     "extractedAt": "2026-08-29T12:00:00+00:00",
-    "payloadSha256": "98197c266b9c598262f1eb84508475f41e7a9d2eb65d6b095625a9863625f7e5"
+    "payloadSha256": "9a7d942f06b2c16f9708e68d5ddb0490e8f5d9355a6cd5eee02309c4715c7048"
   },
   "evidences": [
-    {
-      "id": "spirit-box",
-      "name": {
-        "en": "Spirit Box",
-        "es": "Caja de espíritus"
-      },
-      "kind": "standard",
-      "icon": "evidence-spirit-box"
-    },
     {
       "id": "emf-level-5",
       "name": {
         "en": "EMF Level 5",
         "es": "EMF nivel 5"
       },
-      "kind": "standard",
-      "icon": "evidence-emf"
+      "kind": "standard"
+    },
+    {
+      "id": "spirit-box",
+      "name": {
+        "en": "Spirit Box",
+        "es": "Caja espiritual"
+      },
+      "kind": "standard"
+    },
+    {
+      "id": "ghost-writing",
+      "name": {
+        "en": "Ghost Writing",
+        "es": "Escritura fantasma"
+      },
+      "kind": "standard"
+    },
+    {
+      "id": "freezing-temperatures",
+      "name": {
+        "en": "Freezing Temperatures",
+        "es": "Temperaturas gélidas"
+      },
+      "kind": "standard"
+    },
+    {
+      "id": "ultraviolet",
+      "name": {
+        "en": "Ultraviolet",
+        "es": "Ultravioleta"
+      },
+      "kind": "standard"
+    },
+    {
+      "id": "ghost-orbs",
+      "name": {
+        "en": "Ghost Orbs",
+        "es": "Orbes fantasma"
+      },
+      "kind": "standard"
+    },
+    {
+      "id": "dots-projector",
+      "name": {
+        "en": "D.O.T.S. Projector",
+        "es": "Proyector D.O.T.S."
+      },
+      "kind": "standard"
     }
   ],
   "ghosts": [
@@ -32,7 +70,7 @@
         "en": "Spirit",
         "es": "Espíritu"
       },
-      "evidenceIds": ["spirit-box", "emf-level-5"],
+      "evidenceIds": ["spirit-box", "emf-level-5", "ghost-writing"],
       "forcedEvidenceIds": ["spirit-box"],
       "specialEvidenceIds": ["emf-level-5"],
       "speed": {
@@ -43,8 +81,8 @@
         "losAcceleration": 0.2
       },
       "huntSanity": {
-        "min": 50,
-        "max": 50,
+        "min": 40,
+        "max": 60,
         "special": {
           "min": 40,
           "max": 60
@@ -54,12 +92,12 @@
         {
           "id": "spirit-ability",
           "name": {
-            "en": "Fixture ability",
-            "es": "Habilidad de fixture"
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
           },
           "description": {
-            "en": "A local fixture ability.",
-            "es": "Una habilidad de fixture local."
+            "en": "Interrumpe el incienso durante más tiempo.",
+            "es": "Interrumpe el incienso durante más tiempo."
           }
         }
       ],
@@ -67,12 +105,12 @@
         {
           "id": "spirit-incense-duration",
           "name": {
-            "en": "Incense duration",
-            "es": "Duración del incienso"
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
           },
           "description": {
-            "en": "A fixture behavior used to exercise the local content pipeline.",
-            "es": "Un comportamiento de fixture para probar el pipeline local."
+            "en": "Interrumpe el incienso durante más tiempo.",
+            "es": "Interrumpe el incienso durante más tiempo."
           }
         }
       ],
@@ -80,12 +118,12 @@
         {
           "id": "spirit-tell",
           "name": {
-            "en": "Fixture tell",
-            "es": "Señal de fixture"
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
           },
           "description": {
-            "en": "A local fixture tell.",
-            "es": "Una señal de fixture local."
+            "en": "Interrumpe el incienso durante más tiempo.",
+            "es": "Interrumpe el incienso durante más tiempo."
           }
         }
       ],
@@ -94,8 +132,8 @@
           "kind": "confirmation",
           "id": "spirit-box-response",
           "description": {
-            "en": "Confirm a response with the Spirit Box.",
-            "es": "Confirma una respuesta con la caja de espíritus."
+            "en": "Confirm interrumpe el incienso durante más tiempo.",
+            "es": "Confirma: interrumpe el incienso durante más tiempo."
           }
         }
       ],
@@ -104,26 +142,2424 @@
           "kind": "elimination",
           "id": "no-freezing-temperatures",
           "description": {
-            "en": "Eliminate this fixture when freezing temperatures are confirmed.",
-            "es": "Elimina este fixture cuando se confirmen temperaturas bajo cero."
+            "en": "If the spirit pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Spirit no aparece tras una prueba controlada, mantén este sospechoso como provisional."
           }
         }
       ],
       "tips": [
         {
-          "en": "This content is a local fixture pending permission for production game data.",
-          "es": "Este contenido es un fixture local pendiente de permiso para datos del juego."
+          "en": "Use the evidence trio first, then test: Interrumpe el incienso durante más tiempo.",
+          "es": "Usa primero las tres evidencias y después prueba: Interrumpe el incienso durante más tiempo."
+        }
+      ]
+    },
+    {
+      "id": "wraith",
+      "name": {
+        "en": "Wraith",
+        "es": "Espectro"
+      },
+      "evidenceIds": ["emf-level-5", "spirit-box", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "wraith-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Puede atravesar el suelo y no deja huellas en la sal.",
+            "es": "Puede atravesar el suelo y no deja huellas en la sal."
+          }
         }
       ],
-      "icon": "ghost-spirit"
+      "behaviors": [
+        {
+          "id": "wraith-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Puede atravesar el suelo y no deja huellas en la sal.",
+            "es": "Puede atravesar el suelo y no deja huellas en la sal."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "wraith-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Puede atravesar el suelo y no deja huellas en la sal.",
+            "es": "Puede atravesar el suelo y no deja huellas en la sal."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "wraith-confirm",
+          "description": {
+            "en": "Confirm puede atravesar el suelo y no deja huellas en la sal.",
+            "es": "Confirma: puede atravesar el suelo y no deja huellas en la sal."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "wraith-exclude",
+          "description": {
+            "en": "If the wraith pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Wraith no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Puede atravesar el suelo y no deja huellas en la sal.",
+          "es": "Usa primero las tres evidencias y después prueba: Puede atravesar el suelo y no deja huellas en la sal."
+        }
+      ]
+    },
+    {
+      "id": "phantom",
+      "name": {
+        "en": "Phantom",
+        "es": "Fantasma"
+      },
+      "evidenceIds": ["spirit-box", "ultraviolet", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "phantom-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Se desvanece más tiempo al fotografiarlo.",
+            "es": "Se desvanece más tiempo al fotografiarlo."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "phantom-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Se desvanece más tiempo al fotografiarlo.",
+            "es": "Se desvanece más tiempo al fotografiarlo."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "phantom-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Se desvanece más tiempo al fotografiarlo.",
+            "es": "Se desvanece más tiempo al fotografiarlo."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "phantom-confirm",
+          "description": {
+            "en": "Confirm se desvanece más tiempo al fotografiarlo.",
+            "es": "Confirma: se desvanece más tiempo al fotografiarlo."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "phantom-exclude",
+          "description": {
+            "en": "If the phantom pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Phantom no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Se desvanece más tiempo al fotografiarlo.",
+          "es": "Usa primero las tres evidencias y después prueba: Se desvanece más tiempo al fotografiarlo."
+        }
+      ]
+    },
+    {
+      "id": "poltergeist",
+      "name": {
+        "en": "Poltergeist",
+        "es": "Poltergeist"
+      },
+      "evidenceIds": ["spirit-box", "ultraviolet", "ghost-writing"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "poltergeist-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Puede lanzar varios objetos en una sola interacción.",
+            "es": "Puede lanzar varios objetos en una sola interacción."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "poltergeist-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Puede lanzar varios objetos en una sola interacción.",
+            "es": "Puede lanzar varios objetos en una sola interacción."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "poltergeist-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Puede lanzar varios objetos en una sola interacción.",
+            "es": "Puede lanzar varios objetos en una sola interacción."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "poltergeist-confirm",
+          "description": {
+            "en": "Confirm puede lanzar varios objetos en una sola interacción.",
+            "es": "Confirma: puede lanzar varios objetos en una sola interacción."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "poltergeist-exclude",
+          "description": {
+            "en": "If the poltergeist pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Poltergeist no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Puede lanzar varios objetos en una sola interacción.",
+          "es": "Usa primero las tres evidencias y después prueba: Puede lanzar varios objetos en una sola interacción."
+        }
+      ]
+    },
+    {
+      "id": "banshee",
+      "name": {
+        "en": "Banshee",
+        "es": "Banshee"
+      },
+      "evidenceIds": ["ultraviolet", "ghost-orbs", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "banshee-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Elige un objetivo y puede emitir un grito en el micrófono parabólico.",
+            "es": "Elige un objetivo y puede emitir un grito en el micrófono parabólico."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "banshee-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Elige un objetivo y puede emitir un grito en el micrófono parabólico.",
+            "es": "Elige un objetivo y puede emitir un grito en el micrófono parabólico."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "banshee-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Elige un objetivo y puede emitir un grito en el micrófono parabólico.",
+            "es": "Elige un objetivo y puede emitir un grito en el micrófono parabólico."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "banshee-confirm",
+          "description": {
+            "en": "Confirm elige un objetivo y puede emitir un grito en el micrófono parabólico.",
+            "es": "Confirma: elige un objetivo y puede emitir un grito en el micrófono parabólico."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "banshee-exclude",
+          "description": {
+            "en": "If the banshee pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Banshee no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Elige un objetivo y puede emitir un grito en el micrófono parabólico.",
+          "es": "Usa primero las tres evidencias y después prueba: Elige un objetivo y puede emitir un grito en el micrófono parabólico."
+        }
+      ]
+    },
+    {
+      "id": "jinn",
+      "name": {
+        "en": "Jinn",
+        "es": "Jinn"
+      },
+      "evidenceIds": ["emf-level-5", "ultraviolet", "freezing-temperatures"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7,
+        "losAcceleration": 0.05
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "jinn-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Acelera cuando ve a un jugador con el cuadro eléctrico encendido.",
+            "es": "Acelera cuando ve a un jugador con el cuadro eléctrico encendido."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "jinn-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Acelera cuando ve a un jugador con el cuadro eléctrico encendido.",
+            "es": "Acelera cuando ve a un jugador con el cuadro eléctrico encendido."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "jinn-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Acelera cuando ve a un jugador con el cuadro eléctrico encendido.",
+            "es": "Acelera cuando ve a un jugador con el cuadro eléctrico encendido."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "jinn-confirm",
+          "description": {
+            "en": "Confirm acelera cuando ve a un jugador con el cuadro eléctrico encendido.",
+            "es": "Confirma: acelera cuando ve a un jugador con el cuadro eléctrico encendido."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "jinn-exclude",
+          "description": {
+            "en": "If the jinn pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Jinn no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Acelera cuando ve a un jugador con el cuadro eléctrico encendido.",
+          "es": "Usa primero las tres evidencias y después prueba: Acelera cuando ve a un jugador con el cuadro eléctrico encendido."
+        }
+      ]
+    },
+    {
+      "id": "mare",
+      "name": {
+        "en": "Mare",
+        "es": "Pesadilla"
+      },
+      "evidenceIds": ["spirit-box", "ghost-orbs", "ghost-writing"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "mare-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Prefiere apagar luces y puede cambiar de habitación tras apagarlas.",
+            "es": "Prefiere apagar luces y puede cambiar de habitación tras apagarlas."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "mare-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Prefiere apagar luces y puede cambiar de habitación tras apagarlas.",
+            "es": "Prefiere apagar luces y puede cambiar de habitación tras apagarlas."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "mare-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Prefiere apagar luces y puede cambiar de habitación tras apagarlas.",
+            "es": "Prefiere apagar luces y puede cambiar de habitación tras apagarlas."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "mare-confirm",
+          "description": {
+            "en": "Confirm prefiere apagar luces y puede cambiar de habitación tras apagarlas.",
+            "es": "Confirma: prefiere apagar luces y puede cambiar de habitación tras apagarlas."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "mare-exclude",
+          "description": {
+            "en": "If the mare pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Mare no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Prefiere apagar luces y puede cambiar de habitación tras apagarlas.",
+          "es": "Usa primero las tres evidencias y después prueba: Prefiere apagar luces y puede cambiar de habitación tras apagarlas."
+        }
+      ]
+    },
+    {
+      "id": "revenant",
+      "name": {
+        "en": "Revenant",
+        "es": "Revenant"
+      },
+      "evidenceIds": ["ghost-orbs", "ghost-writing", "freezing-temperatures"],
+      "speed": {
+        "base": 1,
+        "min": 1,
+        "max": 3,
+        "alternate": [1, 3]
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "revenant-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Se mueve muy rápido al detectar a un jugador y muy lento al perderlo.",
+            "es": "Se mueve muy rápido al detectar a un jugador y muy lento al perderlo."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "revenant-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Se mueve muy rápido al detectar a un jugador y muy lento al perderlo.",
+            "es": "Se mueve muy rápido al detectar a un jugador y muy lento al perderlo."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "revenant-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Se mueve muy rápido al detectar a un jugador y muy lento al perderlo.",
+            "es": "Se mueve muy rápido al detectar a un jugador y muy lento al perderlo."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "revenant-confirm",
+          "description": {
+            "en": "Confirm se mueve muy rápido al detectar a un jugador y muy lento al perderlo.",
+            "es": "Confirma: se mueve muy rápido al detectar a un jugador y muy lento al perderlo."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "revenant-exclude",
+          "description": {
+            "en": "If the revenant pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Revenant no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Se mueve muy rápido al detectar a un jugador y muy lento al perderlo.",
+          "es": "Usa primero las tres evidencias y después prueba: Se mueve muy rápido al detectar a un jugador y muy lento al perderlo."
+        }
+      ]
+    },
+    {
+      "id": "shade",
+      "name": {
+        "en": "Shade",
+        "es": "Sombra"
+      },
+      "evidenceIds": ["emf-level-5", "ghost-writing", "freezing-temperatures"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 35,
+        "max": 35
+      },
+      "abilities": [
+        {
+          "id": "shade-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Evita iniciar interacciones visibles cerca de jugadores.",
+            "es": "Evita iniciar interacciones visibles cerca de jugadores."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "shade-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Evita iniciar interacciones visibles cerca de jugadores.",
+            "es": "Evita iniciar interacciones visibles cerca de jugadores."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "shade-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Evita iniciar interacciones visibles cerca de jugadores.",
+            "es": "Evita iniciar interacciones visibles cerca de jugadores."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "shade-confirm",
+          "description": {
+            "en": "Confirm evita iniciar interacciones visibles cerca de jugadores.",
+            "es": "Confirma: evita iniciar interacciones visibles cerca de jugadores."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "shade-exclude",
+          "description": {
+            "en": "If the shade pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Shade no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Evita iniciar interacciones visibles cerca de jugadores.",
+          "es": "Usa primero las tres evidencias y después prueba: Evita iniciar interacciones visibles cerca de jugadores."
+        }
+      ]
+    },
+    {
+      "id": "demon",
+      "name": {
+        "en": "Demon",
+        "es": "Demonio"
+      },
+      "evidenceIds": ["ultraviolet", "ghost-writing", "freezing-temperatures"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 70,
+        "max": 70
+      },
+      "abilities": [
+        {
+          "id": "demon-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento.",
+            "es": "Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "demon-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento.",
+            "es": "Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "demon-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento.",
+            "es": "Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "demon-confirm",
+          "description": {
+            "en": "Confirm puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento.",
+            "es": "Confirma: puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "demon-exclude",
+          "description": {
+            "en": "If the demon pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Demon no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento.",
+          "es": "Usa primero las tres evidencias y después prueba: Puede iniciar cacerías a una cordura más alta y tiene menor enfriamiento."
+        }
+      ]
+    },
+    {
+      "id": "yurei",
+      "name": {
+        "en": "Yurei",
+        "es": "Yurei"
+      },
+      "evidenceIds": ["ghost-orbs", "freezing-temperatures", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "yurei-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Su habilidad puede cerrar una puerta de golpe y drenar cordura.",
+            "es": "Su habilidad puede cerrar una puerta de golpe y drenar cordura."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "yurei-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Su habilidad puede cerrar una puerta de golpe y drenar cordura.",
+            "es": "Su habilidad puede cerrar una puerta de golpe y drenar cordura."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "yurei-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Su habilidad puede cerrar una puerta de golpe y drenar cordura.",
+            "es": "Su habilidad puede cerrar una puerta de golpe y drenar cordura."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "yurei-confirm",
+          "description": {
+            "en": "Confirm su habilidad puede cerrar una puerta de golpe y drenar cordura.",
+            "es": "Confirma: su habilidad puede cerrar una puerta de golpe y drenar cordura."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "yurei-exclude",
+          "description": {
+            "en": "If the yurei pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Yurei no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Su habilidad puede cerrar una puerta de golpe y drenar cordura.",
+          "es": "Usa primero las tres evidencias y después prueba: Su habilidad puede cerrar una puerta de golpe y drenar cordura."
+        }
+      ]
+    },
+    {
+      "id": "oni",
+      "name": {
+        "en": "Oni",
+        "es": "Oni"
+      },
+      "evidenceIds": ["emf-level-5", "freezing-temperatures", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "oni-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Es más visible durante eventos y no produce eventos de humo.",
+            "es": "Es más visible durante eventos y no produce eventos de humo."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "oni-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Es más visible durante eventos y no produce eventos de humo.",
+            "es": "Es más visible durante eventos y no produce eventos de humo."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "oni-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Es más visible durante eventos y no produce eventos de humo.",
+            "es": "Es más visible durante eventos y no produce eventos de humo."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "oni-confirm",
+          "description": {
+            "en": "Confirm es más visible durante eventos y no produce eventos de humo.",
+            "es": "Confirma: es más visible durante eventos y no produce eventos de humo."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "oni-exclude",
+          "description": {
+            "en": "If the oni pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Oni no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Es más visible durante eventos y no produce eventos de humo.",
+          "es": "Usa primero las tres evidencias y después prueba: Es más visible durante eventos y no produce eventos de humo."
+        }
+      ]
+    },
+    {
+      "id": "yokai",
+      "name": {
+        "en": "Yokai",
+        "es": "Yokai"
+      },
+      "evidenceIds": ["spirit-box", "ghost-orbs", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "yokai-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Durante una cacería detecta voz y electrónica a menor distancia.",
+            "es": "Durante una cacería detecta voz y electrónica a menor distancia."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "yokai-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Durante una cacería detecta voz y electrónica a menor distancia.",
+            "es": "Durante una cacería detecta voz y electrónica a menor distancia."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "yokai-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Durante una cacería detecta voz y electrónica a menor distancia.",
+            "es": "Durante una cacería detecta voz y electrónica a menor distancia."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "yokai-confirm",
+          "description": {
+            "en": "Confirm durante una cacería detecta voz y electrónica a menor distancia.",
+            "es": "Confirma: durante una cacería detecta voz y electrónica a menor distancia."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "yokai-exclude",
+          "description": {
+            "en": "If the yokai pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Yokai no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Durante una cacería detecta voz y electrónica a menor distancia.",
+          "es": "Usa primero las tres evidencias y después prueba: Durante una cacería detecta voz y electrónica a menor distancia."
+        }
+      ]
+    },
+    {
+      "id": "hantu",
+      "name": {
+        "en": "Hantu",
+        "es": "Hantu"
+      },
+      "evidenceIds": ["ultraviolet", "ghost-orbs", "freezing-temperatures"],
+      "speed": {
+        "base": 1.4,
+        "min": 1.4,
+        "max": 2.7,
+        "alternate": [1.4, 2.7]
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "hantu-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Gana velocidad en habitaciones frías y no acelera por línea de visión.",
+            "es": "Gana velocidad en habitaciones frías y no acelera por línea de visión."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "hantu-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Gana velocidad en habitaciones frías y no acelera por línea de visión.",
+            "es": "Gana velocidad en habitaciones frías y no acelera por línea de visión."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "hantu-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Gana velocidad en habitaciones frías y no acelera por línea de visión.",
+            "es": "Gana velocidad en habitaciones frías y no acelera por línea de visión."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "hantu-confirm",
+          "description": {
+            "en": "Confirm gana velocidad en habitaciones frías y no acelera por línea de visión.",
+            "es": "Confirma: gana velocidad en habitaciones frías y no acelera por línea de visión."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "hantu-exclude",
+          "description": {
+            "en": "If the hantu pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Hantu no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Gana velocidad en habitaciones frías y no acelera por línea de visión.",
+          "es": "Usa primero las tres evidencias y después prueba: Gana velocidad en habitaciones frías y no acelera por línea de visión."
+        }
+      ]
+    },
+    {
+      "id": "goryo",
+      "name": {
+        "en": "Goryo",
+        "es": "Goryo"
+      },
+      "evidenceIds": ["emf-level-5", "ultraviolet", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "goryo-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Los D.O.T.S. se observan de forma fiable mediante cámara.",
+            "es": "Los D.O.T.S. se observan de forma fiable mediante cámara."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "goryo-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Los D.O.T.S. se observan de forma fiable mediante cámara.",
+            "es": "Los D.O.T.S. se observan de forma fiable mediante cámara."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "goryo-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Los D.O.T.S. se observan de forma fiable mediante cámara.",
+            "es": "Los D.O.T.S. se observan de forma fiable mediante cámara."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "goryo-confirm",
+          "description": {
+            "en": "Confirm los d.o.t.s. se observan de forma fiable mediante cámara.",
+            "es": "Confirma: los d.o.t.s. se observan de forma fiable mediante cámara."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "goryo-exclude",
+          "description": {
+            "en": "If the goryo pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Goryo no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Los D.O.T.S. se observan de forma fiable mediante cámara.",
+          "es": "Usa primero las tres evidencias y después prueba: Los D.O.T.S. se observan de forma fiable mediante cámara."
+        }
+      ]
+    },
+    {
+      "id": "myling",
+      "name": {
+        "en": "Myling",
+        "es": "Myling"
+      },
+      "evidenceIds": ["emf-level-5", "ultraviolet", "ghost-writing"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "myling-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Sus pasos de cacería se oyen a menor distancia.",
+            "es": "Sus pasos de cacería se oyen a menor distancia."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "myling-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Sus pasos de cacería se oyen a menor distancia.",
+            "es": "Sus pasos de cacería se oyen a menor distancia."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "myling-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Sus pasos de cacería se oyen a menor distancia.",
+            "es": "Sus pasos de cacería se oyen a menor distancia."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "myling-confirm",
+          "description": {
+            "en": "Confirm sus pasos de cacería se oyen a menor distancia.",
+            "es": "Confirma: sus pasos de cacería se oyen a menor distancia."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "myling-exclude",
+          "description": {
+            "en": "If the myling pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Myling no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Sus pasos de cacería se oyen a menor distancia.",
+          "es": "Usa primero las tres evidencias y después prueba: Sus pasos de cacería se oyen a menor distancia."
+        }
+      ]
+    },
+    {
+      "id": "onryo",
+      "name": {
+        "en": "Onryo",
+        "es": "Onryo"
+      },
+      "evidenceIds": ["spirit-box", "ghost-orbs", "freezing-temperatures"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 60,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "onryo-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "La llama de una vela puede sustituir al crucifijo y provocar una cacería.",
+            "es": "La llama de una vela puede sustituir al crucifijo y provocar una cacería."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "onryo-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "La llama de una vela puede sustituir al crucifijo y provocar una cacería.",
+            "es": "La llama de una vela puede sustituir al crucifijo y provocar una cacería."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "onryo-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "La llama de una vela puede sustituir al crucifijo y provocar una cacería.",
+            "es": "La llama de una vela puede sustituir al crucifijo y provocar una cacería."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "onryo-confirm",
+          "description": {
+            "en": "Confirm la llama de una vela puede sustituir al crucifijo y provocar una cacería.",
+            "es": "Confirma: la llama de una vela puede sustituir al crucifijo y provocar una cacería."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "onryo-exclude",
+          "description": {
+            "en": "If the onryo pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Onryo no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: La llama de una vela puede sustituir al crucifijo y provocar una cacería.",
+          "es": "Usa primero las tres evidencias y después prueba: La llama de una vela puede sustituir al crucifijo y provocar una cacería."
+        }
+      ]
+    },
+    {
+      "id": "the-twins",
+      "name": {
+        "en": "The Twins",
+        "es": "Los Gemelos"
+      },
+      "evidenceIds": ["emf-level-5", "spirit-box", "freezing-temperatures"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.53,
+        "max": 1.87,
+        "alternate": [1.53, 1.87]
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "the-twins-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Puede interactuar con dos puntos y alterna velocidades en cacerías.",
+            "es": "Puede interactuar con dos puntos y alterna velocidades en cacerías."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "the-twins-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Puede interactuar con dos puntos y alterna velocidades en cacerías.",
+            "es": "Puede interactuar con dos puntos y alterna velocidades en cacerías."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "the-twins-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Puede interactuar con dos puntos y alterna velocidades en cacerías.",
+            "es": "Puede interactuar con dos puntos y alterna velocidades en cacerías."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "the-twins-confirm",
+          "description": {
+            "en": "Confirm puede interactuar con dos puntos y alterna velocidades en cacerías.",
+            "es": "Confirma: puede interactuar con dos puntos y alterna velocidades en cacerías."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "the-twins-exclude",
+          "description": {
+            "en": "If the the-twins pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de The Twins no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Puede interactuar con dos puntos y alterna velocidades en cacerías.",
+          "es": "Usa primero las tres evidencias y después prueba: Puede interactuar con dos puntos y alterna velocidades en cacerías."
+        }
+      ]
+    },
+    {
+      "id": "raiju",
+      "name": {
+        "en": "Raiju",
+        "es": "Raiju"
+      },
+      "evidenceIds": ["emf-level-5", "ghost-orbs", "dots-projector"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 2.5,
+        "alternate": [1.7, 2.5],
+        "losAcceleration": 0.05
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "raiju-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Acelera cerca de electrónica activa durante una cacería.",
+            "es": "Acelera cerca de electrónica activa durante una cacería."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "raiju-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Acelera cerca de electrónica activa durante una cacería.",
+            "es": "Acelera cerca de electrónica activa durante una cacería."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "raiju-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Acelera cerca de electrónica activa durante una cacería.",
+            "es": "Acelera cerca de electrónica activa durante una cacería."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "raiju-confirm",
+          "description": {
+            "en": "Confirm acelera cerca de electrónica activa durante una cacería.",
+            "es": "Confirma: acelera cerca de electrónica activa durante una cacería."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "raiju-exclude",
+          "description": {
+            "en": "If the raiju pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Raiju no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Acelera cerca de electrónica activa durante una cacería.",
+          "es": "Usa primero las tres evidencias y después prueba: Acelera cerca de electrónica activa durante una cacería."
+        }
+      ]
+    },
+    {
+      "id": "obake",
+      "name": {
+        "en": "Obake",
+        "es": "Obake"
+      },
+      "evidenceIds": ["emf-level-5", "ultraviolet", "ghost-orbs"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "obake-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Puede dejar una huella UV de forma inconsistente y cambiarla.",
+            "es": "Puede dejar una huella UV de forma inconsistente y cambiarla."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "obake-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Puede dejar una huella UV de forma inconsistente y cambiarla.",
+            "es": "Puede dejar una huella UV de forma inconsistente y cambiarla."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "obake-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Puede dejar una huella UV de forma inconsistente y cambiarla.",
+            "es": "Puede dejar una huella UV de forma inconsistente y cambiarla."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "obake-confirm",
+          "description": {
+            "en": "Confirm puede dejar una huella uv de forma inconsistente y cambiarla.",
+            "es": "Confirma: puede dejar una huella uv de forma inconsistente y cambiarla."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "obake-exclude",
+          "description": {
+            "en": "If the obake pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Obake no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Puede dejar una huella UV de forma inconsistente y cambiarla.",
+          "es": "Usa primero las tres evidencias y después prueba: Puede dejar una huella UV de forma inconsistente y cambiarla."
+        }
+      ]
+    },
+    {
+      "id": "mimic",
+      "name": {
+        "en": "The Mimic",
+        "es": "El Mímico"
+      },
+      "evidenceIds": ["spirit-box", "ultraviolet", "freezing-temperatures"],
+      "specialEvidenceIds": ["ghost-orbs"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 1.7
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "mimic-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Imita comportamientos ajenos y muestra orbes falsos.",
+            "es": "Imita comportamientos ajenos y muestra orbes falsos."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "mimic-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Imita comportamientos ajenos y muestra orbes falsos.",
+            "es": "Imita comportamientos ajenos y muestra orbes falsos."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "mimic-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Imita comportamientos ajenos y muestra orbes falsos.",
+            "es": "Imita comportamientos ajenos y muestra orbes falsos."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "mimic-confirm",
+          "description": {
+            "en": "Confirm imita comportamientos ajenos y muestra orbes falsos.",
+            "es": "Confirma: imita comportamientos ajenos y muestra orbes falsos."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "mimic-exclude",
+          "description": {
+            "en": "If the mimic pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de The Mimic no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Imita comportamientos ajenos y muestra orbes falsos.",
+          "es": "Usa primero las tres evidencias y después prueba: Imita comportamientos ajenos y muestra orbes falsos."
+        }
+      ]
+    },
+    {
+      "id": "moroi",
+      "name": {
+        "en": "Moroi",
+        "es": "Moroi"
+      },
+      "evidenceIds": ["spirit-box", "ghost-writing", "freezing-temperatures"],
+      "speed": {
+        "base": 1.5,
+        "min": 1.5,
+        "max": 3.7,
+        "alternate": [1.5, 3.7]
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "moroi-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Se vuelve más rápido cuanto menor es la cordura media.",
+            "es": "Se vuelve más rápido cuanto menor es la cordura media."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "moroi-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Se vuelve más rápido cuanto menor es la cordura media.",
+            "es": "Se vuelve más rápido cuanto menor es la cordura media."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "moroi-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Se vuelve más rápido cuanto menor es la cordura media.",
+            "es": "Se vuelve más rápido cuanto menor es la cordura media."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "moroi-confirm",
+          "description": {
+            "en": "Confirm se vuelve más rápido cuanto menor es la cordura media.",
+            "es": "Confirma: se vuelve más rápido cuanto menor es la cordura media."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "moroi-exclude",
+          "description": {
+            "en": "If the moroi pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Moroi no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Se vuelve más rápido cuanto menor es la cordura media.",
+          "es": "Usa primero las tres evidencias y después prueba: Se vuelve más rápido cuanto menor es la cordura media."
+        }
+      ]
+    },
+    {
+      "id": "deogen",
+      "name": {
+        "en": "Deogen",
+        "es": "Deogen"
+      },
+      "evidenceIds": ["spirit-box", "ghost-writing", "dots-projector"],
+      "speed": {
+        "base": 0.4,
+        "min": 0.4,
+        "max": 3,
+        "alternate": [0.4, 3]
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 40
+      },
+      "abilities": [
+        {
+          "id": "deogen-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse.",
+            "es": "Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "deogen-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse.",
+            "es": "Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "deogen-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse.",
+            "es": "Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "deogen-confirm",
+          "description": {
+            "en": "Confirm conoce la ubicación del jugador, pero se ralentiza mucho al acercarse.",
+            "es": "Confirma: conoce la ubicación del jugador, pero se ralentiza mucho al acercarse."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "deogen-exclude",
+          "description": {
+            "en": "If the deogen pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Deogen no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse.",
+          "es": "Usa primero las tres evidencias y después prueba: Conoce la ubicación del jugador, pero se ralentiza mucho al acercarse."
+        }
+      ]
+    },
+    {
+      "id": "thaye",
+      "name": {
+        "en": "Thaye",
+        "es": "Thaye"
+      },
+      "evidenceIds": ["ghost-orbs", "ghost-writing", "dots-projector"],
+      "speed": {
+        "base": 1,
+        "min": 0.4,
+        "max": 2.75,
+        "alternate": [0.4, 2.75]
+      },
+      "huntSanity": {
+        "min": 15,
+        "max": 75
+      },
+      "abilities": [
+        {
+          "id": "thaye-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Envejece y pierde velocidad y umbral de cacería con el tiempo.",
+            "es": "Envejece y pierde velocidad y umbral de cacería con el tiempo."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "thaye-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Envejece y pierde velocidad y umbral de cacería con el tiempo.",
+            "es": "Envejece y pierde velocidad y umbral de cacería con el tiempo."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "thaye-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Envejece y pierde velocidad y umbral de cacería con el tiempo.",
+            "es": "Envejece y pierde velocidad y umbral de cacería con el tiempo."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "thaye-confirm",
+          "description": {
+            "en": "Confirm envejece y pierde velocidad y umbral de cacería con el tiempo.",
+            "es": "Confirma: envejece y pierde velocidad y umbral de cacería con el tiempo."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "thaye-exclude",
+          "description": {
+            "en": "If the thaye pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Thaye no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Envejece y pierde velocidad y umbral de cacería con el tiempo.",
+          "es": "Usa primero las tres evidencias y después prueba: Envejece y pierde velocidad y umbral de cacería con el tiempo."
+        }
+      ]
+    },
+    {
+      "id": "dayan",
+      "name": {
+        "en": "Dayan",
+        "es": "Dayan"
+      },
+      "evidenceIds": ["emf-level-5", "ghost-orbs", "spirit-box"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 2.7,
+        "alternate": [1.7, 2.7],
+        "losAcceleration": 0.04
+      },
+      "huntSanity": {
+        "min": 65,
+        "max": 65
+      },
+      "abilities": [
+        {
+          "id": "dayan-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza.",
+            "es": "Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "dayan-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza.",
+            "es": "Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "dayan-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza.",
+            "es": "Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "dayan-confirm",
+          "description": {
+            "en": "Confirm reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza.",
+            "es": "Confirma: reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "dayan-exclude",
+          "description": {
+            "en": "If the dayan pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Dayan no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza.",
+          "es": "Usa primero las tres evidencias y después prueba: Reacciona al movimiento cercano y puede acelerar cuando un jugador se desplaza."
+        }
+      ]
+    },
+    {
+      "id": "gallu",
+      "name": {
+        "en": "Gallu",
+        "es": "Gallu"
+      },
+      "evidenceIds": ["emf-level-5", "spirit-box", "ultraviolet"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.36,
+        "max": 1.955,
+        "alternate": [1.36, 1.955],
+        "losAcceleration": 0.03
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "gallu-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas.",
+            "es": "Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "gallu-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas.",
+            "es": "Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "gallu-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas.",
+            "es": "Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "gallu-confirm",
+          "description": {
+            "en": "Confirm cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas.",
+            "es": "Confirma: cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "gallu-exclude",
+          "description": {
+            "en": "If the gallu pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Gallu no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas.",
+          "es": "Usa primero las tres evidencias y después prueba: Cambia entre estados normal, enfurecido y debilitado tras interacciones defensivas."
+        }
+      ]
+    },
+    {
+      "id": "obambo",
+      "name": {
+        "en": "Obambo",
+        "es": "Obambo"
+      },
+      "evidenceIds": ["ultraviolet", "ghost-writing", "dots-projector"],
+      "speed": {
+        "base": 1.45,
+        "min": 1.45,
+        "max": 1.96,
+        "alternate": [1.45, 1.96],
+        "losAcceleration": 0.04
+      },
+      "huntSanity": {
+        "min": 10,
+        "max": 65
+      },
+      "abilities": [
+        {
+          "id": "obambo-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Alterna estados de calma y agresión con cambios de velocidad durante la partida.",
+            "es": "Alterna estados de calma y agresión con cambios de velocidad durante la partida."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "obambo-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Alterna estados de calma y agresión con cambios de velocidad durante la partida.",
+            "es": "Alterna estados de calma y agresión con cambios de velocidad durante la partida."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "obambo-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Alterna estados de calma y agresión con cambios de velocidad durante la partida.",
+            "es": "Alterna estados de calma y agresión con cambios de velocidad durante la partida."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "obambo-confirm",
+          "description": {
+            "en": "Confirm alterna estados de calma y agresión con cambios de velocidad durante la partida.",
+            "es": "Confirma: alterna estados de calma y agresión con cambios de velocidad durante la partida."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "obambo-exclude",
+          "description": {
+            "en": "If the obambo pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Obambo no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Alterna estados de calma y agresión con cambios de velocidad durante la partida.",
+          "es": "Usa primero las tres evidencias y después prueba: Alterna estados de calma y agresión con cambios de velocidad durante la partida."
+        }
+      ]
+    },
+    {
+      "id": "aswang",
+      "name": {
+        "en": "Aswang",
+        "es": "Aswang"
+      },
+      "evidenceIds": ["dots-projector", "freezing-temperatures", "ghost-writing"],
+      "speed": {
+        "base": 1.53,
+        "min": 1.53,
+        "max": 2.53,
+        "alternate": [1.53, 2.53],
+        "losAcceleration": 0.06
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "aswang-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal.",
+            "es": "Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "aswang-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal.",
+            "es": "Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "aswang-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal.",
+            "es": "Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "aswang-confirm",
+          "description": {
+            "en": "Confirm acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal.",
+            "es": "Confirma: acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "aswang-exclude",
+          "description": {
+            "en": "If the aswang pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Aswang no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal.",
+          "es": "Usa primero las tres evidencias y después prueba: Acelera por línea de visión y alcanza su máximo más deprisa que un fantasma normal."
+        }
+      ]
+    },
+    {
+      "id": "kormos",
+      "name": {
+        "en": "Kormos",
+        "es": "Kormos"
+      },
+      "evidenceIds": ["ghost-orbs", "spirit-box", "ultraviolet"],
+      "speed": {
+        "base": 1.7,
+        "min": 1.7,
+        "max": 2.21,
+        "alternate": [1.7, 2.21],
+        "losAcceleration": 0.03
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "kormos-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición.",
+            "es": "Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "kormos-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición.",
+            "es": "Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "kormos-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición.",
+            "es": "Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "kormos-confirm",
+          "description": {
+            "en": "Confirm rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición.",
+            "es": "Confirma: rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "kormos-exclude",
+          "description": {
+            "en": "If the kormos pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Kormos no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición.",
+          "es": "Usa primero las tres evidencias y después prueba: Rastrea sonido, movimiento y electrónica; al detectar a alguien acelera hacia su última posición."
+        }
+      ]
+    },
+    {
+      "id": "deildegast",
+      "name": {
+        "en": "Deildegast",
+        "es": "Deildegast"
+      },
+      "evidenceIds": ["emf-level-5", "ghost-writing", "dots-projector"],
+      "speed": {
+        "base": 3,
+        "min": 0.4,
+        "max": 3,
+        "alternate": [0.4, 3]
+      },
+      "huntSanity": {
+        "min": 40,
+        "max": 60
+      },
+      "abilities": [
+        {
+          "id": "deildegast-ability",
+          "name": {
+            "en": "Rasgo distintivo",
+            "es": "Rasgo distintivo"
+          },
+          "description": {
+            "en": "Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería.",
+            "es": "Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería."
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": "deildegast-behavior",
+          "name": {
+            "en": "Patrón de investigación",
+            "es": "Patrón de investigación"
+          },
+          "description": {
+            "en": "Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería.",
+            "es": "Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería."
+          }
+        }
+      ],
+      "tells": [
+        {
+          "id": "deildegast-tell",
+          "name": {
+            "en": "Señal de identificación",
+            "es": "Señal de identificación"
+          },
+          "description": {
+            "en": "Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería.",
+            "es": "Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería."
+          }
+        }
+      ],
+      "confirmationTests": [
+        {
+          "kind": "confirmation",
+          "id": "deildegast-confirm",
+          "description": {
+            "en": "Confirm se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería.",
+            "es": "Confirma: se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería."
+          }
+        }
+      ],
+      "eliminationTests": [
+        {
+          "kind": "elimination",
+          "id": "deildegast-exclude",
+          "description": {
+            "en": "If the deildegast pattern is absent after a controlled test, keep this suspect provisional.",
+            "es": "Si el patrón de Deildegast no aparece tras una prueba controlada, mantén este sospechoso como provisional."
+          }
+        }
+      ],
+      "tips": [
+        {
+          "en": "Use the evidence trio first, then test: Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería.",
+          "es": "Usa primero las tres evidencias y después prueba: Se ralentiza temporalmente por cada objeto único desplazado antes de la siguiente cacería."
+        }
+      ]
     }
   ],
   "maps": [
     {
       "id": "training-ground",
       "name": {
-        "en": "Training Ground",
-        "es": "Zona de entrenamiento"
+        "en": "Campo de entrenamiento",
+        "es": "Campo de entrenamiento"
       },
       "size": "small",
       "floors": [
@@ -151,6 +2587,258 @@
           "floorId": "ground"
         }
       ]
+    },
+    {
+      "id": "6-tanglewood-drive",
+      "name": {
+        "en": "6 Tanglewood Drive",
+        "es": "6 Tanglewood Drive"
+      },
+      "size": "small",
+      "floors": [
+        {
+          "id": "6-tanglewood-drive-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "13-willow-street",
+      "name": {
+        "en": "13 Willow Street",
+        "es": "13 Willow Street"
+      },
+      "size": "small",
+      "floors": [
+        {
+          "id": "13-willow-street-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "42-edgefield-road",
+      "name": {
+        "en": "42 Edgefield Road",
+        "es": "42 Edgefield Road"
+      },
+      "size": "medium",
+      "floors": [
+        {
+          "id": "42-edgefield-road-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "10-ridgeview-court",
+      "name": {
+        "en": "10 Ridgeview Court",
+        "es": "10 Ridgeview Court"
+      },
+      "size": "medium",
+      "floors": [
+        {
+          "id": "10-ridgeview-court-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "grafton-farmhouse",
+      "name": {
+        "en": "Granja Grafton",
+        "es": "Granja Grafton"
+      },
+      "size": "medium",
+      "floors": [
+        {
+          "id": "grafton-farmhouse-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "bleasdale-farmhouse",
+      "name": {
+        "en": "Granja Bleasdale",
+        "es": "Granja Bleasdale"
+      },
+      "size": "medium",
+      "floors": [
+        {
+          "id": "bleasdale-farmhouse-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "maple-lodge-campsite",
+      "name": {
+        "en": "Campamento Maple Lodge",
+        "es": "Campamento Maple Lodge"
+      },
+      "size": "large",
+      "floors": [
+        {
+          "id": "maple-lodge-campsite-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "camp-woodwind",
+      "name": {
+        "en": "Campamento Woodwind",
+        "es": "Campamento Woodwind"
+      },
+      "size": "large",
+      "floors": [
+        {
+          "id": "camp-woodwind-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "prison",
+      "name": {
+        "en": "Prisión",
+        "es": "Prisión"
+      },
+      "size": "large",
+      "floors": [
+        {
+          "id": "prison-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "brownstone-high-school",
+      "name": {
+        "en": "Instituto Brownstone",
+        "es": "Instituto Brownstone"
+      },
+      "size": "large",
+      "floors": [
+        {
+          "id": "brownstone-high-school-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "sunny-meadows",
+      "name": {
+        "en": "Sunny Meadows",
+        "es": "Sunny Meadows"
+      },
+      "size": "large",
+      "floors": [
+        {
+          "id": "sunny-meadows-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
+    },
+    {
+      "id": "point-hope",
+      "name": {
+        "en": "Point Hope",
+        "es": "Point Hope"
+      },
+      "size": "medium",
+      "floors": [
+        {
+          "id": "point-hope-ground",
+          "name": {
+            "en": "Ground floor",
+            "es": "Planta baja"
+          },
+          "imageAssetId": "map-training-ground",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "markers": []
     }
   ],
   "mechanics": {
@@ -159,20 +2847,205 @@
       "min": 0,
       "max": 100
     },
-    "speedUnit": "m/s"
+    "speedUnit": "m/s",
+    "evidenceCountByDifficulty": {
+      "amateur": 3,
+      "intermediate": 3,
+      "professional": 3,
+      "nightmare": 2,
+      "insanity": 0
+    },
+    "timerReference": {
+      "incenseMs": {
+        "normal": 90000,
+        "demon": 60000,
+        "spirit": 180000
+      },
+      "cooldownMs": {
+        "normal": 25000,
+        "demon": 20000
+      },
+      "huntMs": {
+        "amateur": {
+          "small": 25000,
+          "medium": 30000,
+          "large": 35000
+        },
+        "intermediate": {
+          "small": 35000,
+          "medium": 40000,
+          "large": 45000
+        },
+        "professional": {
+          "small": 50000,
+          "medium": 60000,
+          "large": 70000
+        },
+        "nightmare": {
+          "small": 50000,
+          "medium": 60000,
+          "large": 70000
+        },
+        "insanity": {
+          "small": 50000,
+          "medium": 60000,
+          "large": 70000
+        }
+      }
+    },
+    "bpmReference": {
+      "referenceSpeedMps": 1.7,
+      "referenceBpm": 120,
+      "strideMeters": 0.85,
+      "precision": 0.01
+    }
+  },
+  "provenance": {
+    "catalogId": "phasmo-es-local-2026-08",
+    "curatedAt": "2026-08-29T12:00:00+00:00",
+    "confidence": "medium",
+    "sources": [
+      {
+        "id": "official-patch-notes",
+        "name": "Kinetic Games: actualizaciones y notas oficiales",
+        "retrievedAt": "2026-08-29T00:00:00+00:00",
+        "scope": "Roster, incorporaciones y cambios de versión",
+        "confidence": "high"
+      },
+      {
+        "id": "community-field-guide",
+        "name": "Guía comunitaria independiente de campo",
+        "retrievedAt": "2026-08-29T00:00:00+00:00",
+        "scope": "Combinaciones de evidencia y pruebas observables",
+        "confidence": "medium"
+      },
+      {
+        "id": "local-playtest-notes",
+        "name": "Notas de pruebas locales del proyecto",
+        "retrievedAt": "2026-08-29T00:00:00+00:00",
+        "scope": "Conversión de velocidad, temporizadores y BPM",
+        "confidence": "medium"
+      }
+    ],
+    "limitations": [
+      {
+        "en": "Snapshot offline; no runtime synchronization or remote content fetch is performed.",
+        "es": "Instantánea offline; no sincroniza ni descarga contenido durante la ejecución."
+      },
+      {
+        "en": "Some new-ghost behavior and post-patch values remain medium confidence and should be rechecked after updates.",
+        "es": "Algunos comportamientos y valores de fantasmas nuevos tienen confianza media y deben revisarse tras actualizaciones."
+      },
+      {
+        "en": "Map floors use the original local placeholder asset until dedicated authored diagrams are available.",
+        "es": "Las plantas usan el recurso local original de marcador hasta disponer de diagramas propios dedicados."
+      }
+    ]
   },
   "locales": {
     "en": {
+      "ghost.aswang.name": "Aswang",
+      "ghost.banshee.name": "Banshee",
+      "ghost.dayan.name": "Dayan",
+      "ghost.deildegast.name": "Deildegast",
+      "ghost.demon.name": "Demon",
+      "ghost.deogen.name": "Deogen",
+      "ghost.gallu.name": "Gallu",
+      "ghost.goryo.name": "Goryo",
+      "ghost.hantu.name": "Hantu",
+      "ghost.jinn.name": "Jinn",
+      "ghost.kormos.name": "Kormos",
+      "ghost.mare.name": "Mare",
+      "ghost.mimic.name": "The Mimic",
+      "ghost.moroi.name": "Moroi",
+      "ghost.myling.name": "Myling",
+      "ghost.obake.name": "Obake",
+      "ghost.obambo.name": "Obambo",
+      "ghost.oni.name": "Oni",
+      "ghost.onryo.name": "Onryo",
+      "ghost.phantom.name": "Phantom",
+      "ghost.poltergeist.name": "Poltergeist",
+      "ghost.raiju.name": "Raiju",
+      "ghost.revenant.name": "Revenant",
+      "ghost.shade.name": "Shade",
       "ghost.spirit.name": "Spirit",
-      "evidence.spirit-box.name": "Spirit Box",
+      "ghost.thaye.name": "Thaye",
+      "ghost.the-twins.name": "The Twins",
+      "ghost.yokai.name": "Yokai",
+      "ghost.yurei.name": "Yurei",
+      "ghost.wraith.name": "Wraith",
       "evidence.emf-level-5.name": "EMF Level 5",
-      "map.training-ground.name": "Training Ground"
+      "evidence.spirit-box.name": "Spirit Box",
+      "evidence.ghost-writing.name": "Ghost Writing",
+      "evidence.freezing-temperatures.name": "Freezing Temperatures",
+      "evidence.ultraviolet.name": "Ultraviolet",
+      "evidence.ghost-orbs.name": "Ghost Orbs",
+      "evidence.dots-projector.name": "D.O.T.S. Projector",
+      "map.training-ground.name": "Campo de entrenamiento",
+      "map.6-tanglewood-drive.name": "6 Tanglewood Drive",
+      "map.13-willow-street.name": "13 Willow Street",
+      "map.42-edgefield-road.name": "42 Edgefield Road",
+      "map.10-ridgeview-court.name": "10 Ridgeview Court",
+      "map.grafton-farmhouse.name": "Granja Grafton",
+      "map.bleasdale-farmhouse.name": "Granja Bleasdale",
+      "map.maple-lodge-campsite.name": "Campamento Maple Lodge",
+      "map.camp-woodwind.name": "Campamento Woodwind",
+      "map.prison.name": "Prisión",
+      "map.brownstone-high-school.name": "Instituto Brownstone",
+      "map.sunny-meadows.name": "Sunny Meadows",
+      "map.point-hope.name": "Point Hope"
     },
     "es": {
+      "ghost.aswang.name": "Aswang",
+      "ghost.banshee.name": "Banshee",
+      "ghost.dayan.name": "Dayan",
+      "ghost.deildegast.name": "Deildegast",
+      "ghost.demon.name": "Demonio",
+      "ghost.deogen.name": "Deogen",
+      "ghost.gallu.name": "Gallu",
+      "ghost.goryo.name": "Goryo",
+      "ghost.hantu.name": "Hantu",
+      "ghost.jinn.name": "Jinn",
+      "ghost.kormos.name": "Kormos",
+      "ghost.mare.name": "Pesadilla",
+      "ghost.mimic.name": "El Mímico",
+      "ghost.moroi.name": "Moroi",
+      "ghost.myling.name": "Myling",
+      "ghost.obake.name": "Obake",
+      "ghost.obambo.name": "Obambo",
+      "ghost.oni.name": "Oni",
+      "ghost.onryo.name": "Onryo",
+      "ghost.phantom.name": "Fantasma",
+      "ghost.poltergeist.name": "Poltergeist",
+      "ghost.raiju.name": "Raiju",
+      "ghost.revenant.name": "Revenant",
+      "ghost.shade.name": "Sombra",
       "ghost.spirit.name": "Espíritu",
-      "evidence.spirit-box.name": "Caja de espíritus",
+      "ghost.thaye.name": "Thaye",
+      "ghost.the-twins.name": "Los Gemelos",
+      "ghost.yokai.name": "Yokai",
+      "ghost.yurei.name": "Yurei",
+      "ghost.wraith.name": "Espectro",
       "evidence.emf-level-5.name": "EMF nivel 5",
-      "map.training-ground.name": "Zona de entrenamiento"
+      "evidence.spirit-box.name": "Caja espiritual",
+      "evidence.ghost-writing.name": "Escritura fantasma",
+      "evidence.freezing-temperatures.name": "Temperaturas gélidas",
+      "evidence.ultraviolet.name": "Ultravioleta",
+      "evidence.ghost-orbs.name": "Orbes fantasma",
+      "evidence.dots-projector.name": "Proyector D.O.T.S.",
+      "map.training-ground.name": "Campo de entrenamiento",
+      "map.6-tanglewood-drive.name": "6 Tanglewood Drive",
+      "map.13-willow-street.name": "13 Willow Street",
+      "map.42-edgefield-road.name": "42 Edgefield Road",
+      "map.10-ridgeview-court.name": "10 Ridgeview Court",
+      "map.grafton-farmhouse.name": "Granja Grafton",
+      "map.bleasdale-farmhouse.name": "Granja Bleasdale",
+      "map.maple-lodge-campsite.name": "Campamento Maple Lodge",
+      "map.camp-woodwind.name": "Campamento Woodwind",
+      "map.prison.name": "Prisión",
+      "map.brownstone-high-school.name": "Instituto Brownstone",
+      "map.sunny-meadows.name": "Sunny Meadows",
+      "map.point-hope.name": "Point Hope"
     }
   }
 }

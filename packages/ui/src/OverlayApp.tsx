@@ -625,7 +625,9 @@ function ZeroEvidencePanel({
 }
 
 function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
-  const [selectedMapId, setSelectedMapId] = useState(maps[0]?.id ?? "");
+  const [selectedMapId, setSelectedMapId] = useState(
+    maps.find((item) => item.id === "training-ground")?.id ?? maps[0]?.id ?? "",
+  );
   const map = maps.find((item) => item.id === selectedMapId) ?? maps[0];
   if (!map)
     return (

@@ -26,16 +26,26 @@ describe("S3 LocalDataProvider offline contract", () => {
       contract.getLocaleCatalog("es"),
     ]);
 
-    expect(ghosts.map((ghost) => ghost.id)).toEqual(["spirit"]);
-    expect(evidences.map((evidence) => evidence.id)).toEqual(["emf-level-5", "spirit-box"]);
-    expect(maps.map((map) => map.id)).toEqual(["training-ground"]);
-    expect(mechanics).toEqual({
-      evidenceLimit: 3,
-      huntSanityRange: { min: 0, max: 100 },
-      speedUnit: "m/s",
-    });
-    expect(version.sourceVersion).toBe("local-fixture-1.0.0");
+    expect(ghosts).toHaveLength(30);
+    expect(ghosts.map((ghost) => ghost.id)).toContain("deildegast");
+    expect(evidences.map((evidence) => evidence.id)).toEqual([
+      "dots-projector",
+      "emf-level-5",
+      "freezing-temperatures",
+      "ghost-orbs",
+      "ghost-writing",
+      "spirit-box",
+      "ultraviolet",
+    ]);
+    expect(maps).toHaveLength(13);
+    expect(mechanics.evidenceCountByDifficulty).toMatchObject({ nightmare: 2, insanity: 0 });
+    expect(mechanics.timerReference.cooldownMs.demon).toBe(20_000);
+    expect(version.sourceVersion).toBe("spanish-investigation-2026.08.29");
     expect(locale["ghost.spirit.name"]).toBe("Espíritu");
+    await expect(provider.getCatalogProvenance()).resolves.toMatchObject({
+      catalogId: "phasmo-es-local-2026-08",
+      confidence: "medium",
+    });
 
     expect((await provider.getGhostById("spirit", "en"))?.id).toBe("spirit");
     expect(await provider.getGhostById("missing", "en")).toBeUndefined();
@@ -53,8 +63,16 @@ describe("S3 LocalDataProvider offline contract", () => {
     first[0]!.name.en = "mutated";
     first.reverse();
     const second = await provider.getEvidences("en");
-    expect(second.map((evidence) => evidence.id)).toEqual(["emf-level-5", "spirit-box"]);
-    expect(second[0]!.name.en).toBe("EMF Level 5");
+    expect(second.map((evidence) => evidence.id)).toEqual([
+      "dots-projector",
+      "emf-level-5",
+      "freezing-temperatures",
+      "ghost-orbs",
+      "ghost-writing",
+      "spirit-box",
+      "ultraviolet",
+    ]);
+    expect(second[0]!.name.en).toBe("D.O.T.S. Projector");
   });
 
   it("[TR-180][TR-184] maps malformed JSON and invalid snapshots to typed provider errors", () => {

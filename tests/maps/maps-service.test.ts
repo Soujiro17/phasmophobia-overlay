@@ -52,15 +52,16 @@ function service(snapshot: ContentSnapshot = fixtureSnapshot()): OfflineMapServi
 describe("S7 offline maps domain/service", () => {
   it("[TR-392][TR-393][TR-394][TR-400][TR-411] lists deterministic map metadata and local assets", async () => {
     const maps = await service().listMaps("es");
-    expect(maps.map((map) => map.id)).toEqual(["training-ground"]);
-    expect(maps[0]?.size).toBe("small");
-    expect(maps[0]?.floors.map((floor) => floor.id)).toEqual(["ground", "upper"]);
+    expect(maps).toHaveLength(13);
+    const training = maps.find((map) => map.id === "training-ground")!;
+    expect(training.size).toBe("small");
+    expect(training.floors.map((floor) => floor.id)).toEqual(["ground", "upper"]);
     expect(await service().getFloorAsset("training-ground", "ground")).toMatchObject({
       id: "map-training-ground",
       type: "map",
       mime: "image/svg+xml",
     });
-    maps[0]!.floors[0]!.name.en = "mutated";
+    training.floors[0]!.name.en = "mutated";
     expect((await service().getFloor("training-ground", "ground")).name.en).toBe("Ground floor");
   });
 
@@ -262,7 +263,7 @@ describe("S7 offline maps domain/service", () => {
 
   it("keeps provider and transition aliases equivalent", async () => {
     const maps = service();
-    expect((await maps.getMaps()).map((map) => map.id)).toEqual(["training-ground"]);
+    expect(await maps.getMaps()).toHaveLength(13);
     expect((await maps.getMapById("training-ground")).id).toBe("training-ground");
     expect((await maps.getMapFloor("training-ground", "ground")).id).toBe("ground");
     expect((await maps.getMapMarkers("training-ground", "ground"))[0]?.id).toBe("training-entry");

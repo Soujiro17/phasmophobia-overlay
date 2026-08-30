@@ -1,6 +1,7 @@
 import {
   localeSchema,
   type ContentVersion,
+  type CatalogProvenance,
   type Evidence,
   type GameMechanics,
   type Ghost,
@@ -17,6 +18,7 @@ export interface PhasmoDataProvider {
   getMaps(locale: Locale): Promise<Map[]>;
   getMechanics(): Promise<GameMechanics>;
   getContentVersion(): Promise<ContentVersion>;
+  getCatalogProvenance(): Promise<CatalogProvenance>;
   getGhostById(id: string, locale: Locale): Promise<Ghost | undefined>;
   getEvidenceById(id: string, locale: Locale): Promise<Evidence | undefined>;
   getMapById(id: string, locale: Locale): Promise<Map | undefined>;
@@ -110,6 +112,10 @@ export class LocalDataProvider implements PhasmoDataProvider {
 
   async getContentVersion(): Promise<ContentVersion> {
     return clone(this.snapshot.contentVersion);
+  }
+
+  async getCatalogProvenance(): Promise<CatalogProvenance> {
+    return clone(this.snapshot.provenance);
   }
 
   async getGhostById(id: string, _locale: Locale): Promise<Ghost | undefined> {

@@ -7,13 +7,14 @@ export type DomainIssue = {
 
 export class DomainValidationError extends Error {
   readonly code = "DOMAIN_VALIDATION_ERROR" as const;
+  readonly entity: string;
+  readonly issues: readonly DomainIssue[];
 
-  constructor(
-    readonly entity: string,
-    readonly issues: readonly DomainIssue[],
-  ) {
+  constructor(entity: string, issues: readonly DomainIssue[]) {
     super(`Invalid ${entity}: ${issues.map((issue) => issue.message).join("; ")}`);
     this.name = "DomainValidationError";
+    this.entity = entity;
+    this.issues = issues;
   }
 }
 

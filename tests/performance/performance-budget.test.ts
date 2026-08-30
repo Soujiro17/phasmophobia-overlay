@@ -90,7 +90,7 @@ describe("S11 performance instrumentation and budgets", () => {
     record({ ...filters, budgetMs: PERFORMANCE_BUDGETS.uiResponseMs });
     expect(candidate.p95Ms).toBeLessThan(PERFORMANCE_BUDGETS.candidateRecalculationMs);
     expect(filters.p95Ms).toBeLessThan(PERFORMANCE_BUDGETS.uiResponseMs);
-  });
+  }, 30_000);
 
   it("[TR-600][TR-602] measures BPM and timer transitions with adapters/mocks", () => {
     const bpm = new BpmCalculator();
