@@ -26,6 +26,8 @@ export {
   mapMarkerSchema,
   mapSchema,
   overlaySettingsSchema,
+  overlayModeSchema,
+  panelIdSchema,
   timerKindSchema,
   timerSchema,
   timerStatusSchema,
@@ -60,9 +62,13 @@ export type {
   MapFloor,
   MapMarker,
   OverlaySettings,
+  OverlayMode,
+  PanelId,
   Timer,
   TimerStatus,
 } from "./schemas";
+
+export * from "./layout.ts";
 
 export function cycleEvidenceState(
   state: import("./schemas").EvidenceState,
