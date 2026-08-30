@@ -5,15 +5,22 @@ import {
   LAYOUT_SCHEMA_VERSION,
   RESCUE_SHORTCUT,
   clampPhysicalRect,
+  clampPanelHeight,
+  clampPanelVerticalBounds,
   createDefaultLayout,
+  getPanelRecoveryTarget,
+  getPanelResizeConstraints,
+  hasRecoverableHiddenPanels,
   hitTestPanel,
   isRectOffScreen,
   layoutDocumentV2Schema,
   logicalToPhysical,
   migrateLegacyV1Layout,
   monitorContextSchema,
+  panelIds,
   physicalRectSchema,
   readLayoutDocument,
+  recoverHiddenPanels,
   type MonitorContext,
 } from "@phasmo/domain";
 
@@ -176,5 +183,44 @@ describe("full-screen panel layout contract", () => {
     };
     expect(hitTestPanel({ x: 25, y: 25 }, hidden, "edit")).toBeNull();
     expect(hitTestPanel({ x: Number.NaN, y: 25 }, layout, "edit")).toBeNull();
+  });
+
+  it("keeps vertical resize constrained while preserving horizontal geometry", () => {
+    const bounds = { x: 180, y: 100, width: 300, height: 240 };
+    const limits = getPanelResizeConstraints("timers", monitor);
+    expect(limits.minHeight).toBe(160);
+    expect(limits.maxHeight).toBe(1040);
+    expect(clampPanelHeight("timers", 1, monitor)).toBe(160);
+    expect(clampPanelHeight("timers", 5000, monitor)).toBe(1040);
+    expect(clampPanelVerticalBounds("timers", bounds, 500, monitor)).toEqual({
+      ...bounds,
+      height: 500,
+    });
+    expect(clampPanelVerticalBounds("timers", bounds, 5000, monitor)).toMatchObject({
+      x: 180,
+      width: 300,
+      height: 1040,
+    });
+  });
+
+  it("recovers all-hidden layouts deterministically through controls first", () => {
+    const layout = createDefaultLayout(monitor);
+    const hidden = {
+      ...layout,
+      panels: Object.fromEntries(
+        panelIds.map((id) => [id, { ...layout.panels[id], visible: false }]),
+      ) as typeof layout.panels,
+    };
+    expect(hasRecoverableHiddenPanels(hidden)).toBe(true);
+    expect(getPanelRecoveryTarget(hidden)).toBe("controls");
+    const first = recoverHiddenPanels(hidden, 1);
+    expect(first.action).toBe("show-controls");
+    expect(first.shownPanelIds).toEqual(["controls"]);
+    expect(first.document.panels.controls.visible).toBe(true);
+    expect(first.document.panels.evidence.visible).toBe(false);
+    const second = recoverHiddenPanels(hidden, 2);
+    expect(second.action).toBe("show-all");
+    expect(second.shownPanelIds).toEqual(["evidence", "timers", "bpm", "controls"]);
+    expect(Object.values(second.document.panels).every((panel) => panel.visible)).toBe(true);
   });
 });

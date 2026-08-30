@@ -10,6 +10,8 @@ import {
   type LayoutReadResult,
   type Locale,
   type MonitorContext,
+  type HotkeyAction,
+  type HotkeySettings,
 } from "@phasmo/domain";
 
 export const SETTINGS_PACKAGE = "@phasmo/settings" as const;
@@ -20,6 +22,65 @@ export const SETTINGS_TEMP_KEY = `${SETTINGS_STORAGE_KEY}.tmp` as const;
 export const LAYOUT_STORAGE_KEY = "phasmo-overlay.layout.v2" as const;
 export const LAYOUT_BACKUP_KEY = `${LAYOUT_STORAGE_KEY}.backup` as const;
 export const LAYOUT_TEMP_KEY = `${LAYOUT_STORAGE_KEY}.tmp` as const;
+export const RESERVED_SHORTCUTS = [RESCUE_SHORTCUT] as const;
+export type ReservedShortcut = (typeof RESERVED_SHORTCUTS)[number];
+
+const HOTKEY_ACTION_FIELDS = [
+  "toggleOverlay",
+  "toggleInteraction",
+  "startStopHunt",
+  "startIncense",
+  "startCooldown",
+  "bpmTap",
+  "resetBpm",
+] as const satisfies readonly (keyof HotkeySettings)[];
+const objectRecord = (value: unknown): Record<string, unknown> | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+/** Canonicalize user-entered shortcuts before comparing or persisting them. */
+export function normalizeShortcut(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toUpperCase();
+  return normalized.length > 0 ? normalized : null;
+}
+
+export const isReservedShortcut = (value: unknown): value is ReservedShortcut =>
+  normalizeShortcut(value) === RESCUE_SHORTCUT;
+
+export type HotkeyValidation = Readonly<{
+  valid: boolean;
+  conflicts: readonly HotkeyAction[];
+  reserved: readonly HotkeyAction[];
+}>;
+
+/** Validate duplicate and rescue-reserved bindings without touching persisted state. */
+export function validateHotkeySettings(value: unknown): HotkeyValidation {
+  const source = objectRecord(value);
+  if (!source) return { valid: false, conflicts: [], reserved: [] };
+  const conflicts: HotkeyAction[] = [];
+  const reserved: HotkeyAction[] = [];
+  const seen = new Map<string, HotkeyAction>();
+  for (const action of HOTKEY_ACTION_FIELDS) {
+    const shortcut = normalizeShortcut(source[action]);
+    if (!shortcut) continue;
+    if (shortcut === RESCUE_SHORTCUT) reserved.push(action as HotkeyAction);
+    const owner = seen.get(shortcut);
+    if (owner) {
+      conflicts.push(owner, action as HotkeyAction);
+    } else {
+      seen.set(shortcut, action as HotkeyAction);
+    }
+  }
+  return {
+    valid:
+      conflicts.length === 0 && reserved.length === 0 &&
+      HOTKEY_ACTION_FIELDS.every((action) => normalizeShortcut(source[action]) !== null),
+    conflicts: [...new Set(conflicts)],
+    reserved,
+  };
+}
 
 const accessibilitySchema = z
   .object({ reducedMotion: z.boolean(), highContrast: z.boolean() })
@@ -107,17 +168,49 @@ export interface SettingsLoadResult {
   recovered: boolean;
 }
 
-const objectRecord = (value: unknown): Record<string, unknown> | null =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+function repairHotkeySettings(
+  raw: Record<string, unknown> | null | undefined,
+): { hotkeys: HotkeySettings; migrated: boolean } {
+  const source = raw ?? {};
+  const hotkeys = {} as Record<keyof HotkeySettings, string>;
+  const occupied = new Set<string>(RESERVED_SHORTCUTS);
+  const unresolved: (keyof HotkeySettings)[] = [];
+  let migrated = false;
 
-function repairReservedInteractionShortcut(settings: Record<string, unknown>): boolean {
-  const hotkeys = objectRecord(settings.hotkeys);
-  if (!hotkeys || typeof hotkeys.toggleInteraction !== "string") return false;
-  if (hotkeys.toggleInteraction.trim().toUpperCase() !== RESCUE_SHORTCUT) return false;
-  hotkeys.toggleInteraction = DEFAULT_SETTINGS.settings.hotkeys.toggleInteraction;
-  return true;
+  // Keep every explicit, unique, non-reserved binding first. This prevents a
+  // repaired field from stealing a valid binding owned by another action.
+  for (const action of HOTKEY_ACTION_FIELDS) {
+    const explicit = normalizeShortcut(source[action]);
+    if (explicit && !occupied.has(explicit)) {
+      occupied.add(explicit);
+      hotkeys[action] = explicit;
+    } else {
+      unresolved.push(action);
+      if (source[action] !== undefined) migrated = true;
+    }
+  }
+
+  for (const action of unresolved) {
+    const preferred = normalizeShortcut(DEFAULT_SETTINGS.settings.hotkeys[action]);
+    if (preferred && !occupied.has(preferred)) {
+      occupied.add(preferred);
+      hotkeys[action] = preferred;
+      if (source[action] !== preferred) migrated = true;
+      continue;
+    }
+    // A deterministic generated fallback retains all previously valid user
+    // bindings when several legacy actions collide with defaults.
+    let suffix = 1;
+    let fallback = `CTRL+ALT+SHIFT+${suffix}`;
+    while (occupied.has(fallback)) {
+      suffix += 1;
+      fallback = `CTRL+ALT+SHIFT+${suffix}`;
+    }
+    occupied.add(fallback);
+    hotkeys[action] = fallback;
+    migrated = true;
+  }
+  return { hotkeys: hotkeys as HotkeySettings, migrated };
 }
 
 /**
@@ -147,6 +240,10 @@ export function migrateSettings(value: unknown): SettingsLoadResult {
       recovered: true,
     };
   }
+  const sourceSettings = objectRecord(source.settings);
+  const repairedHotkeys = repairHotkeySettings(
+    objectRecord(sourceSettings?.hotkeys) ?? objectRecord(source.hotkeys),
+  );
   const candidate = {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     settings: {
@@ -156,10 +253,7 @@ export function migrateSettings(value: unknown): SettingsLoadResult {
         ...clone(DEFAULT_SETTINGS.settings.overlay),
         ...objectRecord(objectRecord(source.settings)?.overlay),
       },
-      hotkeys: {
-        ...clone(DEFAULT_SETTINGS.settings.hotkeys),
-        ...objectRecord(objectRecord(source.settings)?.hotkeys),
-      },
+      hotkeys: repairedHotkeys.hotkeys,
       audio: {
         ...clone(DEFAULT_SETTINGS.settings.audio),
         ...objectRecord(objectRecord(source.settings)?.audio),
@@ -184,9 +278,6 @@ export function migrateSettings(value: unknown): SettingsLoadResult {
       ...(typeof legacy.bpmPrecision === "number" ? { bpmPrecision: legacy.bpmPrecision } : {}),
     } as AppSettings;
   }
-  const repairedReservedShortcut = repairReservedInteractionShortcut(
-    candidate.settings as unknown as Record<string, unknown>,
-  );
   const parsed = settingsDocumentSchema.safeParse(candidate);
   if (!parsed.success) {
     return {
@@ -197,7 +288,7 @@ export function migrateSettings(value: unknown): SettingsLoadResult {
     };
   }
   const migrated =
-    repairedReservedShortcut ||
+    repairedHotkeys.migrated ||
     version !== SETTINGS_SCHEMA_VERSION ||
     JSON.stringify(parsed.data) !== JSON.stringify(value);
   return {
@@ -261,7 +352,26 @@ export class SettingsStore {
             settings: clone(settings),
             accessibility: this.load().settings.accessibility,
           };
-    repairReservedInteractionShortcut(candidate.settings as unknown as Record<string, unknown>);
+    const hotkeys = candidate.settings.hotkeys as unknown as Record<string, unknown>;
+    const normalized = Object.fromEntries(
+      HOTKEY_ACTION_FIELDS.map((action) => [action, normalizeShortcut(hotkeys[action])]),
+    );
+    const seen = new Set<string>();
+    for (const action of HOTKEY_ACTION_FIELDS) {
+      const shortcut = normalized[action];
+      if (!shortcut || seen.has(shortcut)) {
+        throw new Error("Duplicate or empty hotkey cannot be persisted");
+      }
+      if (shortcut === RESCUE_SHORTCUT) {
+        if (action !== "toggleInteraction")
+          throw new Error("Ctrl+Shift+I is reserved for interaction rescue");
+        normalized[action] = DEFAULT_SETTINGS.settings.hotkeys.toggleInteraction;
+      }
+      const repaired = normalized[action]!;
+      if (seen.has(repaired)) throw new Error("Reserved hotkey collides with another binding");
+      seen.add(repaired);
+      hotkeys[action] = repaired;
+    }
     const document = settingsDocumentSchema.safeParse(candidate);
     if (!document.success) throw new Error("Invalid settings cannot be persisted");
     this.write(document.data);

@@ -2,6 +2,8 @@ export const DOMAIN_PACKAGE = "@phasmo/domain" as const;
 
 export {
   appSettingsSchema,
+  audioSettingsSchema,
+  footstepSurfaceSchema,
   bpmMeasurementSchema,
   contentVersionSchema,
   catalogProvenanceSchema,
@@ -39,12 +41,15 @@ export { DomainValidationError, parseDomain } from "./errors.ts";
 export type { DomainIssue } from "./errors.ts";
 export type {
   AppSettings,
+  AudioSettings,
+  FootstepSurface,
   BpmMeasurement,
   ContentVersion,
   CatalogProvenance,
   CatalogSource,
   Difficulty,
   Evidence,
+  EvidenceKind,
   EvidenceState,
   GameMechanics,
   Ghost,

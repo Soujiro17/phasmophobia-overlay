@@ -5,6 +5,7 @@ import {
   SETTINGS_BACKUP_KEY,
   SETTINGS_STORAGE_KEY,
   SettingsStore,
+  validateHotkeySettings,
   migrateSettings,
   settingsDocumentSchema,
 } from "@phasmo/settings";
@@ -122,5 +123,33 @@ describe("S10 versioned settings store", () => {
       expect(settingsDocumentSchema.safeParse(invalid).success).toBe(false);
       expect(migrateSettings(invalid).settings).toEqual(DEFAULT_SETTINGS);
     }
+  });
+
+  it("migrates the reserved rescue shortcut without stealing another valid binding", () => {
+    const migrated = migrateSettings({
+      ...DEFAULT_SETTINGS,
+      settings: {
+        ...DEFAULT_SETTINGS.settings,
+        hotkeys: {
+          ...DEFAULT_SETTINGS.settings.hotkeys,
+          toggleInteraction: "ctrl+shift+i",
+          startStopHunt: "CTRL+SHIFT+P",
+        },
+      },
+    });
+    expect(migrated.settings.settings.hotkeys.startStopHunt).toBe("CTRL+SHIFT+P");
+    expect(migrated.settings.settings.hotkeys.toggleInteraction).not.toBe("CTRL+SHIFT+I");
+    expect(migrated.settings.settings.hotkeys.toggleInteraction).not.toBe("CTRL+SHIFT+P");
+  });
+
+  it("reports duplicate and reserved bindings without mutating the candidate", () => {
+    const candidate = { ...DEFAULT_SETTINGS.settings.hotkeys, bpmTap: "F6" };
+    const result = validateHotkeySettings(candidate);
+    expect(result.valid).toBe(false);
+    expect(result.conflicts).toContain("bpmTap");
+    expect(candidate.bpmTap).toBe("F6");
+    expect(validateHotkeySettings({ ...candidate, bpmTap: "CTRL+SHIFT+I" }).reserved).toContain(
+      "bpmTap",
+    );
   });
 });

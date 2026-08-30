@@ -20,7 +20,10 @@ export type BpmErrorCode =
   | "permission-denied"
   | "permission-unavailable"
   | "session-active"
-  | "source-unavailable";
+  | "source-unavailable"
+  | "output-unavailable"
+  | "output-failure"
+  | "invalid-output";
 
 export class BpmAnalysisError extends Error {
   readonly name = "BpmAnalysisError";
@@ -581,3 +584,273 @@ export class BpmAudioSession {
 }
 
 export { BpmAudioSession as AudioSession };
+
+export type FootstepSurface = "wood" | "concrete" | "carpet";
+export interface GhostSpeedCueOptions {
+  readonly speedMetersPerSecond: number;
+  readonly surface: FootstepSurface;
+  readonly durationMs?: number;
+  readonly sampleRate?: number;
+}
+export interface SynthesizedFootstepCue {
+  readonly speedMetersPerSecond: number;
+  readonly surface: FootstepSurface;
+  readonly durationMs: number;
+  readonly sampleRate: number;
+  readonly samples: Float32Array;
+}
+
+const SURFACE_TONE: Readonly<Record<FootstepSurface, number>> = {
+  wood: 1,
+  concrete: 0.72,
+  carpet: 0.48,
+};
+
+/** Generate a deterministic rights-safe cue without files, devices, or network access. */
+export function synthesizeFootstepCue(options: GhostSpeedCueOptions): SynthesizedFootstepCue {
+  finitePositive(options.speedMetersPerSecond, "speedMetersPerSecond");
+  if (!(options.surface in SURFACE_TONE))
+    throw new BpmAnalysisError("invalid-output", "Unknown footstep surface");
+  const durationMs = options.durationMs ?? 180;
+  const sampleRate = options.sampleRate ?? 44_100;
+  if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 2_000)
+    throw new BpmAnalysisError("invalid-output", "Footstep duration must be in (0, 2000]ms");
+  if (!Number.isInteger(sampleRate) || sampleRate < 8_000 || sampleRate > 96_000)
+    throw new BpmAnalysisError("invalid-output", "Footstep sample rate must be 8000..96000Hz");
+  const count = Math.max(1, Math.round((durationMs / 1_000) * sampleRate));
+  const samples = new Float32Array(count);
+  const tone = SURFACE_TONE[options.surface];
+  const frequency = 65 + options.speedMetersPerSecond * 18;
+  for (let index = 0; index < count; index += 1) {
+    const progress = index / count;
+    const attack = Math.min(1, progress * 30);
+    const release = Math.max(0, 1 - progress) ** 2;
+    const phase = index / sampleRate;
+    samples[index] =
+      (Math.sin(2 * Math.PI * frequency * phase) +
+        Math.sin(2 * Math.PI * frequency * 2.01 * phase) * 0.32) *
+      attack *
+      release *
+      tone *
+      0.5;
+  }
+  return { ...options, durationMs, sampleRate, samples };
+}
+
+export interface AudioOutputHandle {
+  readonly id: string;
+  stop(): void | Promise<void>;
+  setVolume?(volume: number): void;
+  onEnded?(listener: () => void): Unsubscribe;
+}
+export interface AudioOutputAdapter {
+  play(
+    cue: SynthesizedFootstepCue,
+    options: Readonly<{ volume: number; muted: boolean }>,
+    signal?: AbortSignal,
+  ): AudioOutputHandle | Promise<AudioOutputHandle>;
+  close?(): void | Promise<void>;
+}
+
+function outputVolume(value: number): number {
+  if (!Number.isFinite(value) || value < 0 || value > 1)
+    throw new BpmAnalysisError("invalid-output", "Audio output volume must be between 0 and 1");
+  return value;
+}
+
+/** Lifecycle-safe controller for ghost-speed previews and one-shot cues. */
+export class GhostSpeedAudioPlayer {
+  private readonly active = new Map<string, AudioOutputHandle>();
+  private volumeValue: number;
+  private mutedValue: boolean;
+  private readonly maxConcurrent: number;
+
+  constructor(
+    private readonly adapter: AudioOutputAdapter,
+    options: Readonly<{ volume?: number; muted?: boolean; maxConcurrent?: number }> = {},
+  ) {
+    this.volumeValue = outputVolume(options.volume ?? 1);
+    this.mutedValue = options.muted ?? false;
+    this.maxConcurrent = options.maxConcurrent ?? 4;
+    if (!Number.isInteger(this.maxConcurrent) || this.maxConcurrent < 1)
+      throw new BpmAnalysisError("invalid-output", "maxConcurrent must be a positive integer");
+  }
+
+  get volume(): number {
+    return this.volumeValue;
+  }
+  get muted(): boolean {
+    return this.mutedValue;
+  }
+  get activeCount(): number {
+    return this.active.size;
+  }
+
+  setVolume(volume: number): void {
+    this.volumeValue = outputVolume(volume);
+    for (const handle of this.active.values()) handle.setVolume?.(this.volumeValue);
+  }
+
+  async setMuted(muted: boolean): Promise<void> {
+    this.mutedValue = muted;
+    if (muted) await this.stop();
+  }
+
+  async play(options: GhostSpeedCueOptions): Promise<AudioOutputHandle | null> {
+    const cue = synthesizeFootstepCue(options);
+    if (this.mutedValue || this.volumeValue === 0) return null;
+    while (this.active.size >= this.maxConcurrent) {
+      const oldest = this.active.keys().next().value as string | undefined;
+      if (!oldest) break;
+      await this.stop(oldest);
+    }
+    const handle = await this.adapter.play(
+      { ...cue, samples: new Float32Array(cue.samples) },
+      { volume: this.volumeValue, muted: this.mutedValue },
+    );
+    if (!handle || typeof handle.stop !== "function")
+      throw new BpmAnalysisError("output-failure", "Audio output returned an invalid handle");
+    this.active.set(handle.id, handle);
+    handle.onEnded?.(() => this.active.delete(handle.id));
+    return handle;
+  }
+
+  preview(options: GhostSpeedCueOptions): Promise<AudioOutputHandle | null> {
+    return this.play(options);
+  }
+
+  async stop(id?: string): Promise<void> {
+    const handles =
+      id === undefined
+        ? [...this.active.entries()]
+        : this.active.has(id)
+          ? [[id, this.active.get(id)!] as const]
+          : [];
+    for (const [handleId, handle] of handles) {
+      this.active.delete(handleId);
+      try {
+        await handle.stop();
+      } catch (error) {
+        throw new BpmAnalysisError("output-failure", "Audio output cleanup failed", error);
+      }
+    }
+  }
+
+  async dispose(): Promise<void> {
+    await this.stop();
+    await this.adapter.close?.();
+  }
+}
+
+/** Browser Web Audio adapter for synthesized cues; context ownership remains explicit. */
+export function createWebAudioOutputAdapter(context?: AudioContext): AudioOutputAdapter {
+  let ownedContext: AudioContext | null = null;
+  return {
+    play(cue, options) {
+      const audioContext =
+        context ??
+        ownedContext ??
+        (typeof AudioContext === "function" ? (ownedContext = new AudioContext()) : undefined);
+      if (!audioContext) throw new BpmAnalysisError("output-unavailable", "Web Audio is unavailable");
+      if (options.muted || options.volume === 0)
+        throw new BpmAnalysisError("output-failure", "Muted output must be suppressed by the player");
+      try {
+        const buffer = audioContext.createBuffer(1, cue.samples.length, cue.sampleRate);
+        buffer.getChannelData(0).set(cue.samples);
+        const source = audioContext.createBufferSource();
+        const gain = audioContext.createGain();
+        gain.gain.value = options.volume;
+        source.buffer = buffer;
+        source.connect(gain);
+        gain.connect(audioContext.destination);
+        let stopped = false;
+        const id = `web-footstep-${Math.random().toString(36).slice(2)}`;
+        const endedListeners = new Set<() => void>();
+        source.addEventListener("ended", () => {
+          for (const listener of [...endedListeners]) listener();
+          endedListeners.clear();
+          source.disconnect();
+          gain.disconnect();
+        });
+        source.start();
+        return {
+          id,
+          stop() {
+            if (stopped) return;
+            stopped = true;
+            try {
+              source.stop();
+            } finally {
+              endedListeners.clear();
+              source.disconnect();
+              gain.disconnect();
+            }
+          },
+          setVolume(volume: number) {
+            gain.gain.value = outputVolume(volume);
+          },
+          onEnded(listener: () => void) {
+            endedListeners.add(listener);
+            return () => endedListeners.delete(listener);
+          },
+        } satisfies AudioOutputHandle;
+      } catch (error) {
+        if (error instanceof BpmAnalysisError) throw error;
+        throw new BpmAnalysisError("output-failure", "Synthesized cue could not be played", error);
+      }
+    },
+    close() {
+      if (!ownedContext) return;
+      const closing = ownedContext.close();
+      ownedContext = null;
+      return closing;
+    },
+  };
+}
+
+export interface FixtureAudioOutputAdapter extends AudioOutputAdapter {
+  readonly playCount: number;
+  readonly stopCount: number;
+  readonly activeCount: number;
+  readonly cues: readonly SynthesizedFootstepCue[];
+}
+
+/** Deterministic output adapter for tests; no device is touched. */
+export function createFixtureAudioOutputAdapter(): FixtureAudioOutputAdapter {
+  const handles = new Map<string, AudioOutputHandle>();
+  const cues: SynthesizedFootstepCue[] = [];
+  let playCount = 0;
+  let stopCount = 0;
+  return {
+    async play(cue) {
+      const id = `fixture-footstep-${++playCount}`;
+      cues.push({ ...cue, samples: new Float32Array(cue.samples) });
+      let stopped = false;
+      const handle: AudioOutputHandle = {
+        id,
+        stop() {
+          if (stopped) return;
+          stopped = true;
+          stopCount += 1;
+          handles.delete(id);
+        },
+      };
+      handles.set(id, handle);
+      return handle;
+    },
+    get playCount() {
+      return playCount;
+    },
+    get stopCount() {
+      return stopCount;
+    },
+    get activeCount() {
+      return handles.size;
+    },
+    get cues() {
+      return cues;
+    },
+  };
+}
+
+export { GhostSpeedAudioPlayer as GhostSpeedAudioController };

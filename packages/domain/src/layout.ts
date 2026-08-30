@@ -148,7 +148,35 @@ export const MIN_EXPANDED_LOGICAL_SIZES: Readonly<
   controls: { width: 260, height: 120 },
 };
 
+export type PanelResizeConstraints = Readonly<{
+  minWidth: number;
+  minHeight: number;
+  maxWidth: number;
+  maxHeight: number;
+}>;
+
+/** Physical resize limits shared by renderer and native window implementations. */
+export function getPanelResizeConstraints(
+  id: PanelId,
+  monitor: MonitorContext,
+): PanelResizeConstraints {
+  const safeMonitor = assertMonitor(monitor);
+  const minimum = MIN_EXPANDED_LOGICAL_SIZES[id];
+  return {
+    minWidth: Math.min(logicalToPhysical(minimum.width, safeMonitor.dpi), safeMonitor.workArea.width),
+    minHeight: Math.min(
+      logicalToPhysical(minimum.height, safeMonitor.dpi),
+      safeMonitor.workArea.height,
+    ),
+    maxWidth: safeMonitor.workArea.width,
+    maxHeight: safeMonitor.workArea.height,
+  };
+}
+
+export const panelResizeConstraints = getPanelResizeConstraints;
+
 const cloneRect = (rect: PhysicalRect): PhysicalRect => ({ ...rect });
+const cloneLayout = <T>(value: T): T => structuredClone(value);
 const clonePanel = (panel: PanelLayout): PanelLayout => ({
   ...panel,
   bounds: cloneRect(panel.bounds),
@@ -236,6 +264,53 @@ export function clampPhysicalRect(
   };
 }
 
+/**
+ * Clamp a vertical-only resize. X and width are intentionally preserved so a
+ * Y-axis handle can never accidentally resize or reposition a panel. The
+ * rectangle remains recoverable when it is placed partly outside the work area.
+ */
+export function clampPanelVerticalBounds(
+  id: PanelId,
+  rect: PhysicalRect,
+  requestedHeight: number,
+  monitor: MonitorContext,
+): PhysicalRect {
+  const safeRect = assertRect(rect, "Panel rectangle");
+  const safeMonitor = assertMonitor(monitor);
+  requireFinite(requestedHeight, "Requested panel height");
+  if (!Number.isInteger(requestedHeight) || requestedHeight <= 0) {
+    throw new LayoutContractError("Requested panel height must be a positive integer");
+  }
+  const constraints = getPanelResizeConstraints(id, safeMonitor);
+  const height = Math.max(constraints.minHeight, Math.min(constraints.maxHeight, requestedHeight));
+  const visibleHeight = Math.min(MIN_VISIBLE_HEIGHT, height, safeMonitor.workArea.height);
+  const minY = safeMonitor.workArea.y - height + visibleHeight;
+  const maxY = safeMonitor.workArea.y + safeMonitor.workArea.height - visibleHeight;
+  return {
+    ...safeRect,
+    y: Math.max(minY, Math.min(maxY, safeRect.y)),
+    height,
+  };
+}
+
+/** Alias with resize-oriented naming for platform adapters. */
+export const resizePanelVertically = clampPanelVerticalBounds;
+
+/** Clamp just a requested physical panel height using the shared minimum/maximum. */
+export function clampPanelHeight(
+  id: PanelId,
+  requestedHeight: number,
+  monitor: MonitorContext,
+): number {
+  const safeMonitor = assertMonitor(monitor);
+  requireFinite(requestedHeight, "Requested panel height");
+  if (!Number.isInteger(requestedHeight) || requestedHeight <= 0) {
+    throw new LayoutContractError("Requested panel height must be a positive integer");
+  }
+  const constraints = getPanelResizeConstraints(id, safeMonitor);
+  return Math.max(constraints.minHeight, Math.min(constraints.maxHeight, requestedHeight));
+}
+
 function fitLogicalMinimum(rect: PhysicalRect, id: PanelId, monitor: MonitorContext): PhysicalRect {
   const minimum = MIN_EXPANDED_LOGICAL_SIZES[id];
   const minWidth = logicalToPhysical(minimum.width, monitor.dpi);
@@ -290,6 +365,66 @@ export function createDefaultLayout(monitor: MonitorContext): LayoutDocumentV2 {
     },
     panels,
   };
+}
+
+export type PanelRecoveryAction = "none" | "show-controls" | "show-all";
+export type PanelRecoveryResult = Readonly<{
+  document: LayoutDocumentV2;
+  action: PanelRecoveryAction;
+  shownPanelIds: readonly PanelId[];
+  focusPanelId: PanelId | null;
+}>;
+
+/** Return the deterministic panel to reveal/focus when a layout is hidden. */
+export function getPanelRecoveryTarget(document: LayoutDocumentV2): PanelId {
+  // Controls is the stable rescue surface, including when every window is hidden.
+  // Keep the parameter in the contract so adapters can validate the same layout.
+  if (!layoutDocumentV2Schema.safeParse(document).success) {
+    throw new LayoutContractError("Layout document is invalid");
+  }
+  return "controls";
+}
+
+/**
+ * Resolve a global recovery invocation without mutating the persisted layout.
+ * When every panel is hidden, invocation one reveals controls and invocation two
+ * reveals the remaining panels; this guarantees a usable escape hatch.
+ */
+export function recoverHiddenPanels(
+  document: LayoutDocumentV2,
+  invocation = 1,
+): PanelRecoveryResult {
+  const parsed = layoutDocumentV2Schema.safeParse(document);
+  if (!parsed.success) throw new LayoutContractError("Layout document is invalid");
+  if (!Number.isInteger(invocation) || invocation < 1) {
+    throw new LayoutContractError("Recovery invocation must be a positive integer");
+  }
+  const hidden = panelIds.filter((id) => !parsed.data.panels[id].visible);
+  if (hidden.length === 0) {
+    return {
+      document: cloneLayout(parsed.data),
+      action: "none",
+      shownPanelIds: [],
+      focusPanelId: "controls",
+    };
+  }
+  const allHidden = hidden.length === panelIds.length;
+  const shownPanelIds = allHidden && invocation === 1 ? (["controls"] as const) : hidden;
+  const panels = { ...parsed.data.panels };
+  for (const id of shownPanelIds) panels[id] = { ...panels[id], visible: true };
+  const next: LayoutDocumentV2 = { ...parsed.data, panels };
+  return {
+    document: cloneLayout(next),
+    action: shownPanelIds.length === 1 && shownPanelIds[0] === "controls" ? "show-controls" : "show-all",
+    shownPanelIds: [...shownPanelIds],
+    focusPanelId: "controls",
+  };
+}
+
+/** A stable boolean predicate useful to native rescue and controls panels. */
+export function hasRecoverableHiddenPanels(document: LayoutDocumentV2): boolean {
+  const parsed = layoutDocumentV2Schema.safeParse(document);
+  return parsed.success && panelIds.some((id) => !parsed.data.panels[id].visible);
 }
 
 function normalizePanel(panel: PanelLayout, monitor: MonitorContext): PanelLayout {

@@ -20,6 +20,7 @@ export const evidenceStateSchema = z.enum(["unknown", "confirmed", "rejected"]);
 export type EvidenceState = z.infer<typeof evidenceStateSchema>;
 
 export const evidenceKindSchema = z.enum(["standard", "forced", "special"]);
+export type EvidenceKind = z.infer<typeof evidenceKindSchema>;
 export const evidenceSchema = z
   .object({
     id,
@@ -260,6 +261,10 @@ export const hotkeySettingsSchema = z
     resetBpm: id,
   })
   .strict()
+  .refine(
+    (settings) => Object.values(settings).every((shortcut) => shortcut.trim().toUpperCase() !== "CTRL+SHIFT+I"),
+    { message: "Ctrl+Shift+I is reserved for interaction rescue" },
+  )
   .refine((settings) => new Set(Object.values(settings)).size === Object.values(settings).length, {
     message: "Hotkeys must not be duplicated",
   });
@@ -277,14 +282,17 @@ export type ContentVersion = z.infer<typeof contentVersionSchema>;
 
 const themeSchema = z.enum(["dark", "light", "system"]);
 const displayModeSchema = z.enum(["windowed", "borderless"]);
-const audioSettingsSchema = z
+export const footstepSurfaceSchema = z.enum(["wood", "concrete", "carpet"]);
+export type FootstepSurface = z.infer<typeof footstepSurfaceSchema>;
+export const audioSettingsSchema = z
   .object({
     volume: z.number().finite().min(0).max(1),
-    footsteps: z.enum(["wood", "concrete", "carpet"]),
+    footsteps: footstepSurfaceSchema,
     muted: z.boolean(),
     timerAudio: z.boolean(),
   })
   .strict();
+export type AudioSettings = z.infer<typeof audioSettingsSchema>;
 const timerSettingsSchema = z.object({ autoCooldown: z.boolean() }).strict();
 
 export const appSettingsSchema = z

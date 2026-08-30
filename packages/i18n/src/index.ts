@@ -1,4 +1,4 @@
-import type { Locale } from "@phasmo/domain";
+import type { Evidence, EvidenceKind, EvidenceState, Ghost, Locale } from "@phasmo/domain";
 
 export const I18N_PACKAGE = "@phasmo/i18n" as const;
 export const supportedLocales = ["en", "es"] as const;
@@ -112,6 +112,54 @@ export const messages = {
     "common.eliminationTests": "Elimination tests",
     "common.tips": "Tips",
     "common.noCandidates": "No candidates",
+    "panel.evidence": "Evidence panel",
+    "panel.timers": "Timers panel",
+    "panel.bpm": "BPM panel",
+    "panel.controls": "Controls panel",
+    "panel.move": "Move panel",
+    "panel.collapse": "Collapse panel",
+    "panel.expand": "Expand panel",
+    "panel.hide": "Hide panel",
+    "panel.show": "Show panel",
+    "panel.recovery": "Panel recovery",
+    "panel.recoveryShowControls": "Show controls to recover the overlay",
+    "panel.recoveryShowAll": "Show all panels",
+    "panel.recoveryFailed": "Panel recovery failed. Retry or reset the layout.",
+    "evidence.kind.standard": "Standard",
+    "evidence.kind.forced": "Forced",
+    "evidence.kind.special": "Special",
+    "evidence.state.unknown": "Unknown",
+    "evidence.state.confirmed": "Confirmed",
+    "evidence.state.rejected": "Rejected",
+    "ghost.status.candidate": "Candidate",
+    "ghost.status.eliminated": "Eliminated",
+    "ghost.status.selected": "Selected ghost",
+    "ghost.status.guessed": "Guessed",
+    "ghost.status.select": "Select ghost",
+    "ghost.status.deselect": "Deselect ghost",
+    "timer.status.idle": "Ready",
+    "timer.status.running": "Running",
+    "timer.status.paused": "Paused",
+    "timer.status.completed": "Completed",
+    "timer.elapsed": "Elapsed {{value}}",
+    "bpm.title": "Ghost speed",
+    "bpm.start": "Start BPM",
+    "bpm.tap": "Tap BPM",
+    "bpm.stop": "Stop BPM",
+    "bpm.reset": "Reset BPM",
+    "bpm.waiting": "Waiting for taps",
+    "bpm.error": "BPM audio failed. Check the audio source and retry.",
+    "controls.title": "Overlay controls",
+    "controls.showPanel": "Show {{panel}} panel",
+    "controls.hidePanel": "Hide {{panel}} panel",
+    "controls.rescue": "Rescue interaction",
+    "controls.resetLayout": "Reset layout",
+    "controls.gameplay": "Gameplay mode",
+    "controls.edit": "Edit mode",
+    "audio.muted": "Mute audio",
+    "audio.preview": "Preview footsteps",
+    "audio.stop": "Stop footsteps",
+    "audio.previewFailed": "Footstep preview failed. Retry or check audio settings.",
   },
   es: {
     "app.eyebrow": "Compañero de investigación sin conexión",
@@ -220,6 +268,54 @@ export const messages = {
     "common.eliminationTests": "Pruebas de eliminación",
     "common.tips": "Consejos",
     "common.noCandidates": "Sin candidatos",
+    "panel.evidence": "Panel de evidencias",
+    "panel.timers": "Panel de temporizadores",
+    "panel.bpm": "Panel de BPM",
+    "panel.controls": "Panel de controles",
+    "panel.move": "Mover panel",
+    "panel.collapse": "Contraer panel",
+    "panel.expand": "Expandir panel",
+    "panel.hide": "Ocultar panel",
+    "panel.show": "Mostrar panel",
+    "panel.recovery": "Recuperación de paneles",
+    "panel.recoveryShowControls": "Mostrar controles para recuperar el overlay",
+    "panel.recoveryShowAll": "Mostrar todos los paneles",
+    "panel.recoveryFailed": "No se pudo recuperar el panel. Reintenta o restablece el diseño.",
+    "evidence.kind.standard": "Estándar",
+    "evidence.kind.forced": "Forzada",
+    "evidence.kind.special": "Especial",
+    "evidence.state.unknown": "Desconocida",
+    "evidence.state.confirmed": "Confirmada",
+    "evidence.state.rejected": "Rechazada",
+    "ghost.status.candidate": "Candidato",
+    "ghost.status.eliminated": "Descartado",
+    "ghost.status.selected": "Fantasma seleccionado",
+    "ghost.status.guessed": "Adivinado",
+    "ghost.status.select": "Seleccionar fantasma",
+    "ghost.status.deselect": "Deseleccionar fantasma",
+    "timer.status.idle": "Listo",
+    "timer.status.running": "En curso",
+    "timer.status.paused": "Pausado",
+    "timer.status.completed": "Completado",
+    "timer.elapsed": "Transcurrido {{value}}",
+    "bpm.title": "Velocidad del fantasma",
+    "bpm.start": "Iniciar BPM",
+    "bpm.tap": "Marcar BPM",
+    "bpm.stop": "Detener BPM",
+    "bpm.reset": "Restablecer BPM",
+    "bpm.waiting": "Esperando marcas",
+    "bpm.error": "Falló el audio de BPM. Revisa la fuente de audio y reintenta.",
+    "controls.title": "Controles del overlay",
+    "controls.showPanel": "Mostrar panel de {{panel}}",
+    "controls.hidePanel": "Ocultar panel de {{panel}}",
+    "controls.rescue": "Rescatar interacción",
+    "controls.resetLayout": "Restablecer diseño",
+    "controls.gameplay": "Modo de juego",
+    "controls.edit": "Modo de edición",
+    "audio.muted": "Silenciar audio",
+    "audio.preview": "Previsualizar pisadas",
+    "audio.stop": "Detener pisadas",
+    "audio.previewFailed": "Falló la previsualización. Revisa los ajustes de audio y reintenta.",
   },
 } as const;
 
@@ -245,6 +341,119 @@ export function createTranslator(locale: Locale | string = "en") {
       value = value.replaceAll(`{{${name}}}`, String(replacement));
     }
     return value;
+  };
+}
+
+export const FALLBACK_EVIDENCE_ICON_ASSET = "evidence-default" as const;
+export const FALLBACK_GHOST_ICON_ASSET = "ghost-default" as const;
+
+export type EvidenceDisplayModel = Readonly<{
+  id: string;
+  label: string;
+  kind: EvidenceKind;
+  kindLabel: string;
+  iconAssetId: string;
+  iconFallback: boolean;
+}>;
+
+export type GhostDisplayModel = Readonly<{
+  id: string;
+  label: string;
+  iconAssetId: string;
+  iconFallback: boolean;
+}>;
+
+const evidenceKindKeys: Record<EvidenceKind, TranslationKey> = {
+  standard: "evidence.kind.standard",
+  forced: "evidence.kind.forced",
+  special: "evidence.kind.special",
+};
+
+export function getEvidenceDisplayModel(
+  evidence: Evidence,
+  locale: Locale | string = "en",
+): EvidenceDisplayModel {
+  const t = createTranslator(locale);
+  return {
+    id: evidence.id,
+    label: evidence.name[locale === "es" ? "es" : "en"],
+    kind: evidence.kind,
+    kindLabel: t(evidenceKindKeys[evidence.kind]),
+    iconAssetId: evidence.icon ?? FALLBACK_EVIDENCE_ICON_ASSET,
+    iconFallback: evidence.icon === undefined,
+  };
+}
+
+export function getGhostDisplayModel(
+  ghost: Ghost,
+  locale: Locale | string = "en",
+): GhostDisplayModel {
+  return {
+    id: ghost.id,
+    label: ghost.name[locale === "es" ? "es" : "en"],
+    iconAssetId: ghost.icon ?? FALLBACK_GHOST_ICON_ASSET,
+    iconFallback: ghost.icon === undefined,
+  };
+}
+
+export function getEvidenceStateLabel(
+  state: EvidenceState,
+  locale: Locale | string = "en",
+): string {
+  return createTranslator(locale)(`evidence.state.${state}` as TranslationKey);
+}
+
+export function getPanelLabel(
+  panel: "evidence" | "timers" | "bpm" | "controls",
+  locale: Locale | string = "en",
+): string {
+  return createTranslator(locale)(`panel.${panel}` as TranslationKey);
+}
+
+export type OverlayDisplayCopy = Readonly<{
+  panels: Readonly<Record<"evidence" | "timers" | "bpm" | "controls", string>>;
+  evidenceStates: Readonly<Record<EvidenceState, string>>;
+  ghostStatuses: Readonly<Record<"candidate" | "eliminated" | "selected" | "guessed", string>>;
+  timerStatuses: Readonly<Record<"idle" | "running" | "paused" | "completed", string>>;
+  actions: Readonly<Record<"select" | "deselect" | "expand" | "collapse" | "move" | "hide" | "show", string>>;
+}>;
+
+/** Resolve all shared overlay copy in one locale-safe display model. */
+export function getOverlayDisplayCopy(locale: Locale | string = "en"): OverlayDisplayCopy {
+  const t = createTranslator(locale);
+  return {
+    panels: {
+      evidence: t("panel.evidence"),
+      timers: t("panel.timers"),
+      bpm: t("panel.bpm"),
+      controls: t("panel.controls"),
+    },
+    evidenceStates: {
+      unknown: t("evidence.state.unknown"),
+      confirmed: t("evidence.state.confirmed"),
+      rejected: t("evidence.state.rejected"),
+    },
+    ghostStatuses: {
+      candidate: t("ghost.status.candidate"),
+      eliminated: t("ghost.status.eliminated"),
+      selected: t("ghost.status.selected"),
+      guessed: t("ghost.status.guessed"),
+    },
+    timerStatuses: {
+      idle: t("timer.status.idle"),
+      running: t("timer.status.running"),
+      paused: t("timer.status.paused"),
+      completed: t("timer.status.completed"),
+    },
+    actions: {
+      select: t("common.select"),
+      deselect: t("common.deselect"),
+      expand: t("common.expand"),
+      collapse: t("common.collapse"),
+      move: t("panel.move"),
+      hide: t("panel.hide"),
+      show: t("panel.show"),
+    },
   };
 }
 

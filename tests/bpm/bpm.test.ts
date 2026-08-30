@@ -4,14 +4,17 @@ import {
   BpmAnalysisError,
   BpmAudioSession,
   BpmCalculator,
+  GhostSpeedAudioPlayer,
   SPEED_MODIFIERS,
   applySpeedModifier,
   bpmToSpeed,
   classifySpeed,
   createFixtureAudioSourceAdapter,
+  createFixtureAudioOutputAdapter,
   createMeasurement,
   speedToBpm,
   speedVariants,
+  synthesizeFootstepCue,
   type AudioFrame,
   type AudioSourceHandle,
   type Clock,
@@ -215,5 +218,28 @@ describe("S6 deterministic audio analysis and session lifecycle", () => {
     await session.stop();
     expect(adapter.listenerCount).toBe(0);
     expect(adapter.closeCount).toBe(1);
+  });
+
+  it("synthesizes local speed cues and cleans up bounded output playback", async () => {
+    const cue = synthesizeFootstepCue({ speedMetersPerSecond: 1.7, surface: "wood" });
+    expect(cue.samples.length).toBe(7_938);
+    expect([...cue.samples]).toEqual([
+      ...synthesizeFootstepCue({ speedMetersPerSecond: 1.7, surface: "wood" }).samples,
+    ]);
+    expect(cue.samples.some((sample) => sample !== 0)).toBe(true);
+
+    const adapter = createFixtureAudioOutputAdapter();
+    const player = new GhostSpeedAudioPlayer(adapter, { maxConcurrent: 2, volume: 0.5 });
+    const first = await player.preview({ speedMetersPerSecond: 1, surface: "concrete" });
+    await player.play({ speedMetersPerSecond: 2, surface: "carpet" });
+    await player.play({ speedMetersPerSecond: 3, surface: "wood" });
+    expect(first).not.toBeNull();
+    expect(player.activeCount).toBe(2);
+    expect(adapter.stopCount).toBe(1);
+    await player.setMuted(true);
+    expect(player.activeCount).toBe(0);
+    expect(adapter.activeCount).toBe(0);
+    expect(await player.play({ speedMetersPerSecond: 1.7, surface: "wood" })).toBeNull();
+    await player.dispose();
   });
 });
