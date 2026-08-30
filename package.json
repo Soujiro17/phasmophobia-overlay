@@ -28,6 +28,7 @@
     "@phasmo/domain": "workspace:*",
     "@phasmo/i18n": "workspace:*",
     "@phasmo/maps": "workspace:*",
+    "@phasmo/settings": "workspace:*",
     "@phasmo/timers": "workspace:*",
     "@phasmo/ui": "workspace:*",
     "@eslint/js": "^10.0.1",

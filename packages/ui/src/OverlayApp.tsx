@@ -22,6 +22,8 @@ import {
   type TimerKind,
   type TimerSnapshot,
 } from "@phasmo/timers";
+import { createTranslator, formatDecimal, getLocaleDirection } from "@phasmo/i18n";
+import { SettingsStore, type AccessibilitySettings, type SettingsDocument } from "@phasmo/settings";
 
 export interface OverlayWindowPort {
   setInteractive?(interactive: boolean): Promise<void>;
@@ -48,6 +50,7 @@ export interface OverlayServices {
   maps: OfflineMapService;
   windowPort?: OverlayWindowPort;
   layout?: LayoutPersistence;
+  settings?: SettingsStore;
 }
 
 type CatalogState =
@@ -56,7 +59,7 @@ type CatalogState =
   | { status: "error"; message: string };
 
 type ViewMode = "full" | "compact";
-type Panel = "journal" | "hud" | "maps";
+type Panel = "journal" | "hud" | "maps" | "settings";
 
 const DEFAULT_POSITION: LayoutPosition = { x: 0, y: 0 };
 const STORAGE_KEY = "phasmo-overlay.layout.v1";
@@ -313,23 +316,27 @@ function EvidencePanel({
   evidences,
   state,
   onCycle,
+  locale,
 }: {
   evidences: Evidence[];
   state: CandidateEngineState;
   onCycle: (id: string) => void;
+  locale: Locale;
 }) {
+  const t = createTranslator(locale);
   return (
     <section className="evidence-panel" aria-labelledby="evidence-title">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Investigation input</p>
-          <h2 id="evidence-title">Evidence</h2>
+          <p className="eyebrow">{t("evidence.eyebrow")}</p>
+          <h2 id="evidence-title">{t("evidence.title")}</h2>
         </div>
         <span className="counter">
-          {Object.values(state.evidence).filter((value) => value === "confirmed").length} confirmed
+          {Object.values(state.evidence).filter((value) => value === "confirmed").length}{" "}
+          {t("evidence.confirmed")}
         </span>
       </div>
-      <p className="section-help">Cycle each item through unknown, confirmed, and rejected.</p>
+      <p className="section-help">{t("evidence.help")}</p>
       <div className="evidence-list">
         {evidences.map((evidence) => {
           const current = state.evidence[evidence.id] ?? "unknown";
@@ -339,14 +346,20 @@ function EvidencePanel({
               type="button"
               className={`evidence-button evidence-${current}`}
               aria-pressed={current === "confirmed"}
-              aria-label={`${text(evidence.name, "en")}: ${stateLabel[current]}`}
+              aria-label={`${text(evidence.name, locale)}: ${
+                current === "unknown"
+                  ? t("evidence.unknown")
+                  : current === "confirmed"
+                    ? t("evidence.confirmedState")
+                    : t("evidence.rejected")
+              }`}
               onClick={() => onCycle(evidence.id)}
             >
               <span className="evidence-icon" aria-hidden="true">
                 {current === "confirmed" ? "✓" : current === "rejected" ? "×" : "?"}
               </span>
               <span>
-                <strong>{text(evidence.name, "en")}</strong>
+                <strong>{text(evidence.name, locale)}</strong>
                 <small>
                   {stateLabel[current]} · {evidence.kind}
                 </small>
@@ -361,6 +374,7 @@ function EvidencePanel({
 
 function GhostCard({
   result,
+  localizedGhost,
   expanded,
   selected,
   locale,
@@ -368,13 +382,14 @@ function GhostCard({
   onSelect,
 }: {
   result: CandidateResult;
+  localizedGhost: Ghost | undefined;
   expanded: boolean;
   selected: boolean;
   locale: Locale;
   onToggle: () => void;
   onSelect: () => void;
 }) {
-  const ghost = result.ghost;
+  const ghost = localizedGhost ?? result.ghost;
   return (
     <article
       className={`ghost-card ghost-${result.status} ${selected ? "ghost-selected" : ""}`}
@@ -609,7 +624,7 @@ function ZeroEvidencePanel({
   );
 }
 
-function MapPanel({ maps }: { maps: DomainMap[] }) {
+function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
   const [selectedMapId, setSelectedMapId] = useState(maps[0]?.id ?? "");
   const map = maps.find((item) => item.id === selectedMapId) ?? maps[0];
   if (!map)
@@ -633,19 +648,19 @@ function MapPanel({ maps }: { maps: DomainMap[] }) {
         <select value={map.id} onChange={(event) => setSelectedMapId(event.target.value)}>
           {maps.map((item) => (
             <option key={item.id} value={item.id}>
-              {text(item.name, "en")}
+              {text(item.name, locale)}
             </option>
           ))}
         </select>
       </label>
-      <div className="map-preview" role="img" aria-label={`${text(map.name, "en")} map preview`}>
-        <span>{text(map.name, "en")}</span>
+      <div className="map-preview" role="img" aria-label={`${text(map.name, locale)} map preview`}>
+        <span>{text(map.name, locale)}</span>
         {map.markers.map((marker) => (
           <span
             className="map-marker"
             style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%` }}
             key={marker.id}
-            title={marker.label ? text(marker.label, "en") : marker.kind}
+            title={marker.label ? text(marker.label, locale) : marker.kind}
           >
             ●
           </span>
@@ -654,7 +669,7 @@ function MapPanel({ maps }: { maps: DomainMap[] }) {
       <ul className="floor-list">
         {map.floors.map((floor) => (
           <li key={floor.id}>
-            <strong>{text(floor.name, "en")}</strong>
+            <strong>{text(floor.name, locale)}</strong>
             <span>
               {floor.width} × {floor.height}
             </span>
@@ -665,8 +680,258 @@ function MapPanel({ maps }: { maps: DomainMap[] }) {
   );
 }
 
+function SettingsPanel({
+  document,
+  onChange,
+  onReset,
+}: {
+  document: SettingsDocument;
+  onChange: (next: SettingsDocument) => void;
+  onReset: () => void;
+}) {
+  const locale = document.settings.locale;
+  const t = createTranslator(locale);
+  const hotkeyFields = [
+    ["toggleOverlay", "settings.toggleOverlay"],
+    ["toggleInteraction", "settings.toggleInteraction"],
+    ["startStopHunt", "settings.startStopHunt"],
+    ["startIncense", "settings.startIncense"],
+    ["startCooldown", "settings.startCooldown"],
+    ["bpmTap", "settings.bpmTap"],
+    ["resetBpm", "settings.resetBpm"],
+  ] as const;
+  const update = (patch: Partial<SettingsDocument["settings"]>) =>
+    onChange({ ...document, settings: { ...document.settings, ...patch } });
+  const updateAccessibility = (patch: Partial<AccessibilitySettings>) =>
+    onChange({ ...document, accessibility: { ...document.accessibility, ...patch } });
+  return (
+    <section className="settings-panel" aria-labelledby="settings-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">{t("settings.title")}</p>
+          <h2 id="settings-title">{t("settings.title")}</h2>
+        </div>
+        <span className="mode-badge">{t("settings.saved")}</span>
+      </div>
+      <p className="section-help">{t("settings.description")}</p>
+      <div className="settings-grid">
+        <label>
+          {t("settings.locale")}
+          <select
+            aria-label={t("settings.locale")}
+            value={locale}
+            onChange={(event) => {
+              const nextLocale = event.target.value === "es" ? "es" : "en";
+              update({ locale: nextLocale });
+            }}
+          >
+            <option value="en">{t("settings.english")}</option>
+            <option value="es">{t("settings.spanish")}</option>
+          </select>
+        </label>
+        <label>
+          {t("settings.theme")}
+          <select
+            aria-label={t("settings.theme")}
+            value={document.settings.theme}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "dark" || value === "light" || value === "system")
+                update({ theme: value });
+            }}
+          >
+            <option value="dark">{t("settings.dark")}</option>
+            <option value="light">{t("settings.light")}</option>
+            <option value="system">{t("settings.system")}</option>
+          </select>
+        </label>
+        <label>
+          {t("settings.opacity")} ({formatDecimal(document.settings.overlay.opacity, locale)})
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={document.settings.overlay.opacity}
+            aria-label={t("settings.opacity")}
+            onChange={(event) =>
+              update({
+                overlay: { ...document.settings.overlay, opacity: Number(event.target.value) },
+              })
+            }
+          />
+        </label>
+        <label>
+          {t("settings.scale")} ({formatDecimal(document.settings.overlay.scale, locale)}×)
+          <input
+            type="range"
+            min="0.8"
+            max="1.5"
+            step="0.05"
+            value={document.settings.overlay.scale}
+            aria-label={t("settings.scale")}
+            onChange={(event) =>
+              update({
+                overlay: { ...document.settings.overlay, scale: Number(event.target.value) },
+              })
+            }
+          />
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={document.settings.overlay.clickThrough}
+            onChange={(event) =>
+              update({
+                overlay: { ...document.settings.overlay, clickThrough: event.target.checked },
+              })
+            }
+          />
+          {t("settings.clickThrough")}
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={document.accessibility.reducedMotion}
+            onChange={(event) => updateAccessibility({ reducedMotion: event.target.checked })}
+          />
+          {t("settings.reducedMotion")}
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={document.accessibility.highContrast}
+            onChange={(event) => updateAccessibility({ highContrast: event.target.checked })}
+          />
+          {t("settings.highContrast")}
+        </label>
+        <label>
+          {t("settings.volume")} ({formatDecimal(document.settings.audio.volume * 100, locale)}%)
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            value={document.settings.audio.volume}
+            aria-label={t("settings.volume")}
+            onChange={(event) =>
+              update({ audio: { ...document.settings.audio, volume: Number(event.target.value) } })
+            }
+          />
+        </label>
+        <label>
+          {t("settings.footsteps")}
+          <select
+            aria-label={t("settings.footsteps")}
+            value={document.settings.audio.footsteps}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "wood" || value === "concrete" || value === "carpet") {
+                update({ audio: { ...document.settings.audio, footsteps: value } });
+              }
+            }}
+          >
+            <option value="wood">{t("settings.wood")}</option>
+            <option value="concrete">{t("settings.concrete")}</option>
+            <option value="carpet">{t("settings.carpet")}</option>
+          </select>
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={document.settings.audio.timerAudio}
+            onChange={(event) =>
+              update({ audio: { ...document.settings.audio, timerAudio: event.target.checked } })
+            }
+          />
+          {t("settings.timerAudio")}
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={document.settings.timers.autoCooldown}
+            onChange={(event) =>
+              update({
+                timers: { ...document.settings.timers, autoCooldown: event.target.checked },
+              })
+            }
+          />
+          {t("settings.autoCooldown")}
+        </label>
+        <label>
+          {t("settings.bpmPrecision")}
+          <input
+            type="number"
+            min="0.01"
+            max="10"
+            step="0.01"
+            value={document.settings.bpmPrecision}
+            aria-label={t("settings.bpmPrecision")}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (Number.isFinite(value) && value > 0) update({ bpmPrecision: value });
+            }}
+          />
+        </label>
+        <label>
+          {t("settings.selectedMap")}
+          <input
+            aria-label={t("settings.selectedMap")}
+            value={document.settings.selectedMapId ?? ""}
+            onChange={(event) => update({ selectedMapId: event.target.value || null })}
+          />
+        </label>
+        <label>
+          {t("settings.displayMode")}
+          <select
+            aria-label={t("settings.displayMode")}
+            value={document.settings.displayMode}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (value === "windowed" || value === "borderless") update({ displayMode: value });
+            }}
+          >
+            <option value="windowed">{t("settings.windowed")}</option>
+            <option value="borderless">{t("settings.borderless")}</option>
+          </select>
+        </label>
+        <fieldset className="hotkey-fields">
+          <legend>{t("settings.hotkeys")}</legend>
+          {hotkeyFields.map(([key, translationKey]) => (
+            <label key={key}>
+              {t(translationKey)}
+              <input
+                value={document.settings.hotkeys[key]}
+                aria-label={t(translationKey)}
+                onChange={(event) =>
+                  update({ hotkeys: { ...document.settings.hotkeys, [key]: event.target.value } })
+                }
+              />
+            </label>
+          ))}
+        </fieldset>
+      </div>
+      <div className="settings-danger-zone">
+        <p>{t("settings.resetDescription")}</p>
+        <button type="button" onClick={onReset}>
+          {t("settings.reset")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function OverlayApp({ services }: { services: OverlayServices }) {
-  const locale: Locale = "en";
+  const settingsStore = useMemo(
+    () => services.settings ?? new SettingsStore(),
+    [services.settings],
+  );
+  const [settingsDocument, setSettingsDocument] = useState<SettingsDocument>(
+    () => settingsStore.load().settings,
+  );
+  const settings = settingsDocument.settings;
+  const locale: Locale = settings.locale;
+  const t = createTranslator(locale);
   const layout = services.layout ?? localLayout;
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [candidateState, setCandidateState] = useState<CandidateEngineState>(() =>
@@ -678,9 +943,9 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [selectedGhostId, setSelectedGhostId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [position, setPosition] = useState(DEFAULT_POSITION);
-  const [opacity, setOpacity] = useState(1);
-  const [scale, setScale] = useState(1);
+  const [position, setPosition] = useState(() => settings.overlay.position);
+  const [opacity, setOpacity] = useState(() => settings.overlay.opacity);
+  const [scale, setScale] = useState(() => settings.overlay.scale);
   const [dragOrigin, setDragOrigin] = useState<{
     pointerX: number;
     pointerY: number;
@@ -689,6 +954,53 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
   } | null>(null);
   const timerState = useTimerState(services.timers);
   const bpmState = useBpmState(services.bpm);
+
+  const persistSettings = useCallback(
+    (next: SettingsDocument) => {
+      try {
+        setSettingsDocument(settingsStore.save(next));
+        setError(null);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Settings could not be saved");
+      }
+    },
+    [settingsStore],
+  );
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.lang = locale;
+    root.dir = getLocaleDirection(locale);
+    root.dataset.theme = settings.theme;
+    root.dataset.reducedMotion = String(settingsDocument.accessibility.reducedMotion);
+    root.dataset.highContrast = String(settingsDocument.accessibility.highContrast);
+    return () => {
+      delete root.dataset.reducedMotion;
+      delete root.dataset.highContrast;
+    };
+  }, [
+    locale,
+    settings.theme,
+    settingsDocument.accessibility.highContrast,
+    settingsDocument.accessibility.reducedMotion,
+  ]);
+
+  useEffect(() => {
+    setOpacity(settings.overlay.opacity);
+    setScale(settings.overlay.scale);
+    setPosition(settings.overlay.position);
+    setCandidateState((state) => (state.locale === locale ? state : { ...state, locale }));
+  }, [locale, settings.overlay.opacity, settings.overlay.position, settings.overlay.scale]);
+
+  useEffect(() => {
+    void services.windowPort
+      ?.setInteractive?.(!settings.overlay.clickThrough)
+      .catch((reason: unknown) =>
+        setError(
+          reason instanceof Error ? reason.message : "Interaction mode could not be applied",
+        ),
+      );
+  }, [services.windowPort, settings.overlay.clickThrough]);
 
   useEffect(() => {
     let active = true;
@@ -711,7 +1023,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
     return () => {
       active = false;
     };
-  }, [services.maps, services.provider]);
+  }, [locale, services.maps, services.provider]);
 
   useEffect(() => {
     let active = true;
@@ -871,14 +1183,39 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
   const updateOpacity = useCallback(
     (value: number) => {
       setOpacity(value);
+      persistSettings({
+        ...settingsDocument,
+        settings: {
+          ...settingsDocument.settings,
+          overlay: { ...settingsDocument.settings.overlay, opacity: value },
+        },
+      });
       void services.windowPort
         ?.setOpacity?.(value)
         .catch((reason: unknown) =>
           setError(reason instanceof Error ? reason.message : "Opacity could not be applied"),
         );
     },
-    [services.windowPort],
+    [persistSettings, services.windowPort, settingsDocument],
   );
+  const updateScale = useCallback(
+    (value: number) => {
+      setScale(value);
+      persistSettings({
+        ...settingsDocument,
+        settings: {
+          ...settingsDocument.settings,
+          overlay: { ...settingsDocument.settings.overlay, scale: value },
+        },
+      });
+    },
+    [persistSettings, settingsDocument],
+  );
+  const resetSettings = useCallback(() => {
+    const defaults = settingsStore.reset();
+    setSettingsDocument(defaults);
+    setError(null);
+  }, [settingsStore]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -924,36 +1261,39 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
       opacity={opacity}
       scale={scale}
       onOpacityChange={updateOpacity}
-      onScaleChange={setScale}
+      onScaleChange={updateScale}
       onDragStart={dragStart}
     />
   );
   return (
-    <main className={`overlay-app mode-${viewMode}`} aria-labelledby="app-title">
+    <main
+      className={`overlay-app mode-${viewMode} theme-${settings.theme}`}
+      aria-labelledby="app-title"
+    >
       <header className="app-header">
         <div>
-          <p className="eyebrow">Offline investigation companion</p>
+          <p className="eyebrow">{t("app.eyebrow")}</p>
           <h1 id="app-title">Phasmo Overlay</h1>
-          <p className="foundation-status">Foundation shell ready.</p>
+          <p className="foundation-status">{t("app.ready")}</p>
         </div>
         <div className="app-actions">
           <button
             type="button"
             onClick={() => setViewMode(viewMode === "full" ? "compact" : "full")}
           >
-            {viewMode === "full" ? "Compact HUD" : "Full Journal"}
+            {viewMode === "full" ? t("app.compactHud") : t("app.fullJournal")}
           </button>
-          <button type="button" onClick={reset} aria-label="Reset investigation">
-            Reset
+          <button type="button" onClick={reset} aria-label={t("app.resetInvestigation")}>
+            {t("app.reset")}
           </button>
         </div>
       </header>
       {error ? (
         <div className="error-banner" role="alert">
-          <strong>Something needs attention.</strong>
+          <strong>{t("app.attention")}</strong>
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
-            Dismiss
+          <button type="button" onClick={() => setError(null)} aria-label={t("app.dismiss")}>
+            {t("app.dismiss")}
           </button>
         </div>
       ) : null}
@@ -967,13 +1307,13 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
           <h2>Local data unavailable</h2>
           <p>{catalog.message}</p>
           <button type="button" onClick={() => globalThis.location.reload()}>
-            Retry
+            {t("app.retry")}
           </button>
         </div>
       ) : null}
       {catalog.status === "ready" ? (
         <>
-          <nav className="panel-tabs" aria-label="Investigation panels">
+          <nav className="panel-tabs" aria-label={t("nav.label")}>
             <button
               type="button"
               className={panel === "journal" ? "active" : ""}
@@ -983,7 +1323,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
                 setViewMode("full");
               }}
             >
-              Journal
+              {t("nav.journal")}
             </button>
             <button
               type="button"
@@ -991,7 +1331,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
               aria-current={panel === "hud" ? "page" : undefined}
               onClick={() => setPanel("hud")}
             >
-              HUD
+              {t("nav.hud")}
             </button>
             <button
               type="button"
@@ -999,7 +1339,18 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
               aria-current={panel === "maps" ? "page" : undefined}
               onClick={() => setPanel("maps")}
             >
-              Maps
+              {t("nav.maps")}
+            </button>
+            <button
+              type="button"
+              className={panel === "settings" ? "active" : ""}
+              aria-current={panel === "settings" ? "page" : undefined}
+              onClick={() => {
+                setPanel("settings");
+                setViewMode("full");
+              }}
+            >
+              {t("nav.settings")}
             </button>
           </nav>
           {viewMode === "compact" || panel === "hud" ? (
@@ -1012,6 +1363,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
                   evidences={catalog.evidences}
                   state={candidateState}
                   onCycle={cycle}
+                  locale={locale}
                 />
                 <button
                   type="button"
@@ -1027,8 +1379,8 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
               <section className="journal-content" aria-labelledby="journal-title">
                 <div className="section-heading">
                   <div>
-                    <p className="eyebrow">Ghost journal</p>
-                    <h2 id="journal-title">Candidates</h2>
+                    <p className="eyebrow">{t("journal.eyebrow")}</p>
+                    <h2 id="journal-title">{t("journal.title")}</h2>
                   </div>
                   <strong className="candidate-count" aria-live="polite">
                     {results.filter((result) => result.compatible).length} remaining
@@ -1068,6 +1420,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
                       <GhostCard
                         key={result.ghostId}
                         result={result}
+                        localizedGhost={catalog.ghosts.find((ghost) => ghost.id === result.ghostId)}
                         expanded={expanded.has(result.ghostId)}
                         selected={selectedGhostId === result.ghostId}
                         locale={locale}
@@ -1092,7 +1445,16 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
               </section>
             </div>
           ) : null}
-          {viewMode === "full" && panel === "maps" ? <MapPanel maps={catalog.maps} /> : null}
+          {viewMode === "full" && panel === "maps" ? (
+            <MapPanel maps={catalog.maps} locale={locale} />
+          ) : null}
+          {viewMode === "full" && panel === "settings" ? (
+            <SettingsPanel
+              document={settingsDocument}
+              onChange={persistSettings}
+              onReset={resetSettings}
+            />
+          ) : null}
           {viewMode === "full" && panel === "journal" ? (
             <div className="journal-hud">
               {hud}

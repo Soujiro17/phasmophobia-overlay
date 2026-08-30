@@ -29,6 +29,9 @@ importers:
       '@phasmo/maps':
         specifier: workspace:*
         version: link:packages/maps
+      '@phasmo/settings':
+        specifier: workspace:*
+        version: link:packages/settings
       '@phasmo/timers':
         specifier: workspace:*
         version: link:packages/timers
@@ -139,13 +142,26 @@ importers:
         specifier: ^4.5.4
         version: 4.5.4
 
-  packages/i18n: {}
+  packages/i18n:
+    dependencies:
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
 
   packages/maps:
     dependencies:
       '@phasmo/data':
         specifier: workspace:*
         version: link:../data
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
+      zod:
+        specifier: ^4.5.4
+        version: 4.5.4
+
+  packages/settings:
+    dependencies:
       '@phasmo/domain':
         specifier: workspace:*
         version: link:../domain
@@ -173,9 +189,15 @@ importers:
       '@phasmo/domain':
         specifier: workspace:*
         version: link:../domain
+      '@phasmo/i18n':
+        specifier: workspace:*
+        version: link:../i18n
       '@phasmo/maps':
         specifier: workspace:*
         version: link:../maps
+      '@phasmo/settings':
+        specifier: workspace:*
+        version: link:../settings
       '@phasmo/timers':
         specifier: workspace:*
         version: link:../timers

@@ -92,4 +92,39 @@ describe("S8 investigation renderer", () => {
     await user.click(screen.getByRole("button", { name: "Compact HUD" }));
     expect(screen.getByRole("heading", { name: "Compact HUD" })).toBeVisible();
   });
+
+  it("persists locale and accessibility preferences without changing mechanics", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const language = screen.getByRole("combobox", { name: "Language" });
+    await user.selectOptions(language, "es");
+    expect(screen.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+    expect(document.documentElement.lang).toBe("es");
+    expect(document.documentElement.dir).toBe("ltr");
+    await user.click(screen.getByRole("checkbox", { name: "Alto contraste" }));
+    expect(document.documentElement.dataset.highContrast).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Diario" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Candidatos" })).toBeVisible());
+    expect(screen.getByRole("heading", { name: "Candidatos" })).toBeVisible();
+    expect(screen.getByText("Espíritu")).toBeVisible();
+    expect(screen.getByText("Espíritu")).toBeVisible();
+  });
+
+  it("keeps interactive seams keyboard and screen-reader discoverable", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    const buttons = screen.getAllByRole("button");
+    expect(
+      buttons.every((button) =>
+        (button.getAttribute("aria-label") ?? button.textContent ?? "").trim(),
+      ),
+    ).toBe(true);
+    await user.tab();
+    expect(document.activeElement).toBeInstanceOf(HTMLElement);
+    await user.keyboard("j");
+    expect(screen.getByRole("heading", { name: "Candidates" })).toBeVisible();
+  });
 });

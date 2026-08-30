@@ -9,6 +9,8 @@
     "@phasmo/data": "workspace:*",
     "@phasmo/domain": "workspace:*",
     "@phasmo/maps": "workspace:*",
+    "@phasmo/i18n": "workspace:*",
+    "@phasmo/settings": "workspace:*",
     "@phasmo/timers": "workspace:*",
     "react": "^19.2.8"
   },
