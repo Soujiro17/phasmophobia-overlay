@@ -474,7 +474,7 @@ fn handle_panel_moved<R: tauri::Runtime>(
         );
         return;
     };
-    let updated = {
+    let (previous, updated) = {
         let Ok(data) = state.data.lock() else {
             eprintln!("Panel state is unavailable while moving {}", id.as_str());
             return;
@@ -482,14 +482,26 @@ fn handle_panel_moved<R: tauri::Runtime>(
         let Some(document) = data.layout.as_ref() else {
             return;
         };
-        let mut updated = document.clone();
-        apply_moved_position(&mut updated, id, position)
+        let previous = document.clone();
+        let mut updated = previous.clone();
+        apply_moved_position(&mut updated, id, position);
+        raise_panel_z_index(&mut updated, id);
+        (previous, updated)
     };
     if let Err(error) = write_layout_document(app, &updated) {
         eprintln!(
             "Could not persist final {} panel bounds: {error}",
             id.as_str()
         );
+        return;
+    }
+    if let Err(error) = apply_panel_z_order(app, &updated) {
+        eprintln!(
+            "Could not apply final {} panel z-order: {error}",
+            id.as_str()
+        );
+        let _ = write_layout_document(app, &previous);
+        let _ = apply_panel_z_order(app, &previous);
         return;
     }
     if let Err(error) = sync_layout_state(&state, updated) {
@@ -501,6 +513,66 @@ fn handle_panel_moved<R: tauri::Runtime>(
     }
     if let Err(error) = emit_panel_state(app, &state) {
         eprintln!("Could not emit final {} panel bounds: {error}", id.as_str());
+    }
+}
+
+fn handle_panel_focused<R: tauri::Runtime>(window: &tauri::Window<R>) {
+    let Some(id) = panel_id_from_label(window.label()) else {
+        return;
+    };
+    let app = window.app_handle();
+    let state = app.state::<PanelWindowState>();
+    let lifecycle = app.state::<PanelWindowLifecycle>();
+    let Ok(_layout_guard) = lifecycle.layout_lock.lock() else {
+        eprintln!(
+            "Panel layout persistence is unavailable while focusing {}",
+            id.as_str()
+        );
+        return;
+    };
+    let (previous, updated) = {
+        let Ok(data) = state.data.lock() else {
+            eprintln!("Panel state is unavailable while focusing {}", id.as_str());
+            return;
+        };
+        let Some(document) = data.layout.as_ref() else {
+            return;
+        };
+        let previous = document.clone();
+        let mut updated = previous.clone();
+        raise_panel_z_index(&mut updated, id);
+        if updated.panels.get(id.as_str()).map(|panel| panel.z_index)
+            == previous.panels.get(id.as_str()).map(|panel| panel.z_index)
+        {
+            return;
+        }
+        (previous, updated)
+    };
+    if let Err(error) = write_layout_document(app, &updated) {
+        eprintln!("Could not persist focused {} panel: {error}", id.as_str());
+        return;
+    }
+    if let Err(error) = apply_panel_z_order(app, &updated) {
+        eprintln!(
+            "Could not apply focused {} panel z-order: {error}",
+            id.as_str()
+        );
+        let _ = write_layout_document(app, &previous);
+        let _ = apply_panel_z_order(app, &previous);
+        return;
+    }
+    if let Err(error) = sync_layout_state(&state, updated) {
+        eprintln!(
+            "Could not synchronize focused {} panel: {error}",
+            id.as_str()
+        );
+        return;
+    }
+    if let Err(error) = emit_panel_state(app, &state) {
+        eprintln!(
+            "Could not emit focused {} panel state: {error}",
+            id.as_str()
+        );
     }
 }
 
@@ -523,6 +595,86 @@ fn apply_moved_position(
         }
     }
     document.clone()
+}
+
+/// Raise a panel above the current maximum using a stable, bounded integer.
+/// Normal layouts stay sparse and preserve the relative order of every other
+/// panel. Once the bound is reached, compact the order deterministically before
+/// putting the requested panel last.
+fn raise_panel_z_index(document: &mut LayoutDocumentV2, id: PanelId) {
+    const MAX_Z_INDEX: i32 = 1_000_000;
+    let maximum = document
+        .panels
+        .values()
+        .map(|panel| panel.z_index)
+        .max()
+        .unwrap_or(0);
+    if document
+        .panels
+        .get(id.as_str())
+        .is_some_and(|panel| panel.z_index == maximum)
+    {
+        return;
+    }
+    if maximum < MAX_Z_INDEX {
+        if let Some(panel) = document.panels.get_mut(id.as_str()) {
+            panel.z_index = maximum + 1;
+        }
+        return;
+    }
+
+    let mut ordered = PanelId::all();
+    ordered.sort_by_key(|panel_id| {
+        document
+            .panels
+            .get(panel_id.as_str())
+            .map(|panel| panel.z_index)
+            .unwrap_or(0)
+    });
+    for (index, panel_id) in ordered
+        .into_iter()
+        .filter(|panel_id| *panel_id != id)
+        .enumerate()
+    {
+        if let Some(panel) = document.panels.get_mut(panel_id.as_str()) {
+            panel.z_index = index as i32;
+        }
+    }
+    if let Some(panel) = document.panels.get_mut(id.as_str()) {
+        panel.z_index = (PANEL_IDS.len() - 1) as i32;
+    }
+}
+
+/// Apply the authoritative order to the native windows. Tauri exposes the
+/// cross-platform topmost primitive rather than a portable insert-after API;
+/// applying windows in ascending zIndex leaves the highest panel foremost while
+/// keeping every visible panel above the game.
+fn apply_panel_z_order<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    document: &LayoutDocumentV2,
+) -> Result<(), String> {
+    let mut ordered = PanelId::all();
+    ordered.sort_by_key(|panel_id| {
+        document
+            .panels
+            .get(panel_id.as_str())
+            .map(|panel| panel.z_index)
+            .unwrap_or(0)
+    });
+    for id in ordered {
+        let Some(panel) = document.panels.get(id.as_str()) else {
+            continue;
+        };
+        if !panel.visible {
+            continue;
+        }
+        if let Some(window) = app.get_webview_window(id.label()) {
+            window
+                .set_always_on_top(true)
+                .map_err(|error| format!("cannot apply {} panel z-order: {error}", id.as_str()))?;
+        }
+    }
+    Ok(())
 }
 
 fn apply_bounds<R: tauri::Runtime>(
@@ -786,7 +938,12 @@ fn panel_set_always_on_top(
 }
 
 #[tauri::command]
-fn panel_focus(app: AppHandle, id: String) -> Result<(), String> {
+fn panel_focus(
+    app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+) -> Result<(), String> {
     let id = PanelId::parse(&id)?;
     let window = panel_window(&app, id)?;
     if !window
@@ -800,7 +957,41 @@ fn panel_focus(app: AppHandle, id: String) -> Result<(), String> {
     }
     window
         .set_focus()
-        .map_err(|error| format!("cannot focus {} panel: {error}", id.as_str()))
+        .map_err(|error| format!("cannot focus {} panel: {error}", id.as_str()))?;
+
+    // Focus is an activation/reorder operation, not merely an OS focus call.
+    // Commit the raised zIndex through the same serialized path as native move
+    // events so every renderer receives the persisted authoritative snapshot.
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let (previous, updated) = {
+        let data = state
+            .data
+            .lock()
+            .map_err(|_| "panel state is unavailable".to_owned())?;
+        let Some(document) = data.layout.as_ref() else {
+            return Ok(());
+        };
+        let previous = document.clone();
+        let mut updated = previous.clone();
+        raise_panel_z_index(&mut updated, id);
+        (previous, updated)
+    };
+    if let Err(error) = write_layout_document(&app, &updated) {
+        return Err(format!(
+            "cannot persist {} panel focus: {error}",
+            id.as_str()
+        ));
+    }
+    if let Err(error) = apply_panel_z_order(&app, &updated) {
+        let _ = write_layout_document(&app, &previous);
+        let _ = apply_panel_z_order(&app, &previous);
+        return Err(error);
+    }
+    sync_layout_state(&state, updated)?;
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
@@ -1122,10 +1313,10 @@ fn test_harness_scenario(name: String) -> Result<String, String> {
 
 fn main() {
     let builder = tauri::Builder::default()
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Moved(position) = event {
-                handle_panel_moved(window, *position);
-            }
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::Moved(position) => handle_panel_moved(window, *position),
+            tauri::WindowEvent::Focused(true) => handle_panel_focused(window),
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             panel_create,
@@ -1490,6 +1681,64 @@ mod tests {
         assert_eq!(moved.panels["controls"].expanded_bounds.x, 640);
         assert_eq!(moved.panels["controls"].expanded_bounds.y, 720);
         assert_eq!(moved.panels["evidence"].bounds.x, 100);
+    }
+
+    #[test]
+    fn raising_panel_z_index_is_bounded_and_deterministic() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let mut document = LayoutDocumentV2 {
+            schema_version: LAYOUT_SCHEMA_VERSION,
+            monitor,
+            panels: PANEL_IDS
+                .into_iter()
+                .enumerate()
+                .map(|(index, id)| {
+                    (
+                        id.into(),
+                        PanelLayout {
+                            id: id.into(),
+                            visible: true,
+                            collapsed: false,
+                            bounds: PhysicalRect {
+                                x: 10,
+                                y: 10,
+                                width: 100,
+                                height: 100,
+                            },
+                            expanded_bounds: PhysicalRect {
+                                x: 10,
+                                y: 10,
+                                width: 100,
+                                height: 100,
+                            },
+                            z_index: index as i32,
+                        },
+                    )
+                })
+                .collect(),
+        };
+
+        raise_panel_z_index(&mut document, PanelId::Evidence);
+        assert_eq!(document.panels["evidence"].z_index, 4);
+        assert_eq!(document.panels["controls"].z_index, 3);
+
+        for (index, id) in PANEL_IDS.into_iter().enumerate() {
+            document.panels.get_mut(id).unwrap().z_index = 1_000_000 - index as i32;
+        }
+        raise_panel_z_index(&mut document, PanelId::Bpm);
+        assert_eq!(document.panels["bpm"].z_index, 3);
+        assert_eq!(document.panels["controls"].z_index, 0);
+        assert_eq!(document.panels["timers"].z_index, 1);
+        assert_eq!(document.panels["evidence"].z_index, 2);
     }
 
     #[test]
