@@ -109,6 +109,25 @@ describe("multi-panel native window seam", () => {
     expect(controller.getLayout()?.panels.bpm.visible).toBe(false);
   });
 
+  it("keeps startup state unpublished when a panel cannot be created", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    vi.mocked(adapter.create).mockImplementationOnce(async (id) => {
+      calls.push(`create:${id}`);
+    });
+    vi.mocked(adapter.create).mockImplementationOnce(async (id) => {
+      calls.push(`create:${id}`);
+      throw new Error("window creation denied");
+    });
+    const controller = new PanelWindowController(adapter);
+
+    await expect(controller.initialize(createDefaultLayout(monitor))).rejects.toMatchObject({
+      message: "Initializing panel windows failed: window creation denied",
+    });
+    expect(calls).toEqual(["create:evidence", "create:timers"]);
+    expect(controller.getLayout()).toBeNull();
+    expect(controller.getRecoveryState().mode).toBe("edit");
+  });
+
   it("fans interaction and bounds only to visible panels and preserves state on failure", async () => {
     const { adapter, calls } = mockPanelAdapter();
     const controller = new PanelWindowController(adapter);
@@ -239,6 +258,41 @@ describe("multi-panel native window seam", () => {
     calls.length = 0;
     await controller.showPanel("bpm");
     expect(calls).toEqual(["show:bpm", "top:bpm:true", "interactive:bpm:false"]);
+  });
+
+  it("rolls back a newly shown panel when native configuration fails", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    const document = createDefaultLayout(monitor);
+    document.panels.bpm.visible = false;
+    await controller.initialize(document);
+    calls.length = 0;
+    vi.mocked(adapter.setInteractive).mockRejectedValueOnce(new Error("click-through denied"));
+
+    await expect(controller.showPanel("bpm")).rejects.toMatchObject({
+      message: "Showing bpm panel failed: click-through denied",
+    });
+    expect(calls).toEqual(["show:bpm", "top:bpm:true", "hide:bpm"]);
+    expect(controller.getLayout()?.panels.bpm.visible).toBe(false);
+  });
+
+  it("rolls back earlier panels when a z-order fan-out fails", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+    calls.length = 0;
+    vi.mocked(adapter.setAlwaysOnTop).mockImplementationOnce(async (id, value) => {
+      calls.push(`top:${id}:${value}`);
+    });
+    vi.mocked(adapter.setAlwaysOnTop).mockImplementationOnce(async (id, value) => {
+      calls.push(`top:${id}:${value}`);
+      throw new Error("z-order denied");
+    });
+
+    await expect(controller.setAlwaysOnTop(false)).rejects.toMatchObject({
+      message: "Changing panel z-order failed: z-order denied",
+    });
+    expect(calls).toEqual(["top:evidence:false", "top:timers:false", "top:evidence:true"]);
   });
 
   it("applies z-order to every visible panel and skips hidden panels", async () => {

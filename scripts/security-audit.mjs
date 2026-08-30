@@ -87,8 +87,13 @@ checks.push(
     "SEC-007-minimal-capabilities",
     permissions.length > 0 &&
       !permissions.includes("core:default") &&
-      permissions.every((permission) => permission.startsWith("core:window:allow-")),
-    "Capabilities contain only explicit window operations",
+      permissions.every(
+        (permission) =>
+          permission.startsWith("core:window:allow-") || permission === "core:event:allow-listen",
+      ) &&
+      permissions.filter((permission) => permission.startsWith("core:event:"))
+        .every((permission) => permission === "core:event:allow-listen"),
+    "Capabilities contain only explicit window operations and panel-state event listening",
   ),
 );
 

@@ -49,6 +49,15 @@ describe("S11 offline and security boundaries", () => {
       permissions: string[];
     };
     expect(config.app.security.csp).toBe(OFFLINE_CSP);
+    expect(capabilities.permissions).toEqual([
+      "core:window:allow-show",
+      "core:window:allow-hide",
+      "core:window:allow-set-always-on-top",
+      "core:window:allow-set-ignore-cursor-events",
+      "core:window:allow-set-position",
+      "core:window:allow-center",
+      "core:event:allow-listen",
+    ]);
     expect(capabilities.permissions).not.toContain("core:default");
     expect(capabilities.permissions).toContain("core:event:allow-listen");
     expect(capabilities.permissions.filter((permission) => permission.startsWith("core:event:"))).toEqual([

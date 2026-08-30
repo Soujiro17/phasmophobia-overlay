@@ -146,6 +146,16 @@ describe("global shortcut service seam", () => {
     expect(rescue).toHaveBeenCalledOnce();
   });
 
+  it("surfaces rescue and state-listener delivery failures to the renderer", async () => {
+    const failure = new Error("event bridge unavailable");
+    const subscribe = vi.fn(async () => {
+      throw failure;
+    });
+
+    await expect(createInteractionRescueSubscription(subscribe)(vi.fn())).rejects.toBe(failure);
+    await expect(createPanelStateSubscription(subscribe)(vi.fn())).rejects.toBe(failure);
+  });
+
   it("subscribes every renderer to the authoritative panel state event", async () => {
     const state = vi.fn();
     const subscribe = vi.fn(async (event: string, handler: (payload: unknown) => void) => {

@@ -321,6 +321,7 @@ export class PanelWindowController {
   private mode: OverlayMode = "edit";
   private layout: LayoutDocumentV2 | null = null;
   private lastError: WindowAdapterError | null = null;
+  private readonly panelAlwaysOnTop = new Map<PanelId, boolean>();
   private readonly stateSubscription: PanelWindowStateSubscription | undefined;
 
   constructor(
@@ -347,6 +348,7 @@ export class PanelWindowController {
   applyState(state: PanelWindowState): void {
     this.mode = state.mode;
     this.layout = state.layout;
+    for (const id of panelIds) this.panelAlwaysOnTop.set(id, state.panels[id].alwaysOnTop);
     this.lastError = null;
   }
 
@@ -387,6 +389,7 @@ export class PanelWindowController {
       }
       for (const id of panelIds) {
         await this.adapter.setAlwaysOnTop(id, true);
+        this.panelAlwaysOnTop.set(id, true);
         await this.adapter.setInteractive(id, this.mode === "edit");
         if (parsed.data.panels[id].visible) await this.adapter.show(id);
         else await this.adapter.hide(id);
@@ -437,11 +440,23 @@ export class PanelWindowController {
     await this.operation(`${visible ? "Showing" : "Hiding"} ${safeId} panel`, async () => {
       if (visible) {
         await this.adapter.show(safeId);
-        // A panel may be shown while gameplay mode is active. Re-apply the
-        // native state so showing it cannot reintroduce an interactive hit
-        // surface or lose the overlay z-order.
-        await this.adapter.setAlwaysOnTop(safeId, true);
-        await this.adapter.setInteractive(safeId, this.mode === "edit");
+        try {
+          // A panel may be shown while gameplay mode is active. Re-apply the
+          // native state so showing it cannot reintroduce an interactive hit
+          // surface or lose the overlay z-order.
+          await this.adapter.setAlwaysOnTop(safeId, true);
+          this.panelAlwaysOnTop.set(safeId, true);
+          await this.adapter.setInteractive(safeId, this.mode === "edit");
+        } catch (error) {
+          // Do not leave a newly shown panel as an untracked hit surface when
+          // one of its follow-up native configuration calls fails.
+          try {
+            await this.adapter.hide(safeId);
+          } catch {
+            // Preserve the original configuration failure for the rescue path.
+          }
+          throw error;
+        }
       } else await this.adapter.hide(safeId);
       if (this.layout) {
         this.layout = {
@@ -555,7 +570,29 @@ export class PanelWindowController {
     if (typeof value !== "boolean")
       throw new WindowAdapterError("Always-on-top state must be boolean");
     await this.operation("Changing panel z-order", async () => {
-      for (const id of this.visiblePanelIds()) await this.adapter.setAlwaysOnTop(id, value);
+      const changed: PanelId[] = [];
+      const previous = new Map<PanelId, boolean>();
+      try {
+        for (const id of this.visiblePanelIds()) {
+          previous.set(id, this.panelAlwaysOnTop.get(id) ?? true);
+          await this.adapter.setAlwaysOnTop(id, value);
+          this.panelAlwaysOnTop.set(id, value);
+          changed.push(id);
+        }
+      } catch (error) {
+        // Z-order is global overlay safety state too: a partial fan-out can
+        // strand one panel above the game while its siblings are restored.
+        for (const id of changed.reverse()) {
+          const prior = previous.get(id) ?? true;
+          try {
+            await this.adapter.setAlwaysOnTop(id, prior);
+            this.panelAlwaysOnTop.set(id, prior);
+          } catch {
+            // Preserve the original failure; native rescue can reassert topmost.
+          }
+        }
+        throw error;
+      }
     });
   }
 
