@@ -4,6 +4,7 @@ import {
   GlobalShortcutService,
   INTERACTION_RESCUE_EVENT,
   INTERACTION_RESCUE_SHORTCUT,
+  migrateShortcutBindings,
   ShortcutNotRegisteredError,
   ShortcutValidationError,
   type ShortcutBackend,
@@ -70,7 +71,7 @@ describe("global shortcut service seam", () => {
     await expect(service.register("toggle-interaction", " f8 ", vi.fn())).rejects.toMatchObject({
       code: "SHORTCUT_CONFLICT",
       existingAction: "toggle-overlay",
-      requestedAction: "toggle-interaction",
+      requestedAction: "toggle-edit-mode",
     });
     expect(backend.register).toHaveBeenCalledOnce();
     await expect(service.dispatch("toggle-interaction")).rejects.toThrow(
@@ -106,5 +107,22 @@ describe("global shortcut service seam", () => {
     );
     expect(service.getBindings()).toEqual([{ action: "toggle-overlay", shortcut: "F8" }]);
     expect(backend.unregister).not.toHaveBeenCalled();
+  });
+
+  it("reserves rescue and migrates the legacy interaction action", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+
+    await expect(
+      service.register("toggle-edit-mode", INTERACTION_RESCUE_SHORTCUT, vi.fn()),
+    ).rejects.toMatchObject({
+      code: "SHORTCUT_RESERVED",
+    });
+    expect(backend.register).not.toHaveBeenCalled();
+
+    expect(migrateShortcutBindings({ "toggle-interaction": " ctrl+shift+i " })).toEqual({
+      bindings: { "toggle-edit-mode": "CTRL+SHIFT+P" },
+      repairedReservedShortcut: true,
+    });
   });
 });

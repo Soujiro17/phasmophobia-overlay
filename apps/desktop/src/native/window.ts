@@ -1,187 +1,452 @@
-/** IPC names are intentionally stable: Rust commands and the renderer share this contract. */
-export const overlayWindowCommands = {
-  show: "overlay_show",
-  hide: "overlay_hide",
-  setAlwaysOnTop: "overlay_set_always_on_top",
-  setClickThrough: "overlay_set_click_through",
+import {
+  createDefaultLayout,
+  layoutDocumentV2Schema,
+  monitorContextSchema,
+  panelIds,
+  panelIdSchema,
+  readLayoutDocument,
+  type LayoutDocumentV2,
+  type LayoutReadResult,
+  type MonitorContext,
+  type OverlayMode,
+  type PanelId,
+  type PanelLayout,
+  type PhysicalRect,
+} from "@phasmo/domain";
+
+/** These names are the sole renderer/native IPC surface for panel windows. */
+export const panelWindowCommands = {
+  create: "panel_create",
+  show: "panel_show",
+  hide: "panel_hide",
+  destroy: "panel_destroy",
+  setBounds: "panel_set_bounds",
+  setInteractive: "panel_set_interactive",
+  setAlwaysOnTop: "panel_set_always_on_top",
+  focus: "panel_focus",
+  startDragging: "panel_start_dragging",
+  getMonitors: "panel_get_monitors",
+  layoutRead: "panel_layout_read",
+  layoutWrite: "panel_layout_write",
+  layoutReset: "panel_layout_reset",
   getInteractionRescueStatus: "overlay_get_interaction_rescue_status",
-  startDragging: "overlay_start_dragging",
-  setOpacity: "overlay_set_opacity",
-  setPosition: "overlay_set_position",
-  resetPosition: "overlay_reset_position",
 } as const;
 
-export type OverlayPosition = Readonly<{ x: number; y: number }>;
-
 export type Invoke = <T>(command: string, args?: Readonly<Record<string, unknown>>) => Promise<T>;
-
-export interface OverlayWindowAdapter {
-  show(): Promise<void>;
-  hide(): Promise<void>;
-  setAlwaysOnTop(value: boolean): Promise<void>;
-  setClickThrough(value: boolean): Promise<void>;
-  startDragging(): Promise<void>;
-  setOpacity(value: number): Promise<void>;
-}
-
-export interface OverlayPositionAdapter {
-  setPosition(position: OverlayPosition): Promise<void>;
-  resetPosition(): Promise<void>;
-}
 
 export class WindowAdapterError extends Error {
   readonly code = "WINDOW_ADAPTER_ERROR" as const;
 
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly cause?: unknown,
+  ) {
     super(message);
     this.name = "WindowAdapterError";
   }
 }
 
-export function assertOpacity(value: number): number {
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new WindowAdapterError("Opacity must be a finite number between 0 and 1");
+const panelId = (value: PanelId): PanelId => {
+  if (!panelIdSchema.safeParse(value).success) {
+    throw new WindowAdapterError(`Unknown panel id: ${String(value)}`);
   }
   return value;
+};
+
+export function assertPhysicalRect(value: unknown): PhysicalRect {
+  const result = layoutDocumentV2Schema.shape.monitor.shape.workArea.safeParse(value);
+  if (!result.success) {
+    throw new WindowAdapterError(
+      "Panel bounds must use finite integer physical coordinates and positive dimensions",
+    );
+  }
+  return result.data;
 }
 
-export function assertPosition(position: OverlayPosition): OverlayPosition {
-  if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) {
-    throw new WindowAdapterError("Window position must contain finite coordinates");
+const payloadJson = (payload: unknown): unknown => {
+  if (typeof payload !== "string") return payload;
+  try {
+    return JSON.parse(payload) as unknown;
+  } catch {
+    // Keep malformed native data as an untrusted value so layout loading can
+    // safely fall back to defaults instead of applying unchecked geometry.
+    return payload;
   }
-  return { x: Math.round(position.x), y: Math.round(position.y) };
+};
+
+const callError = (operation: string, error: unknown): WindowAdapterError => {
+  if (error instanceof WindowAdapterError) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  return new WindowAdapterError(`${operation} failed: ${detail}`, error);
+};
+
+export interface PanelWindowAdapter {
+  create(id: PanelId, bounds: PhysicalRect): Promise<void>;
+  show(id: PanelId): Promise<void>;
+  hide(id: PanelId): Promise<void>;
+  destroy(id: PanelId): Promise<void>;
+  setBounds(id: PanelId, bounds: PhysicalRect): Promise<void>;
+  setInteractive(id: PanelId, interactive: boolean): Promise<void>;
+  setAlwaysOnTop(id: PanelId, value: boolean): Promise<void>;
+  focus(id: PanelId): Promise<void>;
+  startDragging(id: PanelId): Promise<void>;
+  getMonitors(): Promise<readonly MonitorContext[]>;
 }
 
-/** Production wiring supplies Tauri's invoke; tests supply a deterministic mock. */
-export class TauriOverlayWindowAdapter implements OverlayWindowAdapter, OverlayPositionAdapter {
-  constructor(private readonly invoke: Invoke) {}
-
-  show(): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.show);
-  }
-
-  hide(): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.hide);
-  }
-
-  setAlwaysOnTop(value: boolean): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.setAlwaysOnTop, { value });
-  }
-
-  setClickThrough(value: boolean): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.setClickThrough, { value });
-  }
-
-  startDragging(): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.startDragging);
-  }
-
-  setOpacity(value: number): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.setOpacity, {
-      value: assertOpacity(value),
-    });
-  }
-
-  setPosition(position: OverlayPosition): Promise<void> {
-    const safePosition = assertPosition(position);
-    return this.invoke<void>(overlayWindowCommands.setPosition, safePosition);
-  }
-
-  resetPosition(): Promise<void> {
-    return this.invoke<void>(overlayWindowCommands.resetPosition);
-  }
-}
-
-export interface OverlayPositionStore {
-  read(): Promise<OverlayPosition | null>;
-  write(position: OverlayPosition): Promise<void>;
+export interface PanelLayoutStore {
+  read(): Promise<unknown | null>;
+  write(document: LayoutDocumentV2): Promise<void>;
   clear(): Promise<void>;
 }
 
-/** A tray implementation can connect its reset item without depending on Tauri APIs. */
-export interface OverlayTrayAdapter {
-  onResetPosition(handler: () => Promise<void>): () => void;
+export class TauriPanelWindowAdapter implements PanelWindowAdapter {
+  constructor(private readonly invoke: Invoke) {}
+
+  create(id: PanelId, bounds: PhysicalRect): Promise<void> {
+    const safeId = panelId(id);
+    const safeBounds = assertPhysicalRect(bounds);
+    return this.invoke<void>(panelWindowCommands.create, { id: safeId, ...safeBounds }).catch(
+      (error) => {
+        throw callError(`Creating ${safeId} panel`, error);
+      },
+    );
+  }
+
+  show(id: PanelId): Promise<void> {
+    const safeId = panelId(id);
+    return this.invoke<void>(panelWindowCommands.show, { id: safeId }).catch((error) => {
+      throw callError(`Showing ${safeId} panel`, error);
+    });
+  }
+
+  hide(id: PanelId): Promise<void> {
+    const safeId = panelId(id);
+    return this.invoke<void>(panelWindowCommands.hide, { id: safeId }).catch((error) => {
+      throw callError(`Hiding ${safeId} panel`, error);
+    });
+  }
+
+  destroy(id: PanelId): Promise<void> {
+    const safeId = panelId(id);
+    return this.invoke<void>(panelWindowCommands.destroy, { id: safeId }).catch((error) => {
+      throw callError(`Destroying ${safeId} panel`, error);
+    });
+  }
+
+  setBounds(id: PanelId, bounds: PhysicalRect): Promise<void> {
+    const safeId = panelId(id);
+    const safeBounds = assertPhysicalRect(bounds);
+    return this.invoke<void>(panelWindowCommands.setBounds, { id: safeId, ...safeBounds }).catch(
+      (error) => {
+        throw callError(`Moving ${safeId} panel`, error);
+      },
+    );
+  }
+
+  setInteractive(id: PanelId, interactive: boolean): Promise<void> {
+    const safeId = panelId(id);
+    if (typeof interactive !== "boolean") {
+      throw new WindowAdapterError("Panel interactive state must be boolean");
+    }
+    return this.invoke<void>(panelWindowCommands.setInteractive, { id: safeId, interactive }).catch(
+      (error) => {
+        throw callError(`Changing ${safeId} panel interaction`, error);
+      },
+    );
+  }
+
+  setAlwaysOnTop(id: PanelId, value: boolean): Promise<void> {
+    const safeId = panelId(id);
+    if (typeof value !== "boolean") {
+      throw new WindowAdapterError("Panel always-on-top state must be boolean");
+    }
+    return this.invoke<void>(panelWindowCommands.setAlwaysOnTop, { id: safeId, value }).catch(
+      (error) => {
+        throw callError(`Changing ${safeId} panel z-order`, error);
+      },
+    );
+  }
+
+  focus(id: PanelId): Promise<void> {
+    const safeId = panelId(id);
+    return this.invoke<void>(panelWindowCommands.focus, { id: safeId }).catch((error) => {
+      throw callError(`Focusing ${safeId} panel`, error);
+    });
+  }
+
+  startDragging(id: PanelId): Promise<void> {
+    const safeId = panelId(id);
+    return this.invoke<void>(panelWindowCommands.startDragging, { id: safeId }).catch((error) => {
+      throw callError(`Dragging ${safeId} panel`, error);
+    });
+  }
+
+  async getMonitors(): Promise<readonly MonitorContext[]> {
+    try {
+      const response = await this.invoke<unknown>(panelWindowCommands.getMonitors);
+      const parsed = monitorContextSchema.array().safeParse(payloadJson(response));
+      if (!parsed.success) throw new WindowAdapterError("Native monitor response is invalid");
+      return parsed.data;
+    } catch (error) {
+      throw callError("Reading native monitors", error);
+    }
+  }
 }
 
-export class OverlayWindowController {
-  private visible = false;
-  private clickThrough = false;
-  private alwaysOnTop = true;
-  private opacity = 1;
+export class TauriPanelLayoutStore implements PanelLayoutStore {
+  constructor(private readonly invoke: Invoke) {}
+
+  async read(): Promise<unknown | null> {
+    try {
+      const response = await this.invoke<unknown>(panelWindowCommands.layoutRead);
+      return payloadJson(response) ?? null;
+    } catch (error) {
+      throw callError("Reading panel layout", error);
+    }
+  }
+
+  async write(document: LayoutDocumentV2): Promise<void> {
+    const parsed = layoutDocumentV2Schema.safeParse(document);
+    if (!parsed.success) throw new WindowAdapterError("Cannot write an invalid panel layout");
+    try {
+      await this.invoke<void>(panelWindowCommands.layoutWrite, parsed.data);
+    } catch (error) {
+      throw callError("Writing panel layout", error);
+    }
+  }
+
+  async clear(): Promise<void> {
+    try {
+      await this.invoke<void>(panelWindowCommands.layoutReset);
+    } catch (error) {
+      throw callError("Resetting panel layout", error);
+    }
+  }
+
+  /** Parse and normalize untrusted native data before a renderer applies it. */
+  async load(monitor: MonitorContext): Promise<LayoutReadResult> {
+    const safeMonitor = monitorContextSchema.parse(monitor);
+    try {
+      const result = readLayoutDocument(await this.read(), safeMonitor);
+      if (result.recovered || result.migrated || result.reason === "normalized") {
+        await this.write(result.document);
+      }
+      return result;
+    } catch (error) {
+      throw callError("Loading panel layout", error);
+    }
+  }
+}
+
+type RecoveryState = Readonly<{
+  error: WindowAdapterError | null;
+  mode: OverlayMode;
+}>;
+
+/**
+ * Stateful fan-out controller for P4. It deliberately tracks rectangles and
+ * visibility but never creates a full-screen renderer hit surface.
+ */
+export class PanelWindowController {
+  private mode: OverlayMode = "edit";
+  private layout: LayoutDocumentV2 | null = null;
+  private lastError: WindowAdapterError | null = null;
 
   constructor(
-    private readonly adapter: OverlayWindowAdapter & OverlayPositionAdapter,
-    private readonly positionStore?: OverlayPositionStore,
+    private readonly adapter: PanelWindowAdapter,
+    private readonly layoutStore?: TauriPanelLayoutStore,
   ) {}
 
-  isVisible(): boolean {
-    return this.visible;
+  getMode(): OverlayMode {
+    return this.mode;
   }
 
-  isClickThrough(): boolean {
-    return this.clickThrough;
+  getRecoveryState(): RecoveryState {
+    return { mode: this.mode, error: this.lastError };
   }
 
-  isAlwaysOnTop(): boolean {
-    return this.alwaysOnTop;
+  getLayout(): LayoutDocumentV2 | null {
+    return this.layout;
   }
 
-  getOpacity(): number {
-    return this.opacity;
+  private async operation<T>(label: string, action: () => Promise<T>): Promise<T> {
+    try {
+      const result = await action();
+      this.lastError = null;
+      return result;
+    } catch (error) {
+      const wrapped = callError(label, error);
+      this.lastError = wrapped;
+      throw wrapped;
+    }
   }
 
-  async toggleVisibility(): Promise<boolean> {
-    const next = !this.visible;
-    if (next) await this.adapter.show();
-    else await this.adapter.hide();
-    this.visible = next;
-    return next;
+  private visiblePanelIds(): PanelId[] {
+    return panelIds.filter((id) => this.layout?.panels[id].visible ?? true);
+  }
+
+  async initialize(document: LayoutDocumentV2): Promise<void> {
+    const parsed = layoutDocumentV2Schema.safeParse(document);
+    if (!parsed.success) throw new WindowAdapterError("Cannot initialize an invalid panel layout");
+    await this.operation("Initializing panel windows", async () => {
+      for (const id of panelIds) {
+        await this.adapter.create(id, parsed.data.panels[id].bounds);
+        await this.adapter.setAlwaysOnTop(id, true);
+        await this.adapter.setInteractive(id, this.mode === "edit");
+        if (parsed.data.panels[id].visible) await this.adapter.show(id);
+        else await this.adapter.hide(id);
+      }
+      this.layout = parsed.data;
+    });
+  }
+
+  async setMode(mode: OverlayMode): Promise<void> {
+    if (mode !== "edit" && mode !== "gameplay") {
+      throw new WindowAdapterError(`Unsupported overlay mode: ${String(mode)}`);
+    }
+    if (mode === this.mode) return;
+    await this.operation(`Entering ${mode} mode`, async () => {
+      // Native hit-testing changes happen before the renderer mode changes.
+      for (const id of this.visiblePanelIds())
+        await this.adapter.setInteractive(id, mode === "edit");
+      this.mode = mode;
+    });
   }
 
   async setInteractive(interactive: boolean): Promise<void> {
-    const nextClickThrough = !interactive;
-    await this.adapter.setClickThrough(nextClickThrough);
-    this.clickThrough = nextClickThrough;
+    await this.setMode(interactive ? "edit" : "gameplay");
   }
 
-  async startDragging(): Promise<void> {
-    await this.adapter.startDragging();
+  async setPanelVisible(id: PanelId, visible: boolean): Promise<void> {
+    const safeId = panelId(id);
+    await this.operation(`${visible ? "Showing" : "Hiding"} ${safeId} panel`, async () => {
+      if (visible) await this.adapter.show(safeId);
+      else await this.adapter.hide(safeId);
+      if (this.layout) {
+        this.layout = {
+          ...this.layout,
+          panels: { ...this.layout.panels, [safeId]: { ...this.layout.panels[safeId], visible } },
+        };
+      }
+    });
+  }
+
+  async showPanel(id: PanelId): Promise<void> {
+    await this.setPanelVisible(id, true);
+  }
+
+  async hidePanel(id: PanelId): Promise<void> {
+    await this.setPanelVisible(id, false);
+  }
+
+  async setPanelBounds(id: PanelId, bounds: PhysicalRect): Promise<void> {
+    const safeId = panelId(id);
+    const safeBounds = assertPhysicalRect(bounds);
+    await this.operation(`Moving ${safeId} panel`, async () => {
+      await this.adapter.setBounds(safeId, safeBounds);
+      const current = this.layout?.panels[safeId];
+      if (this.layout && current) {
+        const next: PanelLayout = { ...current, bounds: safeBounds };
+        this.layout = { ...this.layout, panels: { ...this.layout.panels, [safeId]: next } };
+      }
+    });
+  }
+
+  async setPanelCollapsed(id: PanelId, collapsed: boolean, bounds?: PhysicalRect): Promise<void> {
+    const safeId = panelId(id);
+    if (typeof collapsed !== "boolean")
+      throw new WindowAdapterError("Collapsed state must be boolean");
+    if (bounds !== undefined) await this.setPanelBounds(safeId, bounds);
+    if (!this.layout) return;
+    const panel = this.layout.panels[safeId];
+    this.layout = {
+      ...this.layout,
+      panels: { ...this.layout.panels, [safeId]: { ...panel, collapsed } },
+    };
+  }
+
+  async focusPanel(id: PanelId): Promise<boolean> {
+    const safeId = panelId(id);
+    if (this.mode !== "edit" || !(this.layout?.panels[safeId].visible ?? true)) return false;
+    await this.operation(`Focusing ${safeId} panel`, () => this.adapter.focus(safeId));
+    return true;
+  }
+
+  async startPanelDragging(id: PanelId): Promise<boolean> {
+    const safeId = panelId(id);
+    if (this.mode !== "edit" || !(this.layout?.panels[safeId].visible ?? true)) return false;
+    await this.operation(`Dragging ${safeId} panel`, () => this.adapter.startDragging(safeId));
+    return true;
+  }
+
+  async rescueInteraction(): Promise<PanelId | null> {
+    const visible = this.visiblePanelIds();
+    await this.operation("Restoring panel interaction", async () => {
+      for (const id of visible) await this.adapter.setInteractive(id, true);
+      this.mode = "edit";
+    });
+    const focusId = visible.includes("controls") ? "controls" : (visible[0] ?? null);
+    if (focusId) await this.focusPanel(focusId);
+    return focusId;
   }
 
   async setAlwaysOnTop(value: boolean): Promise<void> {
-    await this.adapter.setAlwaysOnTop(value);
-    this.alwaysOnTop = value;
+    if (typeof value !== "boolean")
+      throw new WindowAdapterError("Always-on-top state must be boolean");
+    await this.operation("Changing panel z-order", async () => {
+      for (const id of this.visiblePanelIds()) await this.adapter.setAlwaysOnTop(id, value);
+    });
   }
 
-  async setOpacity(value: number): Promise<void> {
-    const safeValue = assertOpacity(value);
-    await this.adapter.setOpacity(safeValue);
-    this.opacity = safeValue;
+  /** Compatibility method for the pre-P4 shell: the controls header owns drag intent. */
+  async startDragging(): Promise<void> {
+    await this.startPanelDragging("controls");
   }
 
-  async persistPosition(position: OverlayPosition): Promise<void> {
-    if (!this.positionStore) return;
-    await this.positionStore.write(assertPosition(position));
+  async resetLayout(monitor: MonitorContext): Promise<LayoutDocumentV2> {
+    const safeMonitor = monitorContextSchema.parse(monitor);
+    const document = createDefaultLayout(safeMonitor);
+    await this.operation("Resetting panel layout", async () => {
+      if (this.layoutStore) await this.layoutStore.clear();
+      await this.initialize(document);
+      if (this.layoutStore) await this.layoutStore.write(document);
+    });
+    return document;
   }
 
-  async restorePosition(): Promise<OverlayPosition | null> {
-    if (!this.positionStore) return null;
-    const position = await this.positionStore.read();
-    if (!position) return null;
-    const safePosition = assertPosition(position);
-    await this.adapter.setPosition(safePosition);
-    return safePosition;
+  async loadLayout(monitor: MonitorContext): Promise<LayoutReadResult> {
+    const safeMonitor = monitorContextSchema.parse(monitor);
+    if (!this.layoutStore) {
+      const result = readLayoutDocument(null, safeMonitor);
+      this.layout = result.document;
+      return result;
+    }
+    const result = await this.operation("Loading panel layout", () =>
+      this.layoutStore!.load(safeMonitor),
+    );
+    this.layout = result.document;
+    return result;
   }
 
-  async resetPosition(): Promise<void> {
-    await this.adapter.resetPosition();
-    await this.positionStore?.clear();
+  async persistLayout(document: LayoutDocumentV2): Promise<void> {
+    const parsed = layoutDocumentV2Schema.safeParse(document);
+    if (!parsed.success) throw new WindowAdapterError("Cannot persist an invalid panel layout");
+    if (!this.layoutStore) {
+      this.layout = parsed.data;
+      return;
+    }
+    await this.operation("Persisting panel layout", async () => {
+      await this.layoutStore!.write(parsed.data);
+      this.layout = parsed.data;
+    });
   }
 }
 
-export function connectTrayReset(
-  tray: OverlayTrayAdapter,
-  controller: OverlayWindowController,
-): () => void {
-  return tray.onResetPosition(() => controller.resetPosition());
-}
+/** Legacy names remain source-compatible while routing exclusively to panel IPC. */
+export const overlayWindowCommands = panelWindowCommands;
+export const TauriOverlayWindowAdapter = TauriPanelWindowAdapter;
+export class OverlayWindowController extends PanelWindowController {}
+
+export type OverlayPosition = Readonly<{ x: number; y: number }>;
+export type OverlayWindowAdapter = PanelWindowAdapter;
+export type OverlayPositionAdapter = PanelLayoutStore;
