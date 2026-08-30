@@ -53,6 +53,23 @@ describe("panel window IPC adapter", () => {
     expect(() => adapter.setBounds("evidence", { ...rect, x: Number.NaN })).toThrow(
       WindowAdapterError,
     );
+    for (const invalid of [
+      { ...rect, x: 0.5 },
+      { ...rect, y: Number.POSITIVE_INFINITY },
+      { ...rect, width: 0 },
+      { ...rect, height: -1 },
+      { ...rect, width: 10_000_001 },
+      { ...rect, x: 10_000_000 },
+    ]) {
+      expect(() => adapter.setBounds("evidence", invalid)).toThrow(WindowAdapterError);
+    }
+    expect(() => adapter.create("unknown" as never, rect)).toThrow(WindowAdapterError);
+    expect(() => adapter.setInteractive("evidence", "yes" as never)).toThrow(
+      WindowAdapterError,
+    );
+    expect(() => adapter.setAlwaysOnTop("evidence", "yes" as never)).toThrow(
+      WindowAdapterError,
+    );
     expect(invokeMock).toHaveBeenCalledTimes(9);
   });
 

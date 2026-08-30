@@ -24,7 +24,29 @@ export const physicalRectSchema = z
     width: z.number().finite().int().positive().max(MAX_RECT_DIMENSION),
     height: z.number().finite().int().positive().max(MAX_RECT_DIMENSION),
   })
-  .strict();
+  .strict()
+  .superRefine((rect, context) => {
+    if (rect.x + rect.width > MAX_VIRTUAL_COORDINATE) {
+      context.addIssue({
+        code: "too_big",
+        maximum: MAX_VIRTUAL_COORDINATE,
+        origin: "number",
+        inclusive: true,
+        path: ["x"],
+        message: "Rectangle right edge exceeds the bounded virtual screen",
+      });
+    }
+    if (rect.y + rect.height > MAX_VIRTUAL_COORDINATE) {
+      context.addIssue({
+        code: "too_big",
+        maximum: MAX_VIRTUAL_COORDINATE,
+        origin: "number",
+        inclusive: true,
+        path: ["y"],
+        message: "Rectangle bottom edge exceeds the bounded virtual screen",
+      });
+    }
+  });
 export type PhysicalRect = z.infer<typeof physicalRectSchema>;
 
 export const monitorContextSchema = z

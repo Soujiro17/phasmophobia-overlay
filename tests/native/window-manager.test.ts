@@ -131,10 +131,12 @@ describe("multi-panel native window seam", () => {
   });
 
   it("does not claim gameplay mode when native hit-testing fails partway through", async () => {
-    const { adapter } = mockPanelAdapter();
+    const { adapter, calls } = mockPanelAdapter();
     const controller = new PanelWindowController(adapter);
     await controller.initialize(createDefaultLayout(monitor));
-    vi.mocked(adapter.setInteractive).mockRejectedValueOnce(new Error("window unavailable"));
+    vi.mocked(adapter.setInteractive)
+      .mockImplementationOnce(async (id) => void calls.push(`interactive:${id}:false`))
+      .mockRejectedValueOnce(new Error("window unavailable"));
 
     await expect(controller.setMode("gameplay")).rejects.toMatchObject({
       code: "WINDOW_ADAPTER_ERROR",
@@ -144,6 +146,30 @@ describe("multi-panel native window seam", () => {
     expect(controller.getRecoveryState().error?.message).toBe(
       "Entering gameplay mode failed: window unavailable",
     );
+    expect(calls.slice(-2)).toEqual([
+      "interactive:evidence:false",
+      "interactive:evidence:true",
+    ]);
+  });
+
+  it("rolls back native interaction when rescue fails partway through", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+    await controller.setMode("gameplay");
+    calls.length = 0;
+    vi.mocked(adapter.setInteractive)
+      .mockImplementationOnce(async (id) => void calls.push(`interactive:${id}:true`))
+      .mockRejectedValueOnce(new Error("window unavailable"));
+
+    await expect(controller.rescueInteraction()).rejects.toMatchObject({
+      message: "Restoring panel interaction failed: window unavailable",
+    });
+    expect(controller.getMode()).toBe("gameplay");
+    expect(calls.slice(0, 2)).toEqual([
+      "interactive:evidence:true",
+      "interactive:evidence:false",
+    ]);
   });
 
   it("keeps collapsed and hidden panels out of recovery focus while preserving rescue", async () => {
@@ -205,5 +231,52 @@ describe("multi-panel native window seam", () => {
     calls.length = 0;
     await controller.showPanel("bpm");
     expect(calls).toEqual(["show:bpm", "top:bpm:true", "interactive:bpm:false"]);
+  });
+
+  it("rejects non-boolean visibility without mutating native state", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+    calls.length = 0;
+
+    await expect(
+      controller.setPanelVisible("evidence", "yes" as unknown as boolean),
+    ).rejects.toMatchObject({
+      code: "WINDOW_ADAPTER_ERROR",
+      message: "Panel visibility state must be boolean",
+    });
+    expect(calls).toEqual([]);
+    expect(controller.getLayout()?.panels.evidence.visible).toBe(true);
+  });
+
+  it("uses the moved rectangle when moving and collapsing in one operation", async () => {
+    const { adapter } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+
+    await controller.setPanelCollapsed("evidence", true, {
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 350,
+    });
+
+    expect(adapter.setBounds).toHaveBeenNthCalledWith(1, "evidence", {
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 350,
+    });
+    expect(adapter.setBounds).toHaveBeenNthCalledWith(2, "evidence", {
+      x: 100,
+      y: 200,
+      width: 300,
+      height: 32,
+    });
+    expect(controller.getLayout()?.panels.evidence).toMatchObject({
+      collapsed: true,
+      bounds: { x: 100, y: 200, width: 300, height: 32 },
+      expandedBounds: { x: 100, y: 200, width: 300, height: 350 },
+    });
   });
 });

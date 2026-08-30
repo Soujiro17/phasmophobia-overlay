@@ -414,9 +414,25 @@ export class LayoutStore {
     if (!this.storage) return;
     const serialized = JSON.stringify(document);
     if (previousRaw !== undefined) this.storage.setItem(this.backupKey, previousRaw);
-    this.storage.setItem(this.tempKey, serialized);
-    this.storage.setItem(this.key, this.storage.getItem(this.tempKey) ?? serialized);
-    this.storage.removeItem(this.tempKey);
+    let staged = false;
+    try {
+      this.storage.setItem(this.tempKey, serialized);
+      staged = true;
+      this.storage.setItem(this.key, this.storage.getItem(this.tempKey) ?? serialized);
+      this.storage.removeItem(this.tempKey);
+      staged = false;
+    } catch (error) {
+      // A failed commit must not leave a stale temp snapshot that a later
+      // recovery could mistake for the durable document.
+      if (staged) {
+        try {
+          this.storage.removeItem(this.tempKey);
+        } catch {
+          // Preserve the original storage error for the caller.
+        }
+      }
+      throw error;
+    }
   }
 }
 

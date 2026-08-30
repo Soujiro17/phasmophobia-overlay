@@ -309,8 +309,26 @@ export class PanelWindowController {
     if (mode === this.mode) return;
     await this.operation(`Entering ${mode} mode`, async () => {
       // Native hit-testing changes happen before the renderer mode changes.
-      for (const id of this.visiblePanelIds())
-        await this.adapter.setInteractive(id, mode === "edit");
+      const changed: PanelId[] = [];
+      try {
+        for (const id of this.visiblePanelIds()) {
+          await this.adapter.setInteractive(id, mode === "edit");
+          changed.push(id);
+        }
+      } catch (error) {
+        // Do not leave a subset of panels click-through after a partial native
+        // failure. Best-effort rollback preserves the prior mode's safety
+        // invariant; the original error remains the recovery state.
+        for (const id of changed.reverse()) {
+          try {
+            await this.adapter.setInteractive(id, this.mode === "edit");
+          } catch {
+            // Native state is unavailable; report the original operation
+            // failure and leave recovery to the caller/rescue path.
+          }
+        }
+        throw error;
+      }
       this.mode = mode;
     });
   }
@@ -321,6 +339,8 @@ export class PanelWindowController {
 
   async setPanelVisible(id: PanelId, visible: boolean): Promise<void> {
     const safeId = panelId(id);
+    if (typeof visible !== "boolean")
+      throw new WindowAdapterError("Panel visibility state must be boolean");
     await this.operation(`${visible ? "Showing" : "Hiding"} ${safeId} panel`, async () => {
       if (visible) {
         await this.adapter.show(safeId);
@@ -373,6 +393,8 @@ export class PanelWindowController {
       throw new WindowAdapterError("Collapsed state must be boolean");
     if (bounds !== undefined) await this.setPanelBounds(safeId, bounds);
     if (!this.layout) return;
+    // Re-read after an optional move: setPanelBounds commits the translated
+    // expanded rectangle, and collapsing must operate on that latest state.
     const panel = this.layout.panels[safeId];
     const expandedBounds = panel.collapsed ? panel.expandedBounds : panel.bounds;
     const nextBounds = collapsed
@@ -412,7 +434,23 @@ export class PanelWindowController {
   async rescueInteraction(): Promise<PanelId | null> {
     const visible = this.visiblePanelIds();
     await this.operation("Restoring panel interaction", async () => {
-      for (const id of visible) await this.adapter.setInteractive(id, true);
+      const changed: PanelId[] = [];
+      try {
+        for (const id of visible) {
+          await this.adapter.setInteractive(id, true);
+          changed.push(id);
+        }
+      } catch (error) {
+        for (const id of changed.reverse()) {
+          try {
+            await this.adapter.setInteractive(id, this.mode === "edit");
+          } catch {
+            // Preserve the original failure; the visible controls remain the
+            // fallback when native rescue cannot complete.
+          }
+        }
+        throw error;
+      }
       this.mode = "edit";
     });
     const focusId = visible.includes("controls") ? "controls" : (visible[0] ?? null);

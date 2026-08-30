@@ -146,6 +146,9 @@ fn validate_rect(rect: PhysicalRect, context: &str) -> Result<PhysicalRect, Stri
 }
 
 fn validate_monitor(monitor: &LayoutMonitor, context: &str) -> Result<(), String> {
+    if monitor.id.as_deref().is_some_and(|id| id.trim().is_empty()) {
+        return Err(format!("{context} monitor ID must not be empty"));
+    }
     validate_rect(monitor.work_area, context)?;
     if !monitor.dpi.is_finite() || !(48.0..=768.0).contains(&monitor.dpi) {
         return Err(format!(
@@ -647,6 +650,8 @@ mod tests {
         assert_eq!(PanelId::parse("controls").unwrap().as_str(), "controls");
         assert!(PanelId::parse("main").is_err());
         assert_eq!(PanelId::all().len(), 4);
+        assert!(PanelId::parse(" Evidence").is_err());
+        assert!(PanelId::parse("EVIDENCE").is_err());
     }
 
     #[test]
@@ -688,6 +693,92 @@ mod tests {
             "test"
         )
         .is_err());
+        assert_eq!(
+            validate_rect(
+                PhysicalRect {
+                    x: MIN_VIRTUAL_COORDINATE as i32,
+                    y: MAX_VIRTUAL_COORDINATE as i32 - 1,
+                    width: 1,
+                    height: 1,
+                },
+                "test"
+            ),
+            Ok(PhysicalRect {
+                x: MIN_VIRTUAL_COORDINATE as i32,
+                y: MAX_VIRTUAL_COORDINATE as i32 - 1,
+                width: 1,
+                height: 1,
+            })
+        );
+        for rect in [
+            PhysicalRect { width: -1, ..good },
+            PhysicalRect { height: -1, ..good },
+            PhysicalRect {
+                x: MAX_VIRTUAL_COORDINATE as i32,
+                ..good
+            },
+            PhysicalRect {
+                y: MIN_VIRTUAL_COORDINATE as i32 - 1,
+                ..good
+            },
+        ] {
+            assert!(validate_rect(rect, "test").is_err());
+        }
+    }
+
+    #[test]
+    fn monitor_validation_rejects_bad_work_areas_and_dpi() {
+        let base = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        assert!(validate_monitor(&base, "test").is_ok());
+        assert!(validate_monitor(
+            &LayoutMonitor {
+                id: Some("  ".into()),
+                ..base.clone()
+            },
+            "test"
+        )
+        .is_err());
+        for dpi in [f64::NAN, f64::INFINITY, 47.9, 768.1] {
+            assert!(validate_monitor(
+                &LayoutMonitor {
+                    dpi,
+                    ..base.clone()
+                },
+                "test"
+            )
+            .is_err());
+        }
+        assert!(validate_monitor(
+            &LayoutMonitor {
+                work_area: PhysicalRect {
+                    width: 0,
+                    ..base.work_area
+                },
+                ..base
+            },
+            "test"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn serde_rejects_fractional_and_non_finite_rectangles() {
+        for value in [
+            r#"{"x":0.5,"y":0,"width":10,"height":10}"#,
+            r#"{"x":NaN,"y":0,"width":10,"height":10}"#,
+            r#"{"x":0,"y":0,"width":10,"height":Infinity}"#,
+        ] {
+            assert!(serde_json::from_str::<PhysicalRect>(value).is_err());
+        }
     }
 
     #[test]
@@ -730,6 +821,92 @@ mod tests {
             panels,
         };
         assert!(validate_layout(document).is_ok());
+    }
+
+    #[test]
+    fn layout_validation_rejects_missing_extra_and_duplicate_panel_records() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let panel = |id: &str| PanelLayout {
+            id: id.into(),
+            visible: true,
+            collapsed: false,
+            bounds: PhysicalRect {
+                x: 24,
+                y: 24,
+                width: 320,
+                height: 160,
+            },
+            expanded_bounds: PhysicalRect {
+                x: 24,
+                y: 24,
+                width: 320,
+                height: 160,
+            },
+            z_index: 0,
+        };
+        let document = || LayoutDocumentV2 {
+            schema_version: 2,
+            monitor: monitor.clone(),
+            panels: PANEL_IDS
+                .into_iter()
+                .map(|id| (id.into(), panel(id)))
+                .collect(),
+        };
+
+        let mut missing = document();
+        missing.panels.remove("bpm");
+        assert!(validate_layout(missing).is_err());
+
+        let mut extra = document();
+        extra.panels.remove("bpm");
+        extra.panels.insert("other".into(), panel("other"));
+        assert!(validate_layout(extra).is_err());
+
+        let mut mismatched = document();
+        mismatched.panels.insert("bpm".into(), panel("timers"));
+        assert!(validate_layout(mismatched).is_err());
+    }
+
+    #[test]
+    fn tauri_config_declares_only_hidden_controller_and_four_panel_windows() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let windows = config["app"]["windows"].as_array().unwrap();
+        let labels: Vec<&str> = windows
+            .iter()
+            .map(|window| window["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            labels,
+            vec![
+                "main",
+                "panel-evidence",
+                "panel-timers",
+                "panel-bpm",
+                "panel-controls"
+            ]
+        );
+        let main = &windows[0];
+        assert_eq!(main["visible"], false);
+        assert_eq!(main["width"], 1);
+        assert_eq!(main["height"], 1);
+        for window in windows.iter().skip(1) {
+            assert_eq!(window["alwaysOnTop"], true);
+            assert_eq!(window["decorations"], false);
+            assert_eq!(window["transparent"], true);
+            assert_eq!(window["visible"], false);
+            assert_eq!(window["skipTaskbar"], true);
+            assert_eq!(window["shadow"], false);
+        }
     }
 
     #[test]

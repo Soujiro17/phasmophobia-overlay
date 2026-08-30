@@ -35,6 +35,26 @@ class TraceStorage extends MemorySettingsStorage {
   }
 }
 
+class FailOnceStorage extends MemorySettingsStorage {
+  private shouldFail = false;
+
+  constructor(private readonly failingKey: string) {
+    super();
+  }
+
+  failNextWrite(): void {
+    this.shouldFail = true;
+  }
+
+  override setItem(key: string, value: string): void {
+    if (key === this.failingKey && this.shouldFail) {
+      this.shouldFail = false;
+      throw new Error(`write denied for ${key}`);
+    }
+    super.setItem(key, value);
+  }
+}
+
 describe("P1 panel layout persistence", () => {
   it("loads empty storage as safe defaults and round-trips a V2 document", async () => {
     const storage = new MemorySettingsStorage();
@@ -76,6 +96,21 @@ describe("P1 panel layout persistence", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("cleans the staged snapshot and preserves the old primary on commit failure", async () => {
+    const storage = new FailOnceStorage(LAYOUT_STORAGE_KEY);
+    const original = createDefaultLayout(monitor);
+    storage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(original));
+    const replacement = clone(original);
+    replacement.panels.controls.visible = false;
+    storage.failNextWrite();
+
+    await expect(new LayoutStore({ storage }).write(replacement)).rejects.toThrow(
+      `write denied for ${LAYOUT_STORAGE_KEY}`,
+    );
+    expect(JSON.parse(storage.getItem(LAYOUT_STORAGE_KEY) ?? "null")).toEqual(original);
+    expect(storage.getItem(LAYOUT_TEMP_KEY)).toBeNull();
   });
 
   it("backs up malformed and future documents before safe fallback", async () => {

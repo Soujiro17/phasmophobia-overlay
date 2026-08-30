@@ -125,4 +125,37 @@ describe("global shortcut service seam", () => {
       repairedReservedShortcut: true,
     });
   });
+
+  it("skips malformed and duplicate persisted bindings without partial restore failure", () => {
+    expect(
+      migrateShortcutBindings({
+        "toggle-overlay": " ctrl+o ",
+        "start-stop-hunt": "CTRL+O",
+        "start-incense": "   ",
+        "unknown-action": "F12",
+        "reset-bpm": 42,
+      }),
+    ).toEqual({
+      bindings: { "toggle-overlay": "CTRL+O" },
+      repairedReservedShortcut: false,
+    });
+  });
+
+  it("preserves all existing bindings when unregistering a native key fails", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+    await service.register("toggle-overlay", "F8", vi.fn());
+    await service.register("reset-bpm", "F9", vi.fn());
+    vi.mocked(backend.unregister).mockRejectedValueOnce(new Error("native release denied"));
+
+    await expect(service.unregister("toggle-overlay")).rejects.toMatchObject({
+      code: "SHORTCUT_REGISTRATION_FAILED",
+      message: "Could not unregister toggle-overlay from F8: native release denied",
+    });
+    expect(service.getBindings()).toEqual([
+      { action: "toggle-overlay", shortcut: "F8" },
+      { action: "reset-bpm", shortcut: "F9" },
+    ]);
+    await expect(service.dispatch("toggle-overlay")).resolves.toBeUndefined();
+  });
 });

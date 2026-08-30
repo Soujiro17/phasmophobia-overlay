@@ -131,7 +131,14 @@ export function migrateShortcutBindings(value: unknown): {
     } catch {
       continue;
     }
-    const shortcut = normalizeShortcut(rawShortcut);
+    let shortcut: string;
+    try {
+      shortcut = normalizeShortcut(rawShortcut);
+    } catch {
+      // Persisted settings are untrusted. Ignore one malformed entry while
+      // preserving valid bindings that can still be restored safely.
+      continue;
+    }
     if (shortcut === INTERACTION_RESCUE_SHORTCUT) {
       if (action === "toggle-edit-mode") {
         bindings[action] = DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT;
@@ -139,6 +146,9 @@ export function migrateShortcutBindings(value: unknown): {
       }
       continue;
     }
+    // Duplicate persisted assignments must not make restore partially fail
+    // after the first native registration has already succeeded.
+    if (Object.values(bindings).includes(shortcut)) continue;
     if (bindings[action] === undefined) bindings[action] = shortcut;
   }
   return { bindings, repairedReservedShortcut };
