@@ -5,7 +5,11 @@ import { CandidateEngine } from "@phasmo/candidate-engine";
 import { OverlayApp } from "@phasmo/ui";
 import { createOfflineServices } from "./offline-services";
 import { INTERACTION_RESCUE_EVENT } from "./native/shortcuts";
-import { OverlayWindowController, TauriOverlayWindowAdapter } from "./native/window";
+import {
+  overlayWindowCommands,
+  OverlayWindowController,
+  TauriOverlayWindowAdapter,
+} from "./native/window";
 
 const isTauriRuntime = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -54,6 +58,12 @@ export function App() {
         candidateEngine,
         ...(windowController ? { windowPort: windowController } : {}),
         ...(interactionRescue ? { interactionRescue } : {}),
+        ...(isTauriRuntime()
+          ? {
+              interactionRescueStatus: () =>
+                invoke<void>(overlayWindowCommands.getInteractionRescueStatus),
+            }
+          : {}),
       }}
       initialViewMode="compact"
     />

@@ -46,15 +46,17 @@ runtime boundary.
 coupling the domain-facing code to a Tauri tray implementation. The baseline
 does not enable a tray plugin or claim a rendered tray icon; a later native
 integration can supply the adapter and dispose the returned subscription.
-The compact HUD provides an Escape keyboard route and an explicit mode button
-for restoring edit interaction. Because click-through also prevents the
-overlay from receiving Escape, the desktop shell registers exactly one scoped
-rescue shortcut: `Ctrl+Shift+I`. It is registered through Tauri's
-global-shortcut plugin, restores pointer events and focus, and emits
-`overlay-interaction-rescue` so the renderer updates its mode state.
-Registration errors (for example, another application already owning the
-shortcut) are logged and do not prevent the overlay from starting. No
-arbitrary global hook is installed.
+The compact HUD starts in interactive Edit mode, keeps the native window
+always-on-top, and provides an explicit button to enter or leave click-through
+Overlay mode. Escape restores Edit mode while the overlay has focus. Because
+click-through also prevents the overlay from receiving Escape, the desktop
+shell registers exactly one scoped rescue shortcut: `Ctrl+Shift+I`. It is
+registered through Tauri's global-shortcut plugin, restores pointer events and
+focus, and emits `overlay-interaction-rescue` so the renderer updates its mode
+state. The renderer queries `overlay_get_interaction_rescue_status` at startup;
+registration errors (for example, another application already owning the
+shortcut) are nonfatal, shown in actionable Spanish, and leave the visible
+Edit-mode controls available. No arbitrary global hook is installed.
 
 The service normalizes shortcut strings to trimmed uppercase, rejects empty
 values, detects duplicate assignments before touching the backend, registers a
@@ -70,23 +72,32 @@ transparent, always-on-top, and resizable. The Rust command list is registered i
 small adapters around Tauri's window API. `overlay_start_dragging` delegates to
 the native Tauri drag operation. The rescue shortcut is best-effort: Windows or
 another application may reserve the combination, in which case startup
-continues and the registration error is logged.
+continues in interactive Edit mode and the renderer reports the registration
+error. The window is configured transparent, borderless, visible, focused, and
+always-on-top; click-through is only enabled after the player explicitly
+selects Overlay mode.
 
 ## Manual Windows procedure
 
 Run `pnpm tauri dev` on Windows, then start Phasmophobia in a supported
 borderless/windowed mode. Confirm the compact HUD is visible above the game.
 
-1. Press `Ctrl+Shift+I` while the game is focused. This restores overlay pointer
-   input and focus without game process access.
-2. Click the visible `Drag to move` handle and drag the borderless overlay to a
+1. On a fresh launch, confirm the overlay is in Edit mode, accepts clicks, and
+   remains always-on-top. If rescue registration fails, confirm the Spanish
+   banner explains that the visible mode button is the recovery path.
+1. Click `Overlay mode` to explicitly enable click-through. Confirm game input
+   passes through the HUD, then use `Ctrl+Shift+I` when registered or refocus
+   the overlay and press `Escape`.
+1. Click the visible `Drag to move` handle and drag the borderless overlay to a
    new location. Confirm the native window moves with the pointer.
-3. Click `Overlay mode`; confirm the HUD stops intercepting game mouse input.
-4. Press `Ctrl+Shift+I` again and confirm controls are clickable. Pressing
-   `Escape` while the overlay has focus is an additional renderer-local route.
-5. At 420x240 and at a narrower test window, verify the HUD's own scroll area
+1. Confirm controls are clickable again and the HUD remains topmost in Edit
+   mode.
+1. At 420x240 and at a narrower test window, verify the HUD's own scroll area
    reaches all timer/BPM controls and devtools report no document/body
    horizontal or vertical overflow.
+1. Run the same checks with the game in borderless/windowed mode. OS-exclusive
+   fullscreen is unsupported without injection and is outside this integration
+   contract.
 
 Record Windows version/build, display scale, game display mode, shortcut result,
 drag result, and any registration error. Do not mark manual certification rows

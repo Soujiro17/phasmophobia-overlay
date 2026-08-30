@@ -26,6 +26,7 @@ import { createTranslator, formatDecimal, getLocaleDirection } from "@phasmo/i18
 import { SettingsStore, type AccessibilitySettings, type SettingsDocument } from "@phasmo/settings";
 
 export interface OverlayWindowPort {
+  setAlwaysOnTop?(value: boolean): Promise<void>;
   setInteractive?(interactive: boolean): Promise<void>;
   startDragging?(): Promise<void>;
   setOpacity?(opacity: number): Promise<void>;
@@ -33,6 +34,7 @@ export interface OverlayWindowPort {
 }
 
 export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
+export type InteractionRescueStatusCheck = () => Promise<void>;
 
 export interface LayoutPosition {
   x: number;
@@ -53,6 +55,7 @@ export interface OverlayServices {
   maps: OfflineMapService;
   windowPort?: OverlayWindowPort;
   interactionRescue?: InteractionRescueSubscription;
+  interactionRescueStatus?: InteractionRescueStatusCheck;
   layout?: LayoutPersistence;
   settings?: SettingsStore;
   /** Injectable render scheduler; production uses one interval and tests use fake clocks. */
@@ -1096,9 +1099,21 @@ export function OverlayApp({
     () => services.settings ?? new SettingsStore(),
     [services.settings],
   );
-  const [settingsDocument, setSettingsDocument] = useState<SettingsDocument>(
-    () => settingsStore.load().settings,
-  );
+  // A saved click-through preference must never strand a fresh launch without
+  // pointer input. Overlay mode is always an explicit per-session action.
+  const initialSettingsDocument = useMemo(() => {
+    const loaded = settingsStore.load().settings;
+    if (!loaded.settings.overlay.clickThrough) return loaded;
+    return {
+      ...loaded,
+      settings: {
+        ...loaded.settings,
+        overlay: { ...loaded.settings.overlay, clickThrough: false },
+      },
+    };
+  }, [settingsStore]);
+  const [settingsDocument, setSettingsDocument] =
+    useState<SettingsDocument>(initialSettingsDocument);
   const settings = settingsDocument.settings;
   const locale: Locale = settings.locale;
   const t = createTranslator(locale);
@@ -1170,13 +1185,28 @@ export function OverlayApp({
   }, [locale, settings.overlay.opacity, settings.overlay.position, settings.overlay.scale]);
 
   useEffect(() => {
-    void services.windowPort
-      ?.setInteractive?.(!settings.overlay.clickThrough)
-      .catch((reason: unknown) =>
+    // Edit mode is the safe native baseline. Keep these calls independent so a
+    // topmost failure cannot prevent pointer events from being restored.
+    const apply = async () => {
+      const failures: unknown[] = [];
+      try {
+        await services.windowPort?.setAlwaysOnTop?.(true);
+      } catch (reason) {
+        failures.push(reason);
+      }
+      try {
+        await services.windowPort?.setInteractive?.(!settings.overlay.clickThrough);
+      } catch (reason) {
+        failures.push(reason);
+      }
+      if (failures.length) {
+        const reason = failures[0];
         setError(
-          reason instanceof Error ? reason.message : "Interaction mode could not be applied",
-        ),
-      );
+          reason instanceof Error ? reason.message : "No se pudo aplicar el modo de interacción",
+        );
+      }
+    };
+    void apply();
   }, [services.windowPort, settings.overlay.clickThrough]);
 
   useEffect(() => {
@@ -1413,23 +1443,58 @@ export function OverlayApp({
   }, [settingsStore]);
   const setInteractiveMode = useCallback(
     (interactive: boolean) => {
-      void services.windowPort
-        ?.setInteractive?.(interactive)
-        .catch((reason: unknown) =>
+      void (async () => {
+        const failures: unknown[] = [];
+        try {
+          // Reassert topmost whenever Edit mode is requested, including rescue.
+          await services.windowPort?.setAlwaysOnTop?.(true);
+        } catch (reason) {
+          failures.push(reason);
+        }
+        try {
+          await services.windowPort?.setInteractive?.(interactive);
+        } catch (reason) {
+          failures.push(reason);
+        }
+        if (failures.length) {
+          const reason = failures[0];
           setError(
-            reason instanceof Error ? reason.message : "Interaction mode could not be applied",
-          ),
-        );
-      persistSettings({
-        ...settingsDocument,
-        settings: {
-          ...settingsDocument.settings,
-          overlay: { ...settingsDocument.settings.overlay, clickThrough: !interactive },
-        },
-      });
+            reason instanceof Error ? reason.message : "No se pudo aplicar el modo de interacción",
+          );
+          return;
+        }
+        try {
+          persistSettings({
+            ...settingsDocument,
+            settings: {
+              ...settingsDocument.settings,
+              overlay: { ...settingsDocument.settings.overlay, clickThrough: !interactive },
+            },
+          });
+        } catch (reason) {
+          setError(
+            reason instanceof Error ? reason.message : "No se pudo aplicar el modo de interacción",
+          );
+        }
+      })();
     },
     [persistSettings, services.windowPort, settingsDocument],
   );
+
+  useEffect(() => {
+    if (!services.interactionRescueStatus) return;
+    void services.interactionRescueStatus().catch((reason: unknown) => {
+      // The shortcut is optional. Keep the app interactive and explain the
+      // visible/manual recovery path when native registration is unavailable.
+      void Promise.all([
+        services.windowPort?.setAlwaysOnTop?.(true),
+        services.windowPort?.setInteractive?.(true),
+      ]).catch(() => undefined);
+      setError(
+        `No se pudo registrar el atajo de rescate Ctrl+Shift+I. La aplicación seguirá en modo Edición: usa el botón «Overlay mode» para alternar y «Escape» cuando la ventana tenga el foco. Detalle: ${reason instanceof Error ? reason.message : String(reason)}`,
+      );
+    });
+  }, [services.interactionRescueStatus, services.windowPort]);
 
   useEffect(() => {
     if (!services.interactionRescue) return;

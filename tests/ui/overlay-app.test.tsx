@@ -142,6 +142,44 @@ describe("S8 investigation renderer", () => {
     await waitFor(() => expect(startDragging).toHaveBeenCalledOnce());
   });
 
+  it("keeps startup interactive and explains an unavailable native rescue shortcut", async () => {
+    const setInteractive = vi.fn(async () => undefined);
+    const setAlwaysOnTop = vi.fn(async () => undefined);
+    const interactionRescueStatus = vi.fn(async () => {
+      throw new Error("hotkey already owned by another application");
+    });
+    const settings = new SettingsStore({ storage: new MemorySettingsStorage() });
+    settings.save({
+      ...settings.load().settings,
+      settings: {
+        ...settings.load().settings.settings,
+        overlay: { ...settings.load().settings.settings.overlay, clickThrough: true },
+      },
+    });
+
+    render(
+      <OverlayApp
+        initialViewMode="compact"
+        services={{
+          ...(await services()),
+          settings,
+          windowPort: { setInteractive, setAlwaysOnTop },
+          interactionRescueStatus,
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Compact HUD" });
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "No se pudo registrar el atajo de rescate Ctrl+Shift+I",
+      );
+      expect(screen.getByRole("button", { name: "Overlay mode" })).toBeVisible();
+      expect(setInteractive).toHaveBeenCalledWith(true);
+      expect(setAlwaysOnTop).toHaveBeenCalledWith(true);
+    });
+  });
+
   it("keeps compact HUD controls inside its responsive stage", async () => {
     render(<OverlayApp initialViewMode="compact" services={await services()} />);
     const hud = within(await screen.findByRole("region", { name: "Compact HUD" }));

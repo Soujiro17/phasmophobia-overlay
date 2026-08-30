@@ -1,10 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Emitter, PhysicalPosition, Window};
+use std::sync::Mutex;
+use tauri::{Emitter, Manager, PhysicalPosition, Window};
 
 const OPACITY_EVENT: &str = "overlay-opacity-changed";
 const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue";
 const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
+
+#[derive(Default)]
+struct InteractionRescueRegistration {
+    failure: Mutex<Option<String>>,
+}
 
 fn validate_opacity(value: f64) -> Result<f64, String> {
     if !value.is_finite() || !(0.0..=1.0).contains(&value) {
@@ -37,6 +43,20 @@ fn overlay_set_click_through(window: Window, value: bool) -> Result<(), String> 
         .map_err(|error| error.to_string())
 }
 
+/// Returns the optional rescue shortcut registration failure without making
+/// startup depend on global shortcut ownership.
+#[tauri::command]
+fn overlay_get_interaction_rescue_status(
+    state: tauri::State<'_, InteractionRescueRegistration>,
+) -> Result<(), String> {
+    let failure = state
+        .failure
+        .lock()
+        .map_err(|_| "interaction rescue status unavailable".to_owned())?
+        .clone();
+    failure.map_or(Ok(()), Err)
+}
+
 #[tauri::command]
 fn overlay_start_dragging(window: Window) -> Result<(), String> {
     window.start_dragging().map_err(|error| error.to_string())
@@ -66,25 +86,28 @@ fn overlay_reset_position(window: Window) -> Result<(), String> {
 }
 
 fn register_interaction_rescue<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri::Manager;
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-    if let Err(error) = app.global_shortcut().on_shortcut(
-        INTERACTION_RESCUE_SHORTCUT,
-        |app, _shortcut, event| {
-            if event.state != ShortcutState::Pressed {
-                return;
-            }
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_ignore_cursor_events(false);
-                let _ = window.set_focus();
-            }
-            let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
-        },
-    ) {
+    let result =
+        app.global_shortcut()
+            .on_shortcut(INTERACTION_RESCUE_SHORTCUT, |app, _shortcut, event| {
+                if event.state != ShortcutState::Pressed {
+                    return;
+                }
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_always_on_top(true);
+                    let _ = window.set_ignore_cursor_events(false);
+                    let _ = window.set_focus();
+                }
+                let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
+            });
+    if let Err(error) = result {
         eprintln!(
             "Could not register interaction rescue shortcut {INTERACTION_RESCUE_SHORTCUT}: {error}"
         );
+        if let Ok(mut failure) = app.state::<InteractionRescueRegistration>().failure.lock() {
+            *failure = Some(error.to_string());
+        }
     }
 }
 
@@ -121,6 +144,7 @@ fn main() {
         overlay_hide,
         overlay_set_always_on_top,
         overlay_set_click_through,
+        overlay_get_interaction_rescue_status,
         overlay_start_dragging,
         overlay_set_opacity,
         overlay_set_position,
@@ -135,6 +159,7 @@ fn main() {
         overlay_hide,
         overlay_set_always_on_top,
         overlay_set_click_through,
+        overlay_get_interaction_rescue_status,
         overlay_start_dragging,
         overlay_set_opacity,
         overlay_set_position,
@@ -144,6 +169,12 @@ fn main() {
     builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
+            app.manage(InteractionRescueRegistration::default());
+            if let Some(window) = app.get_webview_window("main") {
+                // Establish the safe Edit baseline before the renderer loads.
+                let _ = window.set_always_on_top(true);
+                let _ = window.set_ignore_cursor_events(false);
+            }
             register_interaction_rescue(app.handle());
             Ok(())
         })

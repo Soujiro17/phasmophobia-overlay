@@ -81,6 +81,8 @@ describe("Tauri overlay window seam", () => {
     const controller = new OverlayWindowController(adapter);
 
     expect(controller.isVisible()).toBe(false);
+    expect(controller.isClickThrough()).toBe(false);
+    expect(controller.isAlwaysOnTop()).toBe(true);
     expect(await controller.toggleVisibility()).toBe(true);
     expect(await controller.toggleVisibility()).toBe(false);
     await controller.setInteractive(true);

@@ -4,6 +4,7 @@ export const overlayWindowCommands = {
   hide: "overlay_hide",
   setAlwaysOnTop: "overlay_set_always_on_top",
   setClickThrough: "overlay_set_click_through",
+  getInteractionRescueStatus: "overlay_get_interaction_rescue_status",
   startDragging: "overlay_start_dragging",
   setOpacity: "overlay_set_opacity",
   setPosition: "overlay_set_position",
@@ -104,7 +105,7 @@ export interface OverlayTrayAdapter {
 
 export class OverlayWindowController {
   private visible = false;
-  private clickThrough = true;
+  private clickThrough = false;
   private alwaysOnTop = true;
   private opacity = 1;
 

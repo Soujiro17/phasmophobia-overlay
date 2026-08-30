@@ -31,7 +31,8 @@ export const DEFAULT_SETTINGS: SettingsDocument = {
       opacity: 1,
       scale: 1,
       position: { x: 0, y: 0 },
-      clickThrough: true,
+      // Startup must always be safe to operate; click-through is explicit Overlay mode.
+      clickThrough: false,
     },
     hotkeys: {
       toggleOverlay: "CTRL+SHIFT+O",

@@ -94,4 +94,17 @@ describe("global shortcut service seam", () => {
     expect(service.getBindings()).toEqual([]);
     expect(backend.unregister).toHaveBeenCalledTimes(2);
   });
+
+  it("leaves the existing binding intact when native registration fails", async () => {
+    const { backend } = mockBackend();
+    const service = new GlobalShortcutService(backend);
+    await service.register("toggle-overlay", "F8", vi.fn());
+    vi.mocked(backend.register).mockRejectedValueOnce(new Error("native registration denied"));
+
+    await expect(service.register("toggle-overlay", "F9", vi.fn())).rejects.toThrow(
+      "native registration denied",
+    );
+    expect(service.getBindings()).toEqual([{ action: "toggle-overlay", shortcut: "F8" }]);
+    expect(backend.unregister).not.toHaveBeenCalled();
+  });
 });
