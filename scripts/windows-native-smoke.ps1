@@ -87,6 +87,9 @@ try {
     if (-not $matched[$panel].Handle -or $matched[$panel].Handle -eq [IntPtr]::Zero) {
       throw "The $panel panel did not materialize a valid HWND."
     }
+    if (-not $matched[$panel].Visible) {
+      throw "The $panel panel HWND is still hidden."
+    }
   }
   [pscustomobject]@{
     status = 'PASS'

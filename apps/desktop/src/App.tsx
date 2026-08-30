@@ -107,7 +107,10 @@ export function App() {
       }}
       initialViewMode="panels"
       panelId={panelId}
-      ownsWindowLifecycle={panelId === undefined}
+      // Native setup materializes/configures all four surfaces before any
+      // renderer mounts. Renderers only consume and synchronize that state;
+      // repeating initialization from the hidden controller races startup.
+      ownsWindowLifecycle={false}
     />
   );
 }
