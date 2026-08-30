@@ -1,11 +1,25 @@
 import { z } from "zod";
-import { appSettingsSchema, type AppSettings, type Locale } from "@phasmo/domain";
+import {
+  appSettingsSchema,
+  createDefaultLayout,
+  layoutDocumentV2Schema,
+  readLayoutDocument,
+  RESCUE_SHORTCUT,
+  type AppSettings,
+  type LayoutDocumentV2,
+  type LayoutReadResult,
+  type Locale,
+  type MonitorContext,
+} from "@phasmo/domain";
 
 export const SETTINGS_PACKAGE = "@phasmo/settings" as const;
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
 export const SETTINGS_STORAGE_KEY = "phasmo-overlay.settings.v1" as const;
 export const SETTINGS_BACKUP_KEY = `${SETTINGS_STORAGE_KEY}.backup` as const;
 export const SETTINGS_TEMP_KEY = `${SETTINGS_STORAGE_KEY}.tmp` as const;
+export const LAYOUT_STORAGE_KEY = "phasmo-overlay.layout.v2" as const;
+export const LAYOUT_BACKUP_KEY = `${LAYOUT_STORAGE_KEY}.backup` as const;
+export const LAYOUT_TEMP_KEY = `${LAYOUT_STORAGE_KEY}.tmp` as const;
 
 const accessibilitySchema = z
   .object({ reducedMotion: z.boolean(), highContrast: z.boolean() })
@@ -36,7 +50,8 @@ export const DEFAULT_SETTINGS: SettingsDocument = {
     },
     hotkeys: {
       toggleOverlay: "CTRL+SHIFT+O",
-      toggleInteraction: "CTRL+SHIFT+I",
+      // Ctrl+Shift+I is reserved for native interaction rescue.
+      toggleInteraction: "CTRL+SHIFT+P",
       startStopHunt: "F6",
       startIncense: "F7",
       startCooldown: "F8",
@@ -96,6 +111,14 @@ const objectRecord = (value: unknown): Record<string, unknown> | null =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+
+function repairReservedInteractionShortcut(settings: Record<string, unknown>): boolean {
+  const hotkeys = objectRecord(settings.hotkeys);
+  if (!hotkeys || typeof hotkeys.toggleInteraction !== "string") return false;
+  if (hotkeys.toggleInteraction.trim().toUpperCase() !== RESCUE_SHORTCUT) return false;
+  hotkeys.toggleInteraction = DEFAULT_SETTINGS.settings.hotkeys.toggleInteraction;
+  return true;
+}
 
 /**
  * Convert the pre-versioned/partial shape used by early prototypes into v1.
@@ -161,6 +184,9 @@ export function migrateSettings(value: unknown): SettingsLoadResult {
       ...(typeof legacy.bpmPrecision === "number" ? { bpmPrecision: legacy.bpmPrecision } : {}),
     } as AppSettings;
   }
+  const repairedReservedShortcut = repairReservedInteractionShortcut(
+    candidate.settings as unknown as Record<string, unknown>,
+  );
   const parsed = settingsDocumentSchema.safeParse(candidate);
   if (!parsed.success) {
     return {
@@ -171,7 +197,9 @@ export function migrateSettings(value: unknown): SettingsLoadResult {
     };
   }
   const migrated =
-    version !== SETTINGS_SCHEMA_VERSION || JSON.stringify(parsed.data) !== JSON.stringify(value);
+    repairedReservedShortcut ||
+    version !== SETTINGS_SCHEMA_VERSION ||
+    JSON.stringify(parsed.data) !== JSON.stringify(value);
   return {
     settings: parsed.data,
     reason: migrated ? "migrated" : "valid",
@@ -225,15 +253,16 @@ export class SettingsStore {
   }
 
   save(settings: SettingsDocument | AppSettings): SettingsDocument {
-    const document = settingsDocumentSchema.safeParse(
+    const candidate =
       "accessibility" in settings
-        ? settings
+        ? clone(settings)
         : {
             schemaVersion: SETTINGS_SCHEMA_VERSION,
-            settings,
+            settings: clone(settings),
             accessibility: this.load().settings.accessibility,
-          },
-    );
+          };
+    repairReservedInteractionShortcut(candidate.settings as unknown as Record<string, unknown>);
+    const document = settingsDocumentSchema.safeParse(candidate);
     if (!document.success) throw new Error("Invalid settings cannot be persisted");
     this.write(document.data);
     this.cached = clone(document.data);
@@ -264,6 +293,133 @@ export class SettingsStore {
   }
 }
 
+export type LayoutPersistenceResult = LayoutReadResult;
+
+export interface LayoutStoreOptions {
+  storage?: SettingsStorage;
+  key?: string;
+  backupKey?: string;
+  tempKey?: string;
+  debounceMs?: number;
+}
+
+/**
+ * Platform-neutral persistence seam for the native panel layout.
+ *
+ * The storage adapter is deliberately synchronous like localStorage, while the
+ * public API is async-compatible with the native app-data implementation. All
+ * reads pass through the P0 parser before a LayoutDocumentV2 is exposed.
+ */
+export class LayoutStore {
+  private readonly storage: SettingsStorage | undefined;
+  private readonly key: string;
+  private readonly backupKey: string;
+  private readonly tempKey: string;
+  private readonly debounceMs: number;
+  private pending: LayoutDocumentV2 | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(options: LayoutStoreOptions = {}) {
+    this.storage = options.storage ?? browserStorage();
+    this.key = options.key ?? LAYOUT_STORAGE_KEY;
+    this.backupKey = options.backupKey ?? `${this.key}.backup`;
+    this.tempKey = options.tempKey ?? `${this.key}.tmp`;
+    this.debounceMs = options.debounceMs ?? 250;
+    if (!Number.isFinite(this.debounceMs) || this.debounceMs < 0) {
+      throw new Error("Layout debounce must be a finite non-negative number");
+    }
+  }
+
+  /** Raw read is kept as an IPC-compatible seam; callers should prefer load(). */
+  async read(): Promise<unknown | null> {
+    const raw = this.storage?.getItem(this.key) ?? null;
+    if (raw === null) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return raw;
+    }
+  }
+
+  async load(monitor: MonitorContext): Promise<LayoutPersistenceResult> {
+    let raw: string | null = null;
+    let value: unknown;
+    try {
+      raw = this.storage?.getItem(this.key) ?? null;
+      const parsed = raw === null ? null : JSON.parse(raw);
+      value = raw !== null && parsed === null ? "<empty-layout>" : parsed;
+    } catch {
+      value = "<malformed-layout>";
+    }
+    const result = readLayoutDocument(value, monitor);
+    if (raw !== null && (result.recovered || result.migrated || result.reason === "normalized")) {
+      this.writeAtomically(result.document, raw);
+    }
+    return result;
+  }
+
+  /** Persist only a strictly parsed V2 document, using temp -> primary replacement. */
+  async write(document: LayoutDocumentV2): Promise<void> {
+    const parsed = layoutDocumentV2Schema.safeParse(document);
+    if (!parsed.success) throw new Error("Invalid layout cannot be persisted");
+    await this.flush();
+    this.writeAtomically(parsed.data);
+  }
+
+  /** Coalesce frequent drag/resize updates; callers flush on hide/reset/shutdown. */
+  scheduleWrite(document: LayoutDocumentV2, debounceMs = this.debounceMs): void {
+    const parsed = layoutDocumentV2Schema.safeParse(document);
+    if (!parsed.success) throw new Error("Invalid layout cannot be persisted");
+    if (!Number.isFinite(debounceMs) || debounceMs < 0) {
+      throw new Error("Layout debounce must be a finite non-negative number");
+    }
+    this.pending = clone(parsed.data);
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.flush();
+    }, debounceMs);
+  }
+
+  async flush(): Promise<void> {
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    if (this.pending === null) return;
+    const pending = this.pending;
+    this.pending = null;
+    this.writeAtomically(pending);
+  }
+
+  /** Reset clears the old document/backup and writes current-monitor defaults. */
+  async reset(monitor: MonitorContext): Promise<LayoutDocumentV2> {
+    await this.flush();
+    this.storage?.removeItem(this.key);
+    this.storage?.removeItem(this.backupKey);
+    this.storage?.removeItem(this.tempKey);
+    const defaults = createDefaultLayout(monitor);
+    await this.write(defaults);
+    return clone(defaults);
+  }
+
+  async clear(): Promise<void> {
+    await this.flush();
+    this.storage?.removeItem(this.key);
+    this.storage?.removeItem(this.backupKey);
+    this.storage?.removeItem(this.tempKey);
+  }
+
+  private writeAtomically(document: LayoutDocumentV2, previousRaw?: string): void {
+    if (!this.storage) return;
+    const serialized = JSON.stringify(document);
+    if (previousRaw !== undefined) this.storage.setItem(this.backupKey, previousRaw);
+    this.storage.setItem(this.tempKey, serialized);
+    this.storage.setItem(this.key, this.storage.getItem(this.tempKey) ?? serialized);
+    this.storage.removeItem(this.tempKey);
+  }
+}
+
 export const createSettingsStore = (options?: ConstructorParameters<typeof SettingsStore>[0]) =>
   new SettingsStore(options);
 
@@ -277,3 +433,23 @@ export const loadSettings = (store: SettingsStore): SettingsLoadResult => store.
 export const saveSettings = (store: SettingsStore, settings: SettingsDocument): SettingsDocument =>
   store.save(settings);
 export const resetSettings = (store: SettingsStore): SettingsDocument => store.reset();
+export const loadLayout = (
+  store: LayoutStore,
+  monitor: MonitorContext,
+): Promise<LayoutPersistenceResult> => store.load(monitor);
+export const saveLayout = (store: LayoutStore, document: LayoutDocumentV2): Promise<void> =>
+  store.write(document);
+export const resetLayout = (
+  store: LayoutStore,
+  monitor: MonitorContext,
+): Promise<LayoutDocumentV2> => store.reset(monitor);
+
+export async function resetSettingsAndLayout(
+  settingsStore: SettingsStore,
+  layoutStore: LayoutStore,
+  monitor: MonitorContext,
+): Promise<{ settings: SettingsDocument; layout: LayoutDocumentV2 }> {
+  const settings = settingsStore.reset();
+  const layout = await layoutStore.reset(monitor);
+  return { settings, layout };
+}
