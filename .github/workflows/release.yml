@@ -1,0 +1,72 @@
+name: Release candidate
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing v-prefixed tag to verify (does not publish)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22.14.0
+  PNPM_VERSION: 10.25.0
+
+jobs:
+  release-build:
+    name: Deterministic Windows release bundle
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify SemVer and tag
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: pnpm release:semver
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm content:validate
+      - run: pnpm offline:check
+      - run: pnpm security:audit
+      - run: pnpm release:sbom
+      - run: pnpm release:notes
+      - run: pnpm build:tauri
+      - name: Collect provenance and checksums
+        run: |
+          New-Item -ItemType Directory -Force artifacts/s13/build
+          Get-ChildItem -Path apps/desktop/src-tauri/target/release/bundle -File -Recurse | Copy-Item -Destination artifacts/s13/build -Force
+          pnpm release:provenance
+          pnpm release:checksums
+          pnpm release:manifest
+      - name: Signature verification hook
+        run: pnpm release:signature
+        env:
+          S13_SIGNATURE_COMMAND: ${{ secrets.S13_SIGNATURE_COMMAND }}
+      - name: Retain release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-${{ github.run_id }}
+          path: |
+            artifacts/s13/
+            apps/desktop/src-tauri/target/release/bundle/
+          if-no-files-found: warn
+          retention-days: 30

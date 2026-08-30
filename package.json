@@ -26,7 +26,15 @@
     "harness:verify-production": "pnpm build && node scripts/verify-harness-exclusion.mjs",
     "build": "pnpm --filter @phasmo/desktop build",
     "build:tauri": "pnpm --filter @phasmo/desktop tauri:build",
-    "check:cycles": "node scripts/check-critical-cycles.mjs"
+    "check:cycles": "node scripts/check-critical-cycles.mjs",
+    "release:semver": "node scripts/release.mjs semver",
+    "release:sbom": "node scripts/release.mjs sbom",
+    "release:notes": "node scripts/release.mjs notes",
+    "release:provenance": "node scripts/release.mjs provenance",
+    "release:checksums": "node scripts/release.mjs checksums",
+    "release:manifest": "node scripts/release.mjs manifest",
+    "release:signature": "node scripts/release.mjs signature",
+    "release:metadata": "node scripts/release.mjs all"
   },
   "devDependencies": {
     "@phasmo/bpm": "workspace:*",

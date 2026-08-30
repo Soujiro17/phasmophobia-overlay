@@ -1,5 +1,12 @@
 name: CI
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   pull_request:
   push:
@@ -16,15 +23,35 @@ jobs:
           version: 10.25.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22.14.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm content:validate
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test:coverage
       - run: pnpm check:cycles
+      - run: pnpm offline:check
+      - run: pnpm security:audit
+      - run: pnpm performance:benchmark
+      - run: pnpm e2e:renderer
+      - run: pnpm e2e:native
+      - run: pnpm visual:regression
+      - run: pnpm harness:verify-production
       - run: pnpm build
+      - name: Retain frontend evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-evidence-${{ github.run_id }}
+          path: |
+            artifacts/
+            coverage/
+            docs/*-report.json
+            apps/desktop/dist/
+          if-no-files-found: warn
+          retention-days: 14
   rust:
     name: Rust foundation checks
     runs-on: ubuntu-latest
@@ -36,10 +63,27 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: 1.77.2
           components: rustfmt, clippy
       - run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check
       - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
       - run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: Install Rust coverage tool
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Rust coverage
+        run: |
+          mkdir -p artifacts/rust-coverage
+          cargo llvm-cov --manifest-path apps/desktop/src-tauri/Cargo.toml --all-features --lcov --output-path artifacts/rust-coverage/lcov.info
+      - name: Retain Rust evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-evidence-${{ github.run_id }}
+          path: artifacts/rust-coverage/
+          if-no-files-found: warn
+          retention-days: 14
   windows-shell:
     name: Windows Tauri shell build
     runs-on: windows-latest
@@ -50,7 +94,7 @@ jobs:
           version: 10.25.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22.14.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:tauri
