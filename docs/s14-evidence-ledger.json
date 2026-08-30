@@ -1,6 +1,6 @@
 {
   "schema": "phasmo-overlay/s14-evidence-ledger/v1",
-  "generatedAt": "2026-08-30T16:38:22.179Z",
+  "generatedAt": "2026-08-30T16:54:29.885Z",
   "source": {
     "checklistPath": "phasmo-overlay-production-checklist.md",
     "checklistSha256": "a0b2feeecb476ef46f9357f6e180a04b44edd46b42c50178b281e8d3de1f0f18",
@@ -845,27 +845,27 @@
       },
       {
         "path": "artifacts/s12/e2e/native-e2e-report.json",
-        "sha256": "fc6913140dcb2699be2843d5800526c3bf1ecba1d89bac7ace9fc5c1835be014",
-        "bytes": 352,
+        "sha256": "dbbe31fba6c72aa89c9df61dc29efb3b300fceeb145627e046be133a2d98bbf1",
+        "bytes": 377,
         "role": "supporting-automation-evidence",
         "reportedStatus": "CONTRACT_PASS_NATIVE_NOT_RUN"
       },
       {
         "path": "artifacts/s12/e2e/renderer-e2e.json",
-        "sha256": "bd74a169f55eedfe8725c082fc9947f90b737eea41d2a13146d70740b723893c",
-        "bytes": 3211,
+        "sha256": "1094ddaf1194e22eb7405adfa358be4af426b129190a7e302529a75032b3f99c",
+        "bytes": 3210,
         "role": "supporting-automation-evidence"
       },
       {
         "path": "artifacts/s12/visual/visual-regression.json",
-        "sha256": "911c5cd9d726d76c43a0eed54e4e5a9a429deb56ae9cb984192c4c4b6385b97f",
-        "bytes": 1719,
+        "sha256": "f8db203d3fe4354df564e8b475f11a7be810523e9ea0d81f16a029c12a2b1496",
+        "bytes": 1718,
         "role": "supporting-automation-evidence"
       },
       {
         "path": "docs/s11-offline-report.json",
-        "sha256": "a3c77cab0382f14aaa9a0815201bfba3c97528ca3edacaf4f8f1df490f0b7b01",
-        "bytes": 2790,
+        "sha256": "1c3d17c101a7981178d38d1c8e6fb1d051666a9d3cc0ba506e6a7c7586270737",
+        "bytes": 3191,
         "role": "supporting-automation-evidence",
         "reportedStatus": "PASS_WITH_LIMITS",
         "limitations": [
@@ -876,7 +876,7 @@
       },
       {
         "path": "docs/s11-performance-report.json",
-        "sha256": "b725d7f6fef6726d320e19d0e308edcdfaca0f53354e39e769ff15f0ae1a48ac",
+        "sha256": "62797b1009773d14fb9b54fc80378d287716e11e36971eb65f41b03983312052",
         "bytes": 1716,
         "role": "supporting-automation-evidence",
         "reportedStatus": "PASS_WITH_LIMITS",
@@ -887,8 +887,8 @@
       },
       {
         "path": "docs/s11-security-audit.json",
-        "sha256": "bb61ffcece452e3d52008c16bceceea905d7ba1faecfd9693cb6d918db8e91ae",
-        "bytes": 3161,
+        "sha256": "9c22cc9b71cf43084a7fdc1ccca0609301e86f234c07239bc35d4faef63c2ccf",
+        "bytes": 3632,
         "role": "supporting-automation-evidence",
         "reportedStatus": "PASS",
         "limitations": [

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-30T01:26:35.211Z",
+  "generatedAt": "2026-08-30T16:46:33.876Z",
   "scope": "S11 security static audit",
   "status": "PASS",
   "checks": [
@@ -37,7 +37,7 @@
     {
       "id": "SEC-007-minimal-capabilities",
       "status": "PASS",
-      "details": "Capabilities contain only explicit window operations"
+      "details": "Capabilities contain only explicit window operations and panel-state event listening"
     },
     {
       "id": "DEP-001-lockfiles",
@@ -71,6 +71,13 @@
     "apps/desktop/src/security/performance.ts",
     "apps/desktop/src/security/policy.ts",
     "apps/desktop/src/styles.css",
+    "apps/desktop/src/test-harness/artifacts.ts",
+    "apps/desktop/src/test-harness/contract.ts",
+    "apps/desktop/src/test-harness/index.ts",
+    "apps/desktop/src/test-harness/native.ts",
+    "apps/desktop/src/test-harness/renderer.ts",
+    "apps/desktop/src/test-harness/visual.ts",
+    "apps/desktop/src/vite-env.d.ts",
     "packages/bpm/package.json",
     "packages/bpm/src/index.ts",
     "packages/candidate-engine/package.json",
@@ -81,11 +88,14 @@
     "packages/domain/package.json",
     "packages/domain/src/errors.ts",
     "packages/domain/src/index.ts",
+    "packages/domain/src/layout.ts",
     "packages/domain/src/schemas.ts",
     "packages/i18n/package.json",
     "packages/i18n/src/index.ts",
     "packages/maps/package.json",
     "packages/maps/src/index.ts",
+    "packages/settings/package.json",
+    "packages/settings/src/index.ts",
     "packages/timers/package.json",
     "packages/timers/src/index.ts",
     "packages/ui/package.json",
