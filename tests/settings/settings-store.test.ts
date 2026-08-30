@@ -6,6 +6,7 @@ import {
   SETTINGS_STORAGE_KEY,
   SettingsStore,
   migrateSettings,
+  settingsDocumentSchema,
 } from "@phasmo/settings";
 
 describe("S10 versioned settings store", () => {
@@ -65,5 +66,61 @@ describe("S10 versioned settings store", () => {
     expect(store.reset()).toEqual(DEFAULT_SETTINGS);
     expect(storage.getItem(SETTINGS_STORAGE_KEY)).toEqual(JSON.stringify(DEFAULT_SETTINGS));
     expect(storage.getItem(`${SETTINGS_STORAGE_KEY}.tmp`)).toBeNull();
+  });
+
+  it("isolates cached reads and preserves document metadata through the AppSettings overload", () => {
+    const storage = new MemorySettingsStorage();
+    const store = new SettingsStore({ storage });
+    const document = {
+      ...DEFAULT_SETTINGS,
+      accessibility: { reducedMotion: true, highContrast: true },
+    };
+    store.save(document);
+
+    const nextSettings = { ...document.settings, locale: "es" as const };
+    const saved = store.save(nextSettings);
+    expect(saved.settings).toEqual(nextSettings);
+    expect(saved.accessibility).toEqual(document.accessibility);
+
+    const returned = store.load().settings;
+    returned.settings.locale = "en";
+    returned.accessibility.highContrast = false;
+    expect(store.load().settings.settings.locale).toBe("es");
+    expect(store.load().settings.accessibility.highContrast).toBe(true);
+  });
+
+  it("clears both persisted and cached state before returning empty defaults", () => {
+    const storage = new MemorySettingsStorage();
+    const store = new SettingsStore({ storage });
+    store.save(DEFAULT_SETTINGS);
+    expect(store.load().reason).toBe("valid");
+
+    store.clear();
+
+    expect(storage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+    expect(store.load().reason).toBe("empty");
+    expect(store.load().settings).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("rejects unknown keys at every persisted document boundary", () => {
+    const invalidDocuments: unknown[] = [
+      { ...DEFAULT_SETTINGS, unexpected: true },
+      {
+        ...DEFAULT_SETTINGS,
+        settings: {
+          ...DEFAULT_SETTINGS.settings,
+          overlay: { ...DEFAULT_SETTINGS.settings.overlay, unexpected: true },
+        },
+      },
+      {
+        ...DEFAULT_SETTINGS,
+        accessibility: { ...DEFAULT_SETTINGS.accessibility, unexpected: true },
+      },
+    ];
+
+    for (const invalid of invalidDocuments) {
+      expect(settingsDocumentSchema.safeParse(invalid).success).toBe(false);
+      expect(migrateSettings(invalid).settings).toEqual(DEFAULT_SETTINGS);
+    }
   });
 });
