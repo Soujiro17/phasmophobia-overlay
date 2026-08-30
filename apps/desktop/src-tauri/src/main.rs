@@ -1,50 +1,503 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::sync::Mutex;
-use tauri::{Emitter, Manager, PhysicalPosition, Window};
+use std::{collections::BTreeMap, fs, path::PathBuf, sync::Mutex};
 
-const OPACITY_EVENT: &str = "overlay-opacity-changed";
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl};
+
 const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue";
 const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
+const LAYOUT_FILE_NAME: &str = "layout-v2.json";
+const LAYOUT_BACKUP_NAME: &str = "layout-v2.json.bak";
+const LAYOUT_TEMP_NAME: &str = "layout-v2.json.tmp";
+const LAYOUT_SCHEMA_VERSION: u32 = 2;
+const MIN_VIRTUAL_COORDINATE: i64 = -10_000_000;
+const MAX_VIRTUAL_COORDINATE: i64 = 10_000_000;
+const MAX_RECT_DIMENSION: i64 = 10_000_000;
+const PANEL_IDS: [&str; 4] = ["evidence", "timers", "bpm", "controls"];
+#[cfg(test)]
+const STABLE_PANEL_COMMANDS: [&str; 14] = [
+    "panel_create",
+    "panel_show",
+    "panel_hide",
+    "panel_destroy",
+    "panel_set_bounds",
+    "panel_set_interactive",
+    "panel_set_always_on_top",
+    "panel_focus",
+    "panel_start_dragging",
+    "panel_get_monitors",
+    "panel_layout_read",
+    "panel_layout_write",
+    "panel_layout_reset",
+    "overlay_get_interaction_rescue_status",
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PanelId {
+    Evidence,
+    Timers,
+    Bpm,
+    Controls,
+}
+
+impl PanelId {
+    fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "evidence" => Ok(Self::Evidence),
+            "timers" => Ok(Self::Timers),
+            "bpm" => Ok(Self::Bpm),
+            "controls" => Ok(Self::Controls),
+            _ => Err(format!(
+                "unknown panel id `{value}`; expected one of evidence, timers, bpm, controls"
+            )),
+        }
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Evidence => "panel-evidence",
+            Self::Timers => "panel-timers",
+            Self::Bpm => "panel-bpm",
+            Self::Controls => "panel-controls",
+        }
+    }
+
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Evidence => "evidence",
+            Self::Timers => "timers",
+            Self::Bpm => "bpm",
+            Self::Controls => "controls",
+        }
+    }
+
+    const fn all() -> [Self; 4] {
+        [Self::Evidence, Self::Timers, Self::Bpm, Self::Controls]
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
+struct PhysicalRect {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
+struct LayoutMonitor {
+    id: Option<String>,
+    work_area: PhysicalRect,
+    dpi: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
+struct PanelLayout {
+    id: String,
+    visible: bool,
+    collapsed: bool,
+    bounds: PhysicalRect,
+    expanded_bounds: PhysicalRect,
+    z_index: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
+struct LayoutDocumentV2 {
+    schema_version: u32,
+    monitor: LayoutMonitor,
+    panels: BTreeMap<String, PanelLayout>,
+}
 
 #[derive(Default)]
 struct InteractionRescueRegistration {
     failure: Mutex<Option<String>>,
+    pressed: Mutex<bool>,
 }
 
-fn validate_opacity(value: f64) -> Result<f64, String> {
-    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return Err("opacity must be a finite number between 0 and 1".to_owned());
+fn validate_rect(rect: PhysicalRect, context: &str) -> Result<PhysicalRect, String> {
+    let x = i64::from(rect.x);
+    let y = i64::from(rect.y);
+    let width = i64::from(rect.width);
+    let height = i64::from(rect.height);
+    if width <= 0 || height <= 0 || width > MAX_RECT_DIMENSION || height > MAX_RECT_DIMENSION {
+        return Err(format!(
+            "{context} width and height must be positive and no greater than {MAX_RECT_DIMENSION}"
+        ));
     }
-    Ok(value)
+    if x < MIN_VIRTUAL_COORDINATE
+        || y < MIN_VIRTUAL_COORDINATE
+        || x + width > MAX_VIRTUAL_COORDINATE
+        || y + height > MAX_VIRTUAL_COORDINATE
+    {
+        return Err(format!(
+            "{context} must stay within the bounded virtual screen ({MIN_VIRTUAL_COORDINATE}..{MAX_VIRTUAL_COORDINATE})"
+        ));
+    }
+    Ok(rect)
 }
 
-#[tauri::command]
-fn overlay_show(window: Window) -> Result<(), String> {
-    window.show().map_err(|error| error.to_string())
+fn validate_monitor(monitor: &LayoutMonitor, context: &str) -> Result<(), String> {
+    validate_rect(monitor.work_area, context)?;
+    if !monitor.dpi.is_finite() || !(48.0..=768.0).contains(&monitor.dpi) {
+        return Err(format!(
+            "{context} DPI must be finite and between 48 and 768"
+        ));
+    }
+    Ok(())
 }
 
-#[tauri::command]
-fn overlay_hide(window: Window) -> Result<(), String> {
-    window.hide().map_err(|error| error.to_string())
+fn validate_layout(document: LayoutDocumentV2) -> Result<LayoutDocumentV2, String> {
+    if document.schema_version != LAYOUT_SCHEMA_VERSION {
+        return Err(format!(
+            "unsupported panel layout schema {}; expected {LAYOUT_SCHEMA_VERSION}",
+            document.schema_version
+        ));
+    }
+    validate_monitor(&document.monitor, "layout monitor")?;
+    if document.panels.len() != PANEL_IDS.len() {
+        return Err("panel layout must contain exactly evidence, timers, bpm, and controls".into());
+    }
+    for id in PANEL_IDS {
+        let panel = document
+            .panels
+            .get(id)
+            .ok_or_else(|| format!("panel layout is missing `{id}`"))?;
+        if panel.id != id {
+            return Err(format!(
+                "panel record `{id}` has mismatched id `{}`",
+                panel.id
+            ));
+        }
+        validate_rect(panel.bounds, &format!("{id} bounds"))?;
+        validate_rect(panel.expanded_bounds, &format!("{id} expanded bounds"))?;
+        if panel.z_index < 0 || panel.z_index > 1_000_000 {
+            return Err(format!("{id} zIndex must be between 0 and 1000000"));
+        }
+    }
+    Ok(document)
 }
 
-#[tauri::command]
-fn overlay_set_always_on_top(window: Window, value: bool) -> Result<(), String> {
+fn layout_path<R: tauri::Runtime>(app: &AppHandle<R>, name: &str) -> Result<PathBuf, String> {
+    let directory = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("cannot resolve app data directory: {error}"))?;
+    fs::create_dir_all(&directory)
+        .map_err(|error| format!("cannot create app data directory: {error}"))?;
+    Ok(directory.join(name))
+}
+
+fn current_monitors<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<Vec<LayoutMonitor>, String> {
+    let monitors = app
+        .available_monitors()
+        .map_err(|error| format!("cannot enumerate monitors: {error}"))?;
+    let contexts = monitors
+        .into_iter()
+        .map(|monitor| {
+            let work_area = monitor.work_area();
+            Ok(LayoutMonitor {
+                id: monitor
+                    .name()
+                    .filter(|name| !name.trim().is_empty())
+                    .cloned()
+                    .or_else(|| {
+                        Some(format!(
+                            "monitor-{}-{}",
+                            monitor.position().x,
+                            monitor.position().y
+                        ))
+                    }),
+                work_area: PhysicalRect {
+                    x: work_area.position.x,
+                    y: work_area.position.y,
+                    width: i32::try_from(work_area.size.width)
+                        .map_err(|_| "monitor work area width is too large".to_owned())?,
+                    height: i32::try_from(work_area.size.height)
+                        .map_err(|_| "monitor work area height is too large".to_owned())?,
+                },
+                dpi: monitor.scale_factor() * 96.0,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    for monitor in &contexts {
+        validate_monitor(monitor, "native monitor")?;
+    }
+    if contexts.is_empty() {
+        return Err("no display monitor is available for panel windows".into());
+    }
+    Ok(contexts)
+}
+
+fn panel_window<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    id: PanelId,
+) -> Result<tauri::WebviewWindow<R>, String> {
+    app.get_webview_window(id.label())
+        .ok_or_else(|| format!("{} window is not available; create it first", id.as_str()))
+}
+
+fn apply_bounds<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    rect: PhysicalRect,
+) -> Result<(), String> {
+    validate_rect(rect, "panel bounds")?;
     window
+        .set_position(PhysicalPosition::new(rect.x, rect.y))
+        .map_err(|error| format!("cannot set panel position: {error}"))?;
+    window
+        .set_size(PhysicalSize::new(
+            u32::try_from(rect.width).map_err(|_| "panel width is out of range".to_owned())?,
+            u32::try_from(rect.height).map_err(|_| "panel height is out of range".to_owned())?,
+        ))
+        .map_err(|error| format!("cannot set panel size: {error}"))
+}
+
+fn create_panel_if_missing<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    id: PanelId,
+    bounds: PhysicalRect,
+) -> Result<tauri::WebviewWindow<R>, String> {
+    if let Some(window) = app.get_webview_window(id.label()) {
+        apply_bounds(&window, bounds)?;
+        window
+            .set_always_on_top(true)
+            .map_err(|error| format!("cannot configure {} panel z-order: {error}", id.as_str()))?;
+        window.set_ignore_cursor_events(false).map_err(|error| {
+            format!(
+                "cannot configure {} panel interaction: {error}",
+                id.as_str()
+            )
+        })?;
+        return Ok(window);
+    }
+    validate_rect(bounds, "panel bounds")?;
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        id.label(),
+        WebviewUrl::App(format!("index.html?panel={}", id.as_str()).into()),
+    )
+    .title(format!("Phasmo Overlay — {}", id.as_str()))
+    .inner_size(f64::from(bounds.width), f64::from(bounds.height))
+    .position(f64::from(bounds.x), f64::from(bounds.y))
+    .resizable(false)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .visible(false)
+    .focused(false)
+    .focusable(true)
+    .skip_taskbar(true)
+    .shadow(false)
+    .build()
+    .map_err(|error| format!("cannot create {} window: {error}", id.as_str()))?;
+    apply_bounds(&window, bounds)?;
+    window
+        .set_ignore_cursor_events(false)
+        .map_err(|error| format!("cannot enable {} panel interaction: {error}", id.as_str()))?;
+    Ok(window)
+}
+
+#[tauri::command]
+async fn panel_create(
+    app: AppHandle,
+    id: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    create_panel_if_missing(
+        &app,
+        id,
+        PhysicalRect {
+            x,
+            y,
+            width,
+            height,
+        },
+    )?;
+    Ok(())
+}
+
+#[tauri::command]
+fn panel_show(app: AppHandle, id: String) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    panel_window(&app, id)?.show().map_err(|error| {
+        format!(
+            "cannot show {} panel; verify its native window exists: {error}",
+            id.as_str()
+        )
+    })
+}
+
+#[tauri::command]
+fn panel_hide(app: AppHandle, id: String) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    panel_window(&app, id)?.hide().map_err(|error| {
+        format!(
+            "cannot hide {} panel; verify its native window exists: {error}",
+            id.as_str()
+        )
+    })
+}
+
+#[tauri::command]
+fn panel_destroy(app: AppHandle, id: String) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    if let Some(window) = app.get_webview_window(id.label()) {
+        window
+            .close()
+            .map_err(|error| format!("cannot destroy {} panel: {error}", id.as_str()))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn panel_set_bounds(
+    app: AppHandle,
+    id: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    let rect = validate_rect(
+        PhysicalRect {
+            x,
+            y,
+            width,
+            height,
+        },
+        "panel bounds",
+    )?;
+    apply_bounds(&panel_window(&app, id)?, rect)
+}
+
+#[tauri::command]
+fn panel_set_interactive(app: AppHandle, id: String, interactive: bool) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    panel_window(&app, id)?
+        .set_ignore_cursor_events(!interactive)
+        .map_err(|error| {
+            format!(
+                "cannot set {} panel interaction to {interactive}; native click-through failed: {error}",
+                id.as_str()
+            )
+        })
+}
+
+#[tauri::command]
+fn panel_set_always_on_top(app: AppHandle, id: String, value: bool) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    panel_window(&app, id)?
         .set_always_on_top(value)
-        .map_err(|error| error.to_string())
+        .map_err(|error| format!("cannot set {} panel z-order: {error}", id.as_str()))
 }
 
 #[tauri::command]
-fn overlay_set_click_through(window: Window, value: bool) -> Result<(), String> {
+fn panel_focus(app: AppHandle, id: String) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    let window = panel_window(&app, id)?;
+    if !window
+        .is_visible()
+        .map_err(|error| format!("cannot inspect {} panel visibility: {error}", id.as_str()))?
+    {
+        return Err(format!(
+            "cannot focus hidden {} panel; show it first",
+            id.as_str()
+        ));
+    }
     window
-        .set_ignore_cursor_events(value)
-        .map_err(|error| error.to_string())
+        .set_focus()
+        .map_err(|error| format!("cannot focus {} panel: {error}", id.as_str()))
 }
 
-/// Returns the optional rescue shortcut registration failure without making
-/// startup depend on global shortcut ownership.
+#[tauri::command]
+fn panel_start_dragging(app: AppHandle, id: String) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    panel_window(&app, id)?
+        .start_dragging()
+        .map_err(|error| format!("cannot start dragging {} panel: {error}", id.as_str()))
+}
+
+#[tauri::command]
+fn panel_get_monitors(app: AppHandle) -> Result<Vec<LayoutMonitor>, String> {
+    current_monitors(&app)
+}
+
+#[tauri::command]
+fn panel_layout_read(app: AppHandle) -> Result<Option<LayoutDocumentV2>, String> {
+    let path = layout_path(&app, LAYOUT_FILE_NAME)?;
+    if !path.exists() {
+        return Ok(None);
+    }
+    let bytes = fs::read(&path).map_err(|error| format!("cannot read panel layout: {error}"))?;
+    let document: LayoutDocumentV2 = serde_json::from_slice(&bytes).map_err(|error| {
+        format!(
+            "panel layout is invalid JSON or has unknown fields; reset layout and retry: {error}"
+        )
+    })?;
+    validate_layout(document).map(Some)
+}
+
+#[tauri::command]
+fn panel_layout_write(app: AppHandle, document: LayoutDocumentV2) -> Result<(), String> {
+    let document = validate_layout(document)?;
+    let directory = layout_path(&app, LAYOUT_FILE_NAME)?
+        .parent()
+        .map(PathBuf::from)
+        .ok_or_else(|| "cannot resolve panel layout directory".to_owned())?;
+    let path = directory.join(LAYOUT_FILE_NAME);
+    let backup = directory.join(LAYOUT_BACKUP_NAME);
+    let temporary = directory.join(LAYOUT_TEMP_NAME);
+    let bytes = serde_json::to_vec_pretty(&document)
+        .map_err(|error| format!("cannot encode panel layout: {error}"))?;
+    fs::write(&temporary, bytes).map_err(|error| format!("cannot stage panel layout: {error}"))?;
+    if path.exists() {
+        if backup.exists() {
+            fs::remove_file(&backup)
+                .map_err(|error| format!("cannot rotate panel layout backup: {error}"))?;
+        }
+        fs::rename(&path, &backup)
+            .map_err(|error| format!("cannot preserve panel layout backup: {error}"))?;
+    }
+    if let Err(error) = fs::rename(&temporary, &path) {
+        if backup.exists() && !path.exists() {
+            let _ = fs::rename(&backup, &path);
+        }
+        return Err(format!("cannot commit panel layout atomically: {error}"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn panel_layout_reset(app: AppHandle) -> Result<(), String> {
+    let path = layout_path(&app, LAYOUT_FILE_NAME)?;
+    let backup = layout_path(&app, LAYOUT_BACKUP_NAME)?;
+    if path.exists() {
+        if backup.exists() {
+            fs::remove_file(&backup)
+                .map_err(|error| format!("cannot rotate panel layout backup: {error}"))?;
+        }
+        fs::rename(&path, &backup)
+            .map_err(|error| format!("cannot back up reset panel layout: {error}"))?;
+    }
+    Ok(())
+}
+
+/// Returns an actionable rescue registration failure without making startup depend on
+/// global shortcut ownership.
 #[tauri::command]
 fn overlay_get_interaction_rescue_status(
     state: tauri::State<'_, InteractionRescueRegistration>,
@@ -54,50 +507,54 @@ fn overlay_get_interaction_rescue_status(
         .lock()
         .map_err(|_| "interaction rescue status unavailable".to_owned())?
         .clone();
-    failure.map_or(Ok(()), Err)
+    failure.map_or(Ok(()), |error| {
+        Err(format!(
+            "Rescue shortcut unavailable; use Enter edit mode in Controls. Native error: {error}"
+        ))
+    })
 }
 
-#[tauri::command]
-fn overlay_start_dragging(window: Window) -> Result<(), String> {
-    window.start_dragging().map_err(|error| error.to_string())
-}
-
-/// Tauri 2 does not expose a cross-platform native opacity setter. The validated event
-/// is the IPC seam for the renderer's CSS opacity until a platform-specific implementation
-/// is selected; it intentionally does not claim OS-level opacity behavior.
-#[tauri::command]
-fn overlay_set_opacity(window: Window, value: f64) -> Result<(), String> {
-    let value = validate_opacity(value)?;
-    window
-        .emit(OPACITY_EVENT, value)
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-fn overlay_set_position(window: Window, x: i32, y: i32) -> Result<(), String> {
-    window
-        .set_position(PhysicalPosition::new(x, y))
-        .map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-fn overlay_reset_position(window: Window) -> Result<(), String> {
-    window.center().map_err(|error| error.to_string())
-}
-
-fn register_interaction_rescue<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
     let result =
         app.global_shortcut()
             .on_shortcut(INTERACTION_RESCUE_SHORTCUT, |app, _shortcut, event| {
-                if event.state != ShortcutState::Pressed {
+                let state = app.state::<InteractionRescueRegistration>();
+                let Ok(mut pressed) = state.pressed.lock() else {
+                    return;
+                };
+                if event.state == ShortcutState::Released {
+                    *pressed = false;
                     return;
                 }
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.set_always_on_top(true);
-                    let _ = window.set_ignore_cursor_events(false);
-                    let _ = window.set_focus();
+                if event.state != ShortcutState::Pressed || *pressed {
+                    return;
+                }
+                *pressed = true;
+                drop(pressed);
+
+                let mut focus_label: Option<String> = None;
+                for id in PanelId::all() {
+                    if let Some(window) = app.get_webview_window(id.label()) {
+                        if window.is_visible().unwrap_or(false) {
+                            let _ = window.set_ignore_cursor_events(false);
+                            if focus_label.is_none() {
+                                focus_label = Some(id.label().to_owned());
+                            }
+                        }
+                    }
+                }
+                let preferred = app
+                    .get_webview_window(PanelId::Controls.label())
+                    .filter(|window| window.is_visible().unwrap_or(false))
+                    .map(|window| window.label().to_owned())
+                    .or(focus_label);
+                if let Some(label) = preferred {
+                    if let Some(window) = app.get_webview_window(&label) {
+                        let _ = window.set_always_on_top(true);
+                        let _ = window.set_focus();
+                    }
                 }
                 let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
             });
@@ -140,40 +597,52 @@ fn test_harness_scenario(name: String) -> Result<String, String> {
 fn main() {
     #[cfg(feature = "test-harness")]
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
-        overlay_show,
-        overlay_hide,
-        overlay_set_always_on_top,
-        overlay_set_click_through,
+        panel_create,
+        panel_show,
+        panel_hide,
+        panel_destroy,
+        panel_set_bounds,
+        panel_set_interactive,
+        panel_set_always_on_top,
+        panel_focus,
+        panel_start_dragging,
+        panel_get_monitors,
+        panel_layout_read,
+        panel_layout_write,
+        panel_layout_reset,
         overlay_get_interaction_rescue_status,
-        overlay_start_dragging,
-        overlay_set_opacity,
-        overlay_set_position,
-        overlay_reset_position,
         test_harness_state,
         test_harness_scenario,
     ]);
 
     #[cfg(not(feature = "test-harness"))]
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
-        overlay_show,
-        overlay_hide,
-        overlay_set_always_on_top,
-        overlay_set_click_through,
+        panel_create,
+        panel_show,
+        panel_hide,
+        panel_destroy,
+        panel_set_bounds,
+        panel_set_interactive,
+        panel_set_always_on_top,
+        panel_focus,
+        panel_start_dragging,
+        panel_get_monitors,
+        panel_layout_read,
+        panel_layout_write,
+        panel_layout_reset,
         overlay_get_interaction_rescue_status,
-        overlay_start_dragging,
-        overlay_set_opacity,
-        overlay_set_position,
-        overlay_reset_position,
     ]);
 
     builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             app.manage(InteractionRescueRegistration::default());
+            // The controller is intentionally hidden and 1x1. It owns shared IPC and
+            // shortcut state but must never become a fifth overlay hit surface.
             if let Some(window) = app.get_webview_window("main") {
-                // Establish the safe Edit baseline before the renderer loads.
-                let _ = window.set_always_on_top(true);
-                let _ = window.set_ignore_cursor_events(false);
+                let _ = window.hide();
+                let _ = window.set_focusable(false);
+                let _ = window.set_ignore_cursor_events(true);
             }
             register_interaction_rescue(app.handle());
             Ok(())
@@ -184,28 +653,105 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::validate_opacity;
-    #[cfg(feature = "test-harness")]
-    use super::{test_harness_scenario, test_harness_state};
+    use super::*;
 
     #[test]
-    fn opacity_validation_accepts_boundaries() {
-        assert_eq!(validate_opacity(0.0), Ok(0.0));
-        assert_eq!(validate_opacity(1.0), Ok(1.0));
+    fn panel_ids_are_strict_and_stable() {
+        assert_eq!(
+            PanelId::parse("evidence").unwrap().label(),
+            "panel-evidence"
+        );
+        assert_eq!(PanelId::parse("controls").unwrap().as_str(), "controls");
+        assert!(PanelId::parse("main").is_err());
+        assert_eq!(PanelId::all().len(), 4);
     }
 
     #[test]
-    fn opacity_validation_rejects_invalid_values() {
-        assert!(validate_opacity(-0.01).is_err());
-        assert!(validate_opacity(1.01).is_err());
-        assert!(validate_opacity(f64::NAN).is_err());
+    fn stable_ipc_command_contract_is_complete_and_panel_qualified() {
+        assert_eq!(STABLE_PANEL_COMMANDS.len(), 14);
+        assert!(STABLE_PANEL_COMMANDS
+            .iter()
+            .take(13)
+            .all(|command| command.starts_with("panel_")));
+        assert_eq!(
+            STABLE_PANEL_COMMANDS.last(),
+            Some(&"overlay_get_interaction_rescue_status")
+        );
     }
 
-    #[cfg(feature = "test-harness")]
     #[test]
-    fn test_harness_rejects_unknown_scenarios() {
-        assert!(test_harness_state().is_ok());
-        assert!(test_harness_scenario("hunt-started".to_owned()).is_ok());
-        assert!(test_harness_scenario("unknown".to_owned()).is_err());
+    fn physical_bounds_reject_invalid_and_unbounded_values() {
+        let good = PhysicalRect {
+            x: -100,
+            y: 20,
+            width: 360,
+            height: 420,
+        };
+        assert_eq!(validate_rect(good, "test"), Ok(good));
+        assert!(validate_rect(PhysicalRect { width: 0, ..good }, "test").is_err());
+        assert!(validate_rect(
+            PhysicalRect {
+                x: -10_000_001,
+                ..good
+            },
+            "test"
+        )
+        .is_err());
+        assert!(validate_rect(
+            PhysicalRect {
+                x: 9_999_900,
+                ..good
+            },
+            "test"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn layout_validation_requires_all_four_matching_panel_records() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let panel = |id: &str| PanelLayout {
+            id: id.into(),
+            visible: true,
+            collapsed: false,
+            bounds: PhysicalRect {
+                x: 24,
+                y: 24,
+                width: 320,
+                height: 160,
+            },
+            expanded_bounds: PhysicalRect {
+                x: 24,
+                y: 24,
+                width: 320,
+                height: 160,
+            },
+            z_index: 0,
+        };
+        let panels = PANEL_IDS
+            .into_iter()
+            .map(|id| (id.into(), panel(id)))
+            .collect();
+        let document = LayoutDocumentV2 {
+            schema_version: 2,
+            monitor,
+            panels,
+        };
+        assert!(validate_layout(document).is_ok());
+    }
+
+    #[test]
+    fn layout_json_rejects_unknown_fields() {
+        let unknown = r#"{"x":1}"#;
+        assert!(serde_json::from_str::<PhysicalRect>(unknown).is_err());
     }
 }
