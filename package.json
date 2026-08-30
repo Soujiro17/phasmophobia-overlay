@@ -17,6 +17,9 @@
     "content:sync": "node --experimental-strip-types scripts/sync-data.ts",
     "content:validate": "node --experimental-strip-types scripts/validate-data.ts",
     "test:coverage:candidate": "vitest run --config vitest.candidate.config.ts --coverage",
+    "offline:check": "node scripts/offline-check.mjs",
+    "security:audit": "node scripts/security-audit.mjs",
+    "performance:benchmark": "node scripts/performance-benchmark.mjs",
     "build": "pnpm --filter @phasmo/desktop build",
     "build:tauri": "pnpm --filter @phasmo/desktop tauri:build",
     "check:cycles": "node scripts/check-critical-cycles.mjs"

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-08-30T01:26:35.211Z",
+  "scope": "S11 security static audit",
+  "status": "PASS",
+  "checks": [
+    {
+      "id": "SEC-001-no-eval",
+      "status": "PASS",
+      "details": "No eval or dynamic Function in production sources"
+    },
+    {
+      "id": "SEC-002-no-remote-runtime",
+      "status": "PASS",
+      "details": "No remote runtime URL in renderer/package sources"
+    },
+    {
+      "id": "SEC-003-no-shell-or-node-fs",
+      "status": "PASS",
+      "details": "Renderer/packages do not import shell or filesystem execution APIs"
+    },
+    {
+      "id": "SEC-004-no-html-sinks",
+      "status": "PASS",
+      "details": "No untrusted HTML sinks"
+    },
+    {
+      "id": "SEC-005-no-frontend-secrets",
+      "status": "PASS",
+      "details": "No credential-like literals in frontend sources"
+    },
+    {
+      "id": "SEC-006-csp",
+      "status": "PASS",
+      "details": "CSP confines scripts/connections to the local origin and disables objects"
+    },
+    {
+      "id": "SEC-007-minimal-capabilities",
+      "status": "PASS",
+      "details": "Capabilities contain only explicit window operations"
+    },
+    {
+      "id": "DEP-001-lockfiles",
+      "status": "PASS",
+      "details": "Pinned pnpm and Cargo lockfiles are present"
+    },
+    {
+      "id": "DEP-002-lifecycle-scripts",
+      "status": "PASS",
+      "details": "Workspace packages have no install-time lifecycle execution"
+    }
+  ],
+  "liveAudits": {
+    "pnpmAudit": "NOT_RUN_NETWORK_DISABLED",
+    "cargoAudit": "NOT_RUN_NETWORK_DISABLED",
+    "sbom": "NOT_RUN_RELEASE_SCOPE",
+    "licenses": "NOT_RUN_RELEASE_SCOPE"
+  },
+  "limits": [
+    "Static source/config inspection only; it does not prove a clean-machine or Windows/Tauri runtime result.",
+    "Live registry advisories, Cargo advisories, SBOM generation, and license authorization require a release environment and are not claimed here."
+  ],
+  "filesInspected": [
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/main.tsx",
+    "apps/desktop/src/native/index.ts",
+    "apps/desktop/src/native/shortcuts.ts",
+    "apps/desktop/src/native/window.ts",
+    "apps/desktop/src/offline-services.ts",
+    "apps/desktop/src/security/index.ts",
+    "apps/desktop/src/security/performance.ts",
+    "apps/desktop/src/security/policy.ts",
+    "apps/desktop/src/styles.css",
+    "packages/bpm/package.json",
+    "packages/bpm/src/index.ts",
+    "packages/candidate-engine/package.json",
+    "packages/candidate-engine/src/index.ts",
+    "packages/data/package.json",
+    "packages/data/src/index.ts",
+    "packages/data/src/local-provider.ts",
+    "packages/domain/package.json",
+    "packages/domain/src/errors.ts",
+    "packages/domain/src/index.ts",
+    "packages/domain/src/schemas.ts",
+    "packages/i18n/package.json",
+    "packages/i18n/src/index.ts",
+    "packages/maps/package.json",
+    "packages/maps/src/index.ts",
+    "packages/timers/package.json",
+    "packages/timers/src/index.ts",
+    "packages/ui/package.json",
+    "packages/ui/src/FoundationShell.tsx",
+    "packages/ui/src/index.ts",
+    "packages/ui/src/OverlayApp.tsx",
+    "apps/desktop/index.html"
+  ]
+}

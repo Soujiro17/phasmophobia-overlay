@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-08-30T01:27:36.053Z",
+  "scope": "S11 deterministic performance benchmark",
+  "status": "PASS_WITH_LIMITS",
+  "environment": {
+    "runtime": "v24.13.0",
+    "platform": "win32",
+    "arch": "x64",
+    "machine": "local worker; not the QA Windows/game machine"
+  },
+  "measurements": [
+    {
+      "label": "candidate-recalculation",
+      "iterations": 1000,
+      "durationMs": 330.94589999994787,
+      "p95Ms": 0.5014999999984866,
+      "budgetMs": 16
+    },
+    {
+      "label": "filter-operations",
+      "iterations": 1000,
+      "durationMs": 210.4441000001534,
+      "p95Ms": 0.4515000000028522,
+      "budgetMs": 100
+    },
+    {
+      "label": "bpm-analysis",
+      "iterations": 1000,
+      "durationMs": 8.842299999931129,
+      "p95Ms": 0.010999999998603016,
+      "budgetMs": 100
+    },
+    {
+      "label": "timer-state-changes",
+      "iterations": 1000,
+      "durationMs": 185.5255000000834,
+      "p95Ms": 0.4408000000039465,
+      "budgetMs": 100
+    }
+  ],
+  "manualBudgets": {
+    "idleCpuPercent": "NOT_MEASURED_EXTERNAL_QA_REQUIRED",
+    "startupMs": "NOT_MEASURED_EXTERNAL_QA_REQUIRED",
+    "memoryTwoHourSoak": "NOT_MEASURED_EXTERNAL_QA_REQUIRED",
+    "journalCycles": "NOT_MEASURED_RENDERER_HARNESS_REQUIRED",
+    "audioNodeLeaks": "NOT_MEASURED_BROWSER_AUDIO_HARNESS_REQUIRED",
+    "duplicateListeners": "NOT_MEASURED_RENDERER_HARNESS_REQUIRED"
+  },
+  "limits": [
+    "Microbenchmarks run in Vitest/Node with synthetic clocks/schedulers and are not a Windows/Tauri/game measurement.",
+    "p95 values are comparative local evidence; CPU idle, startup, heap soak, audio nodes, and listener counts need dedicated external harnesses."
+  ]
+}
