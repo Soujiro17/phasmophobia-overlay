@@ -5,4 +5,5 @@ export {
   type LayoutPersistence,
   type OverlayServices,
   type OverlayWindowPort,
+  type TimerRenderClock,
 } from "./OverlayApp";

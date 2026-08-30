@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { OverlayApp } from "@phasmo/ui";
 import { createOfflineServices } from "./offline-services";
+import { OverlayWindowController, TauriOverlayWindowAdapter } from "./native/window";
+
+const isTauriRuntime = (): boolean =>
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export function App() {
   const services = useMemo(() => createOfflineServices(), []);
+  const windowController = useMemo(() => {
+    if (!isTauriRuntime()) return undefined;
+    return new OverlayWindowController(new TauriOverlayWindowAdapter(invoke));
+  }, []);
   const [candidateEngine, setCandidateEngine] = useState<CandidateEngine | null>(null);
 
   useEffect(() => {
@@ -29,5 +38,14 @@ export function App() {
     );
   }
 
-  return <OverlayApp services={{ ...services, candidateEngine }} />;
+  return (
+    <OverlayApp
+      services={{
+        ...services,
+        candidateEngine,
+        ...(windowController ? { windowPort: windowController } : {}),
+      }}
+      initialViewMode="compact"
+    />
+  );
 }

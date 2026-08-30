@@ -1,6 +1,6 @@
 :root {
   color: #edf2f4;
-  background: #0d1117;
+  background: transparent;
   font-family:
     Inter,
     ui-sans-serif,
@@ -17,7 +17,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: radial-gradient(circle at top right, #1a2630 0, #0d1117 52%);
+  background: transparent;
 }
 button,
 input,
@@ -34,10 +34,10 @@ select {
 }
 html[data-theme="light"] {
   color: #172129;
-  background: #f4f7f8;
+  background: transparent;
 }
 html[data-theme="light"] body {
-  background: #f4f7f8;
+  background: transparent;
 }
 html[data-theme="light"] .overlay-app {
   color: #172129;
@@ -95,6 +95,22 @@ summary:focus-visible {
   padding: 28px clamp(16px, 4vw, 56px) 48px;
   max-width: 1600px;
   margin: auto;
+}
+.overlay-app.mode-compact {
+  min-height: 0;
+  width: max-content;
+  max-width: 100vw;
+  padding: 8px;
+  margin: 0;
+}
+.overlay-app.mode-compact .hud-stage {
+  width: min(420px, calc(100vw - 16px));
+}
+.overlay-app.mode-compact .hud-panel {
+  margin: 0;
+  border-color: #72e6ba88;
+  background: #0d1117cc;
+  box-shadow: 0 8px 28px #00000055;
 }
 .settings-panel {
   max-width: 920px;

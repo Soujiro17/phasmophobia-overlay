@@ -12,6 +12,12 @@ Keeping `Invoke`, `OverlayWindowAdapter`, `OverlayPositionAdapter`, and
 `ShortcutBackend` injectable makes unit tests independent of a running desktop
 window or operating-system shortcut registrar.
 
+The desktop composition root creates `TauriOverlayWindowAdapter` from Tauri's
+`invoke` function only when `__TAURI_INTERNALS__` is present, then injects its
+`OverlayWindowController` into the renderer. Browser development and tests
+therefore remain offline and do not attempt native IPC, while the native
+window starts in the compact HUD view.
+
 | Renderer operation | Tauri command/event                               | Evidence                                                     |
 | ------------------ | ------------------------------------------------- | ------------------------------------------------------------ |
 | Show/hide          | `overlay_show` / `overlay_hide`                   | `tests/native/window-manager.test.ts`                        |
@@ -39,6 +45,9 @@ runtime boundary.
 coupling the domain-facing code to a Tauri tray implementation. The baseline
 does not enable a tray plugin or claim a rendered tray icon; a later native
 integration can supply the adapter and dispose the returned subscription.
+The compact HUD provides an Escape keyboard route and an explicit mode button
+for restoring edit interaction; global/tray escape behavior remains an
+external manual gate until a native shortcut/tray backend is supplied.
 
 The service normalizes shortcut strings to trimmed uppercase, rejects empty
 values, detects duplicate assignments before touching the backend, registers a

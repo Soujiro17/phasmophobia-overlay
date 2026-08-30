@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { LocalDataProvider } from "@phasmo/data";
@@ -8,7 +8,29 @@ import snapshot from "../../content/snapshots/normalized-content.json";
 import assetManifest from "../../assets-manifest.json";
 import { OfflineMapService } from "@phasmo/maps";
 import { TimerEngine } from "@phasmo/timers";
-import { OverlayApp, type OverlayServices } from "@phasmo/ui";
+import { FakeClock } from "@phasmo/timers";
+import { OverlayApp, type OverlayServices, type TimerRenderClock } from "@phasmo/ui";
+
+class ManualRenderClock implements TimerRenderClock {
+  private handler: (() => void) | undefined;
+
+  setInterval(handler: () => void): symbol {
+    this.handler = handler;
+    return Symbol("render-clock");
+  }
+
+  clearInterval(): void {
+    this.handler = undefined;
+  }
+
+  tick(): void {
+    this.handler?.();
+  }
+
+  get active(): boolean {
+    return this.handler !== undefined;
+  }
+}
 
 async function services(): Promise<OverlayServices> {
   const provider = new LocalDataProvider(snapshot);
@@ -47,6 +69,51 @@ describe("S8 investigation renderer", () => {
     expect(screen.getByRole("button", { name: /Spirit Box: Unknown/i })).toBeVisible();
     expect(screen.getByText(/\d+ remaining/)).toBeVisible();
   }, 30_000);
+
+  it("renders timer countdowns from one deterministic clock and cleans it up", async () => {
+    const clock = new FakeClock();
+    const renderClock = new ManualRenderClock();
+    const timers = new TimerEngine({
+      clock,
+      scheduler: { setTimeout: () => Symbol("timer"), clearTimeout: () => undefined },
+    });
+    const user = userEvent.setup();
+    const view = render(
+      <OverlayApp services={{ ...(await services()), timers, timerRenderClock: renderClock }} />,
+    );
+    const hud = within(await screen.findByRole("region", { name: "Compact HUD" }));
+    await user.click(hud.getByRole("button", { name: "Start Hunt" }));
+    expect(
+      within(screen.getByRole("article", { name: "Hunt timer" })).getByText("1:00"),
+    ).toBeVisible();
+    clock.advance(1_000);
+    renderClock.tick();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("article", { name: "Hunt timer" })).getByText("0:59"),
+      ).toBeVisible(),
+    );
+    expect(renderClock.active).toBe(true);
+    view.unmount();
+    expect(renderClock.active).toBe(false);
+  }, 30_000);
+
+  it("restores edit mode through the Escape route from compact overlay mode", async () => {
+    const user = userEvent.setup();
+    const setInteractive = vi.fn(async () => undefined);
+    render(
+      <OverlayApp
+        initialViewMode="compact"
+        services={{ ...(await services()), windowPort: { setInteractive } }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Compact HUD" });
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(setInteractive).toHaveBeenLastCalledWith(true));
+    expect(screen.getByRole("button", { name: "Overlay mode" })).toBeVisible();
+  });
 
   it("supports journal search, selection, expansion, and reset", async () => {
     const user = userEvent.setup();

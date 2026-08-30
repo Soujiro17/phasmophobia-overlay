@@ -75,6 +75,10 @@ describe("S12 renderer E2E flows", () => {
     expect(
       within(screen.getByRole("article", { name: "Cooldown timer" })).getByText("running"),
     ).toBeVisible();
+    await user.click(hud.getByRole("button", { name: "Reset Cooldown" }));
+    expect(
+      within(screen.getByRole("article", { name: "Cooldown timer" })).getByText("idle"),
+    ).toBeVisible();
     await user.click(hud.getByRole("button", { name: "Start Incense" }));
     await user.click(hud.getByRole("button", { name: "Stop Incense" }));
     await user.click(hud.getByRole("button", { name: "Start BPM" }));

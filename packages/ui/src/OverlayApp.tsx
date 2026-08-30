@@ -51,7 +51,19 @@ export interface OverlayServices {
   windowPort?: OverlayWindowPort;
   layout?: LayoutPersistence;
   settings?: SettingsStore;
+  /** Injectable render scheduler; production uses one interval and tests use fake clocks. */
+  timerRenderClock?: TimerRenderClock;
 }
+
+export interface TimerRenderClock {
+  setInterval(handler: () => void, delayMs: number): unknown;
+  clearInterval(handle: unknown): void;
+}
+
+const systemTimerRenderClock: TimerRenderClock = {
+  setInterval: (handler, delayMs) => globalThis.setInterval(handler, delayMs),
+  clearInterval: (handle) => globalThis.clearInterval(handle as ReturnType<typeof setInterval>),
+};
 
 type CatalogState =
   | { status: "loading" }
@@ -119,12 +131,20 @@ const observationLabel: Record<CandidateObservation["kind"], string> = {
   "elimination-test": "Elimination test",
 };
 
-function useTimerState(engine: TimerEngine): TimerEngineSnapshot {
+function useTimerState(
+  engine: TimerEngine,
+  renderClock: TimerRenderClock = systemTimerRenderClock,
+): TimerEngineSnapshot {
   const [state, setState] = useState(() => engine.getState());
   useEffect(() => {
     setState(engine.getState());
-    return engine.subscribe(setState);
-  }, [engine]);
+    const unsubscribe = engine.subscribe(setState);
+    const interval = renderClock.setInterval(() => setState(engine.tick()), 100);
+    return () => {
+      renderClock.clearInterval(interval);
+      unsubscribe();
+    };
+  }, [engine, renderClock]);
   return state;
 }
 
@@ -144,11 +164,13 @@ function TimerCard({
   timer,
   onStart,
   onStop,
+  onReset,
 }: {
   kind: TimerKind;
   timer: TimerSnapshot | undefined;
   onStart: () => void;
   onStop: () => void;
+  onReset: () => void;
 }) {
   const title = kind === "incense" ? "Incense" : kind === "cooldown" ? "Cooldown" : "Hunt";
   return (
@@ -158,6 +180,7 @@ function TimerCard({
         <span className="timer-status">{timer?.status ?? "idle"}</span>
       </div>
       <strong className="timer-value">{formatDuration(timer?.remainingMs ?? 0)}</strong>
+      <small className="timer-elapsed">Elapsed {formatDuration(timer?.elapsedMs ?? 0)}</small>
       <div className="timer-card__actions">
         <button
           type="button"
@@ -175,6 +198,14 @@ function TimerCard({
         >
           Stop
         </button>
+        <button
+          type="button"
+          aria-label={`Reset ${title}`}
+          onClick={onReset}
+          disabled={!timer || timer.status === "idle"}
+        >
+          Reset
+        </button>
       </div>
     </article>
   );
@@ -187,6 +218,9 @@ function HudPanel({
   bpmState,
   onTimerStart,
   onTimerStop,
+  onTimerReset,
+  onToggleInteractive,
+  interactive,
   onBpmStart,
   onBpmTap,
   onBpmStop,
@@ -203,6 +237,9 @@ function HudPanel({
   bpmState: AudioSessionSnapshot;
   onTimerStart: (kind: TimerKind) => void;
   onTimerStop: (kind: TimerKind) => void;
+  onTimerReset: (kind: TimerKind) => void;
+  onToggleInteractive: () => void;
+  interactive: boolean;
   onBpmStart: () => void;
   onBpmTap: () => void;
   onBpmStop: () => void;
@@ -225,7 +262,13 @@ function HudPanel({
           <p className="eyebrow">Live investigation</p>
           <h2>Compact HUD</h2>
         </div>
-        <span className="drag-hint">Drag panel</span>
+        <div className="hud-panel__actions">
+          <span className="drag-hint">Drag panel</span>
+          <span className="escape-hint">Esc: edit mode</span>
+          <button type="button" onClick={onToggleInteractive}>
+            {interactive ? "Overlay mode" : "Edit mode"}
+          </button>
+        </div>
       </header>
       <div className="hud-metrics" aria-label="Investigation summary">
         <div>
@@ -258,18 +301,21 @@ function HudPanel({
           timer={timers.get("hunt")}
           onStart={() => onTimerStart("hunt")}
           onStop={() => onTimerStop("hunt")}
+          onReset={() => onTimerReset("hunt")}
         />
         <TimerCard
           kind="incense"
           timer={timers.get("incense")}
           onStart={() => onTimerStart("incense")}
           onStop={() => onTimerStop("incense")}
+          onReset={() => onTimerReset("incense")}
         />
         <TimerCard
           kind="cooldown"
           timer={timers.get("cooldown")}
           onStart={() => onTimerStart("cooldown")}
           onStop={() => onTimerStop("cooldown")}
+          onReset={() => onTimerReset("cooldown")}
         />
       </div>
       <div className="hud-controls">
@@ -923,7 +969,13 @@ function SettingsPanel({
   );
 }
 
-export function OverlayApp({ services }: { services: OverlayServices }) {
+export function OverlayApp({
+  services,
+  initialViewMode = "full",
+}: {
+  services: OverlayServices;
+  initialViewMode?: ViewMode;
+}) {
   const settingsStore = useMemo(
     () => services.settings ?? new SettingsStore(),
     [services.settings],
@@ -939,7 +991,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
   const [candidateState, setCandidateState] = useState<CandidateEngineState>(() =>
     services.candidateEngine.initialState({ locale }),
   );
-  const [viewMode, setViewMode] = useState<ViewMode>("full");
+  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
   const [panel, setPanel] = useState<Panel>("journal");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -954,8 +1006,15 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
     x: number;
     y: number;
   } | null>(null);
-  const timerState = useTimerState(services.timers);
+  const timerState = useTimerState(services.timers, services.timerRenderClock);
   const bpmState = useBpmState(services.bpm);
+
+  useEffect(() => {
+    return () => {
+      services.timers.resetAll();
+      void services.bpm.stop();
+    };
+  }, [services.bpm, services.timers]);
 
   const persistSettings = useCallback(
     (next: SettingsDocument) => {
@@ -1143,6 +1202,16 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
     },
     [services.timers],
   );
+  const resetTimer = useCallback(
+    (kind: TimerKind) => {
+      try {
+        services.timers.reset(kind);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Timer could not be reset");
+      }
+    },
+    [services.timers],
+  );
   const startBpm = useCallback(() => {
     void services.bpm
       .start("fixture")
@@ -1218,6 +1287,18 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
     setSettingsDocument(defaults);
     setError(null);
   }, [settingsStore]);
+  const setInteractiveMode = useCallback(
+    (interactive: boolean) => {
+      persistSettings({
+        ...settingsDocument,
+        settings: {
+          ...settingsDocument.settings,
+          overlay: { ...settingsDocument.settings.overlay, clickThrough: !interactive },
+        },
+      });
+    },
+    [persistSettings, settingsDocument],
+  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1229,7 +1310,11 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
         target?.tagName === "SELECT"
       )
         return;
-      if (event.key === "Escape") setViewMode("compact");
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setInteractiveMode(true);
+        setViewMode("compact");
+      }
       if (event.key === "j" && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         setPanel("journal");
@@ -1246,7 +1331,7 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
     };
     globalThis.addEventListener("keydown", onKey);
     return () => globalThis.removeEventListener("keydown", onKey);
-  }, [reset]);
+  }, [reset, setInteractiveMode]);
 
   const hud = (
     <HudPanel
@@ -1256,6 +1341,9 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
       bpmState={bpmState}
       onTimerStart={startTimer}
       onTimerStop={stopTimer}
+      onTimerReset={resetTimer}
+      onToggleInteractive={() => setInteractiveMode(!settings.overlay.clickThrough)}
+      interactive={!settings.overlay.clickThrough}
       onBpmStart={startBpm}
       onBpmTap={tapBpm}
       onBpmStop={stopBpm}
@@ -1272,24 +1360,26 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
       className={`overlay-app mode-${viewMode} theme-${settings.theme}`}
       aria-labelledby="app-title"
     >
-      <header className="app-header">
-        <div>
-          <p className="eyebrow">{t("app.eyebrow")}</p>
-          <h1 id="app-title">Phasmo Overlay</h1>
-          <p className="foundation-status">{t("app.ready")}</p>
-        </div>
-        <div className="app-actions">
-          <button
-            type="button"
-            onClick={() => setViewMode(viewMode === "full" ? "compact" : "full")}
-          >
-            {viewMode === "full" ? t("app.compactHud") : t("app.fullJournal")}
-          </button>
-          <button type="button" onClick={reset} aria-label={t("app.resetInvestigation")}>
-            {t("app.reset")}
-          </button>
-        </div>
-      </header>
+      {viewMode !== "compact" ? (
+        <header className="app-header">
+          <div>
+            <p className="eyebrow">{t("app.eyebrow")}</p>
+            <h1 id="app-title">Phasmo Overlay</h1>
+            <p className="foundation-status">{t("app.ready")}</p>
+          </div>
+          <div className="app-actions">
+            <button
+              type="button"
+              onClick={() => setViewMode(viewMode === "full" ? "compact" : "full")}
+            >
+              {viewMode === "full" ? t("app.compactHud") : t("app.fullJournal")}
+            </button>
+            <button type="button" onClick={reset} aria-label={t("app.resetInvestigation")}>
+              {t("app.reset")}
+            </button>
+          </div>
+        </header>
+      ) : null}
       {error ? (
         <div className="error-banner" role="alert">
           <strong>{t("app.attention")}</strong>
@@ -1315,46 +1405,48 @@ export function OverlayApp({ services }: { services: OverlayServices }) {
       ) : null}
       {catalog.status === "ready" ? (
         <>
-          <nav className="panel-tabs" aria-label={t("nav.label")}>
-            <button
-              type="button"
-              className={panel === "journal" ? "active" : ""}
-              aria-current={panel === "journal" ? "page" : undefined}
-              onClick={() => {
-                setPanel("journal");
-                setViewMode("full");
-              }}
-            >
-              {t("nav.journal")}
-            </button>
-            <button
-              type="button"
-              className={panel === "hud" ? "active" : ""}
-              aria-current={panel === "hud" ? "page" : undefined}
-              onClick={() => setPanel("hud")}
-            >
-              {t("nav.hud")}
-            </button>
-            <button
-              type="button"
-              className={panel === "maps" ? "active" : ""}
-              aria-current={panel === "maps" ? "page" : undefined}
-              onClick={() => setPanel("maps")}
-            >
-              {t("nav.maps")}
-            </button>
-            <button
-              type="button"
-              className={panel === "settings" ? "active" : ""}
-              aria-current={panel === "settings" ? "page" : undefined}
-              onClick={() => {
-                setPanel("settings");
-                setViewMode("full");
-              }}
-            >
-              {t("nav.settings")}
-            </button>
-          </nav>
+          {viewMode !== "compact" ? (
+            <nav className="panel-tabs" aria-label={t("nav.label")}>
+              <button
+                type="button"
+                className={panel === "journal" ? "active" : ""}
+                aria-current={panel === "journal" ? "page" : undefined}
+                onClick={() => {
+                  setPanel("journal");
+                  setViewMode("full");
+                }}
+              >
+                {t("nav.journal")}
+              </button>
+              <button
+                type="button"
+                className={panel === "hud" ? "active" : ""}
+                aria-current={panel === "hud" ? "page" : undefined}
+                onClick={() => setPanel("hud")}
+              >
+                {t("nav.hud")}
+              </button>
+              <button
+                type="button"
+                className={panel === "maps" ? "active" : ""}
+                aria-current={panel === "maps" ? "page" : undefined}
+                onClick={() => setPanel("maps")}
+              >
+                {t("nav.maps")}
+              </button>
+              <button
+                type="button"
+                className={panel === "settings" ? "active" : ""}
+                aria-current={panel === "settings" ? "page" : undefined}
+                onClick={() => {
+                  setPanel("settings");
+                  setViewMode("full");
+                }}
+              >
+                {t("nav.settings")}
+              </button>
+            </nav>
+          ) : null}
           {viewMode === "compact" || panel === "hud" ? (
             <div className="hud-stage">{hud}</div>
           ) : null}
