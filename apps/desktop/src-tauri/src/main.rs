@@ -151,18 +151,39 @@ struct PanelWindowStateSnapshot {
     panels: BTreeMap<String, PanelRuntimeSnapshot>,
 }
 
+struct PanelWindowStateData {
+    mode: String,
+    layout: Option<LayoutDocumentV2>,
+    panels: BTreeMap<String, PanelRuntimeSnapshot>,
+}
+
 struct PanelWindowState {
-    mode: Mutex<String>,
-    layout: Mutex<Option<LayoutDocumentV2>>,
-    panels: Mutex<BTreeMap<String, PanelRuntimeSnapshot>>,
+    data: Mutex<PanelWindowStateData>,
+}
+
+fn default_panel_runtime() -> PanelRuntimeSnapshot {
+    PanelRuntimeSnapshot {
+        bounds: PhysicalRect {
+            x: 0,
+            y: 0,
+            width: 1,
+            height: 1,
+        },
+        visible: false,
+        collapsed: false,
+        always_on_top: true,
+        interactive: true,
+    }
 }
 
 impl Default for PanelWindowState {
     fn default() -> Self {
         Self {
-            mode: Mutex::new("edit".to_owned()),
-            layout: Mutex::new(None),
-            panels: Mutex::new(BTreeMap::new()),
+            data: Mutex::new(PanelWindowStateData {
+                mode: "edit".to_owned(),
+                layout: None,
+                panels: BTreeMap::new(),
+            }),
         }
     }
 }
@@ -203,25 +224,19 @@ fn validate_monitor(monitor: &LayoutMonitor, context: &str) -> Result<(), String
 }
 
 fn panel_state_snapshot(state: &PanelWindowState) -> Result<PanelWindowStateSnapshot, String> {
-    let mode = state
-        .mode
+    let data = state
+        .data
         .lock()
-        .map_err(|_| "panel state mode is unavailable".to_owned())?
-        .clone();
-    let layout = state
-        .layout
-        .lock()
-        .map_err(|_| "panel state layout is unavailable".to_owned())?
-        .clone();
-    let panels = state
-        .panels
-        .lock()
-        .map_err(|_| "panel state panels are unavailable".to_owned())?
-        .clone();
-    Ok(PanelWindowStateSnapshot {
+        .map_err(|_| "panel state is unavailable".to_owned())?;
+    let PanelWindowStateData {
         mode,
         layout,
         panels,
+    } = &*data;
+    Ok(PanelWindowStateSnapshot {
+        mode: mode.clone(),
+        layout: layout.clone(),
+        panels: panels.clone(),
     })
 }
 
@@ -238,34 +253,47 @@ fn update_panel_state<F>(state: &PanelWindowState, id: PanelId, update: F) -> Re
 where
     F: FnOnce(&mut PanelRuntimeSnapshot),
 {
-    let mut panels = state
-        .panels
+    let mut data = state
+        .data
         .lock()
-        .map_err(|_| "panel state panels are unavailable".to_owned())?;
-    let panel = panels
+        .map_err(|_| "panel state is unavailable".to_owned())?;
+    let panel = data
+        .panels
         .entry(id.as_str().to_owned())
-        .or_insert_with(|| PanelRuntimeSnapshot {
-            bounds: PhysicalRect {
-                x: 0,
-                y: 0,
-                width: 1,
-                height: 1,
-            },
-            visible: false,
-            collapsed: false,
-            always_on_top: true,
-            interactive: true,
-        });
+        .or_insert_with(default_panel_runtime);
     update(panel);
     Ok(())
 }
 
-fn recompute_mode(state: &PanelWindowState) -> Result<(), String> {
-    let panels = state
-        .panels
+fn update_panel_and_layout<F>(
+    state: &PanelWindowState,
+    id: PanelId,
+    update: F,
+) -> Result<(), String>
+where
+    F: FnOnce(&mut PanelRuntimeSnapshot, Option<&mut PanelLayout>),
+{
+    let mut data = state
+        .data
         .lock()
-        .map_err(|_| "panel state panels are unavailable".to_owned())?;
-    let visible = panels.values().filter(|panel| panel.visible);
+        .map_err(|_| "panel state is unavailable".to_owned())?;
+    let PanelWindowStateData { layout, panels, .. } = &mut *data;
+    let panel = panels
+        .entry(id.as_str().to_owned())
+        .or_insert_with(default_panel_runtime);
+    let layout_panel = layout
+        .as_mut()
+        .and_then(|document| document.panels.get_mut(id.as_str()));
+    update(panel, layout_panel);
+    Ok(())
+}
+
+fn recompute_mode(state: &PanelWindowState) -> Result<(), String> {
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "panel state is unavailable".to_owned())?;
+    let visible = data.panels.values().filter(|panel| panel.visible);
     let mut any_visible = false;
     let mut all_interactive = true;
     let mut all_click_through = true;
@@ -275,38 +303,33 @@ fn recompute_mode(state: &PanelWindowState) -> Result<(), String> {
         all_click_through &= !panel.interactive;
     }
     if any_visible && (all_interactive || all_click_through) {
-        let mut mode = state
-            .mode
-            .lock()
-            .map_err(|_| "panel state mode is unavailable".to_owned())?;
-        *mode = if all_interactive { "edit" } else { "gameplay" }.to_owned();
+        data.mode = if all_interactive {
+            "edit".to_owned()
+        } else {
+            "gameplay".to_owned()
+        };
     }
     Ok(())
 }
 
 fn sync_layout_state(state: &PanelWindowState, document: LayoutDocumentV2) -> Result<(), String> {
-    {
-        let mut layout = state
-            .layout
-            .lock()
-            .map_err(|_| "panel state layout is unavailable".to_owned())?;
-        *layout = Some(document.clone());
-    }
-    let mut panels = state
-        .panels
+    let mut data = state
+        .data
         .lock()
-        .map_err(|_| "panel state panels are unavailable".to_owned())?;
+        .map_err(|_| "panel state is unavailable".to_owned())?;
+    data.layout = Some(document.clone());
     for id in PANEL_IDS {
         if let Some(panel) = document.panels.get(id) {
-            let runtime = panels
-                .entry(id.to_owned())
-                .or_insert_with(|| PanelRuntimeSnapshot {
-                    bounds: panel.bounds,
-                    visible: panel.visible,
-                    collapsed: panel.collapsed,
-                    always_on_top: true,
-                    interactive: true,
-                });
+            let runtime =
+                data.panels
+                    .entry(id.to_owned())
+                    .or_insert_with(|| PanelRuntimeSnapshot {
+                        bounds: panel.bounds,
+                        visible: panel.visible,
+                        collapsed: panel.collapsed,
+                        always_on_top: true,
+                        interactive: true,
+                    });
             runtime.bounds = panel.bounds;
             runtime.visible = panel.visible;
             runtime.collapsed = panel.collapsed;
@@ -419,14 +442,11 @@ fn handle_panel_moved<R: tauri::Runtime>(
     let app = window.app_handle();
     let state = app.state::<PanelWindowState>();
     let updated = {
-        let Ok(mut layout) = state.layout.lock() else {
-            eprintln!(
-                "Panel layout state is unavailable while moving {}",
-                id.as_str()
-            );
+        let Ok(mut data) = state.data.lock() else {
+            eprintln!("Panel state is unavailable while moving {}", id.as_str());
             return;
         };
-        let Some(document) = layout.as_mut() else {
+        let Some(document) = data.layout.as_mut() else {
             return;
         };
         apply_moved_position(document, id, position)
@@ -583,14 +603,12 @@ fn panel_show(
             id.as_str()
         )
     })?;
-    update_panel_state(&state, id, |panel| panel.visible = true)?;
-    if let Ok(mut layout) = state.layout.lock() {
-        if let Some(document) = layout.as_mut() {
-            if let Some(panel) = document.panels.get_mut(id.as_str()) {
-                panel.visible = true;
-            }
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.visible = true;
+        if let Some(panel) = layout {
+            panel.visible = true;
         }
-    }
+    })?;
     emit_panel_state(&app, &state)
 }
 
@@ -607,14 +625,12 @@ fn panel_hide(
             id.as_str()
         )
     })?;
-    update_panel_state(&state, id, |panel| panel.visible = false)?;
-    if let Ok(mut layout) = state.layout.lock() {
-        if let Some(document) = layout.as_mut() {
-            if let Some(panel) = document.panels.get_mut(id.as_str()) {
-                panel.visible = false;
-            }
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.visible = false;
+        if let Some(panel) = layout {
+            panel.visible = false;
         }
-    }
+    })?;
     emit_panel_state(&app, &state)
 }
 
@@ -650,22 +666,20 @@ fn panel_set_bounds(
         "panel bounds",
     )?;
     apply_bounds(&panel_window(&app, id)?, rect)?;
-    update_panel_state(&state, id, |panel| panel.bounds = rect)?;
-    if let Ok(mut layout) = state.layout.lock() {
-        if let Some(document) = layout.as_mut() {
-            if let Some(panel) = document.panels.get_mut(id.as_str()) {
-                let dx = rect.x - panel.bounds.x;
-                let dy = rect.y - panel.bounds.y;
-                panel.bounds = rect;
-                if panel.collapsed {
-                    panel.expanded_bounds.x += dx;
-                    panel.expanded_bounds.y += dy;
-                } else {
-                    panel.expanded_bounds = rect;
-                }
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.bounds = rect;
+        if let Some(panel) = layout {
+            let dx = rect.x - panel.bounds.x;
+            let dy = rect.y - panel.bounds.y;
+            panel.bounds = rect;
+            if panel.collapsed {
+                panel.expanded_bounds.x += dx;
+                panel.expanded_bounds.y += dy;
+            } else {
+                panel.expanded_bounds = rect;
             }
         }
-    }
+    })?;
     emit_panel_state(&app, &state)
 }
 
@@ -816,13 +830,11 @@ fn panel_layout_reset(
         fs::rename(&path, &backup)
             .map_err(|error| format!("cannot back up reset panel layout: {error}"))?;
     }
-    {
-        let mut layout = state
-            .layout
-            .lock()
-            .map_err(|_| "panel state layout is unavailable".to_owned())?;
-        *layout = None;
-    }
+    let mut data = state
+        .data
+        .lock()
+        .map_err(|_| "panel state is unavailable".to_owned())?;
+    data.layout = None;
     emit_panel_state(&app, &state)
 }
 
