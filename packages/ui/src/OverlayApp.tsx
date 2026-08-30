@@ -53,6 +53,7 @@ export interface OverlayWindowPort {
   loadLayout?(monitor: MonitorContext): Promise<LayoutReadResult>;
   persistLayout?(document: LayoutDocumentV2): Promise<void>;
   resetLayout?(monitor: MonitorContext): Promise<LayoutDocumentV2>;
+  getMonitors?(): Promise<readonly MonitorContext[]>;
   applyState?(state: OverlayPanelState): void;
   subscribeState?(handler: (state: OverlayPanelState) => void): Promise<() => void>;
 }
@@ -162,6 +163,14 @@ const distributedMonitor: MonitorContext = {
   workArea: { x: 0, y: 0, width: 1920, height: 1040 },
   dpi: 96,
 };
+
+async function resolvePrimaryMonitor(
+  windowPort: OverlayWindowPort | undefined,
+): Promise<MonitorContext> {
+  const monitors = await windowPort?.getMonitors?.();
+  if (monitors?.length) return monitors[0]!;
+  return distributedMonitor;
+}
 
 type DistributedPanelState = Readonly<{ visible: boolean; collapsed: boolean }>;
 type DistributedPanelStates = Readonly<Record<PanelId, DistributedPanelState>>;
@@ -1470,10 +1479,13 @@ export function OverlayApp({
   services,
   initialViewMode = "full",
   panelId,
+  ownsWindowLifecycle = true,
 }: {
   services: OverlayServices;
   initialViewMode?: ViewMode;
   panelId?: PanelId | undefined;
+  /** Only the hidden controller creates/configures the shared panel surface. */
+  ownsWindowLifecycle?: boolean;
 }) {
   const settingsStore = useMemo(
     () => services.settings ?? new SettingsStore(),
@@ -1497,7 +1509,11 @@ export function OverlayApp({
   const settings = settingsDocument.settings;
   const locale: Locale = settings.locale;
   const t = createTranslator(locale);
-  const layout = services.layout ?? localLayout;
+  // Native panel bounds are persisted by the controller in physical
+  // coordinates. Keep the legacy localStorage position seam only for the
+  // single-window fallback; mixing both stores lets one renderer overwrite the
+  // native source of truth.
+  const layout = services.layout ?? (services.windowPort?.initialize ? undefined : localLayout);
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [candidateState, setCandidateState] = useState<CandidateEngineState>(() =>
     services.candidateEngine.initialState({ locale }),
@@ -1636,8 +1652,8 @@ export function OverlayApp({
     const windowPort = services.windowPort;
     if (!windowPort?.loadLayout) return;
     let active = true;
-    void windowPort
-      .loadLayout(distributedMonitor)
+    void resolvePrimaryMonitor(windowPort)
+      .then((monitor) => windowPort.loadLayout!(monitor))
       .then(async (result) => {
         if (!active) return;
         setPanelStates(
@@ -1652,7 +1668,8 @@ export function OverlayApp({
           ) as DistributedPanelStates,
         );
         setPanelMode(windowPort.getRecoveryState?.().mode ?? "edit");
-        if (windowPort.initialize) await windowPort.initialize(result.document);
+        if (ownsWindowLifecycle && windowPort.initialize)
+          await windowPort.initialize(result.document);
       })
       .catch((reason: unknown) => {
         if (active)
@@ -1663,7 +1680,7 @@ export function OverlayApp({
     return () => {
       active = false;
     };
-  }, [services.windowPort]);
+  }, [ownsWindowLifecycle, services.windowPort]);
 
   useEffect(() => {
     let active = true;
@@ -1689,6 +1706,7 @@ export function OverlayApp({
   }, [locale, services.maps, services.provider]);
 
   useEffect(() => {
+    if (!layout) return;
     let active = true;
     void layout.read().then((saved) => {
       if (active && saved) setPosition(saved);
@@ -1706,7 +1724,7 @@ export function OverlayApp({
         y: dragOrigin.y + event.clientY - dragOrigin.pointerY,
       });
     const onUp = () => {
-      void layout.write(position);
+      if (layout) void layout.write(position);
       setDragOrigin(null);
     };
     globalThis.addEventListener("pointermove", onMove);
@@ -1858,7 +1876,7 @@ export function OverlayApp({
   );
   const resetLayout = useCallback(() => {
     setPosition(DEFAULT_POSITION);
-    void layout.clear();
+    if (layout) void layout.clear();
     void services.windowPort?.resetPosition?.();
   }, [layout, services.windowPort]);
   const updateOpacity = useCallback(
@@ -2047,8 +2065,13 @@ export function OverlayApp({
     void services
       .interactionRescue(() => {
         if (!active) return;
-        // The native rescue action restores pointer events before this state update.
-        setInteractiveMode(true);
+        // The native rescue action restores pointer events and publishes the
+        // authoritative mode snapshot. Only the legacy single-window seam
+        // needs the renderer-side fallback call; distributed panels must not
+        // fan out duplicate native rescue operations.
+        if (!services.windowPort?.setMode && services.windowPort?.setInteractive) {
+          void services.windowPort.setInteractive(true);
+        }
         setPanelMode("edit");
         if (initialViewMode !== "panels") setViewMode("compact");
       })
@@ -2066,7 +2089,7 @@ export function OverlayApp({
       active = false;
       unsubscribe?.();
     };
-  }, [initialViewMode, services.interactionRescue, setInteractiveMode]);
+  }, [initialViewMode, services.interactionRescue, services.windowPort]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -2308,8 +2331,10 @@ export function OverlayApp({
               onResetSettings={() => {
                 void (async () => {
                   try {
-                    if (services.windowPort?.resetLayout)
-                      await services.windowPort.resetLayout(distributedMonitor);
+                    if (services.windowPort?.resetLayout) {
+                      const monitor = await resolvePrimaryMonitor(services.windowPort);
+                      await services.windowPort.resetLayout(monitor);
+                    }
                     setPanelStates(distributedPanelDefaults);
                     setPanelActionError(null);
                   } catch (reason) {

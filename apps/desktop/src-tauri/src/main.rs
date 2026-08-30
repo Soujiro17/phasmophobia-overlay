@@ -130,6 +130,7 @@ struct InteractionRescueRegistration {
 #[derive(Default)]
 struct PanelWindowLifecycle {
     create_lock: Mutex<()>,
+    layout_lock: Mutex<()>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -383,7 +384,7 @@ fn current_monitors<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<Vec<LayoutM
     let monitors = app
         .available_monitors()
         .map_err(|error| format!("cannot enumerate monitors: {error}"))?;
-    let contexts = monitors
+    let mut contexts = monitors
         .into_iter()
         .map(|monitor| {
             let work_area = monitor.work_area();
@@ -417,6 +418,28 @@ fn current_monitors<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<Vec<LayoutM
     if contexts.is_empty() {
         return Err("no display monitor is available for panel windows".into());
     }
+    // `available_monitors` does not promise ordering. Put the primary display
+    // first so the renderer's current-monitor fallback is deterministic and
+    // reset/default layout always targets the primary work area.
+    if let Some(primary) = app
+        .primary_monitor()
+        .map_err(|error| format!("cannot resolve primary monitor: {error}"))?
+    {
+        let primary_position = primary.position();
+        contexts.sort_by_key(|monitor| {
+            (
+                if monitor.work_area.x == primary_position.x
+                    && monitor.work_area.y == primary_position.y
+                {
+                    0
+                } else {
+                    1
+                },
+                monitor.work_area.x,
+                monitor.work_area.y,
+            )
+        });
+    }
     Ok(contexts)
 }
 
@@ -441,6 +464,7 @@ fn handle_panel_moved<R: tauri::Runtime>(
     };
     let app = window.app_handle();
     let state = app.state::<PanelWindowState>();
+    let lifecycle = app.state::<PanelWindowLifecycle>();
     let updated = {
         let Ok(mut data) = state.data.lock() else {
             eprintln!("Panel state is unavailable while moving {}", id.as_str());
@@ -450,6 +474,13 @@ fn handle_panel_moved<R: tauri::Runtime>(
             return;
         };
         apply_moved_position(document, id, position)
+    };
+    let Ok(_layout_guard) = lifecycle.layout_lock.lock() else {
+        eprintln!(
+            "Panel layout persistence is unavailable while moving {}",
+            id.as_str()
+        );
+        return;
     };
     if let Err(error) = write_layout_document(app, &updated) {
         eprintln!(
@@ -636,13 +667,20 @@ fn panel_hide(
 
 #[tauri::command]
 fn panel_destroy(app: AppHandle, id: String) -> Result<(), String> {
+    let state = app.state::<PanelWindowState>();
     let id = PanelId::parse(&id)?;
     if let Some(window) = app.get_webview_window(id.label()) {
         window
             .close()
             .map_err(|error| format!("cannot destroy {} panel: {error}", id.as_str()))?;
     }
-    Ok(())
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.visible = false;
+        if let Some(panel) = layout {
+            panel.visible = false;
+        }
+    })?;
+    emit_panel_state(&app, &state)
 }
 
 #[tauri::command]
@@ -784,8 +822,13 @@ fn write_layout_document<R: tauri::Runtime>(
 #[tauri::command]
 fn panel_layout_read(
     app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
     state: tauri::State<'_, PanelWindowState>,
 ) -> Result<Option<LayoutDocumentV2>, String> {
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
     let path = layout_path(&app, LAYOUT_FILE_NAME)?;
     if !path.exists() {
         return Ok(None);
@@ -805,10 +848,15 @@ fn panel_layout_read(
 #[tauri::command]
 fn panel_layout_write(
     app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
     state: tauri::State<'_, PanelWindowState>,
     document: LayoutDocumentV2,
 ) -> Result<(), String> {
     let document = validate_layout(document)?;
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
     write_layout_document(&app, &document)?;
     sync_layout_state(&state, document)?;
     emit_panel_state(&app, &state)?;
@@ -818,8 +866,13 @@ fn panel_layout_write(
 #[tauri::command]
 fn panel_layout_reset(
     app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
     state: tauri::State<'_, PanelWindowState>,
 ) -> Result<(), String> {
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
     let path = layout_path(&app, LAYOUT_FILE_NAME)?;
     let backup = layout_path(&app, LAYOUT_BACKUP_NAME)?;
     if path.exists() {
@@ -830,11 +883,19 @@ fn panel_layout_reset(
         fs::rename(&path, &backup)
             .map_err(|error| format!("cannot back up reset panel layout: {error}"))?;
     }
-    let mut data = state
-        .data
-        .lock()
-        .map_err(|_| "panel state is unavailable".to_owned())?;
-    data.layout = None;
+    {
+        let mut data = state
+            .data
+            .lock()
+            .map_err(|_| "panel state is unavailable".to_owned())?;
+        data.layout = None;
+        data.mode = "edit".to_owned();
+        for panel in data.panels.values_mut() {
+            panel.visible = false;
+            panel.interactive = true;
+            panel.always_on_top = true;
+        }
+    }
     emit_panel_state(&app, &state)
 }
 
@@ -877,13 +938,23 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
                 drop(pressed);
 
                 let mut focus_label: Option<String> = None;
+                let mut rescue_succeeded = true;
                 for id in PanelId::all() {
                     if let Some(window) = app.get_webview_window(id.label()) {
                         if window.is_visible().unwrap_or(false) {
-                            let _ = window.set_ignore_cursor_events(false);
+                            if window.set_ignore_cursor_events(false).is_err() {
+                                rescue_succeeded = false;
+                                continue;
+                            }
+                            let topmost = window.set_always_on_top(true).is_ok();
                             if focus_label.is_none() {
                                 focus_label = Some(id.label().to_owned());
                             }
+                            let state = app.state::<PanelWindowState>();
+                            let _ = update_panel_state(&state, id, |panel| {
+                                panel.interactive = true;
+                                panel.always_on_top = topmost;
+                            });
                         }
                     }
                 }
@@ -892,22 +963,23 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
                     .filter(|window| window.is_visible().unwrap_or(false))
                     .map(|window| window.label().to_owned())
                     .or(focus_label);
-                if let Some(label) = preferred {
-                    if let Some(window) = app.get_webview_window(&label) {
-                        let _ = window.set_always_on_top(true);
-                        let _ = window.set_focus();
-                        if let Ok(id) =
-                            PanelId::parse(label.strip_prefix("panel-").unwrap_or(&label))
-                        {
-                            let state = app.state::<PanelWindowState>();
-                            let _ = update_panel_state(&state, id, |panel| {
-                                panel.always_on_top = true;
-                            });
-                            let _ = emit_panel_state(app, &state);
+                if rescue_succeeded {
+                    if let Some(label) = preferred {
+                        if let Some(window) = app.get_webview_window(&label) {
+                            let _ = window.set_focus();
                         }
                     }
                 }
-                let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
+                let state = app.state::<PanelWindowState>();
+                if rescue_succeeded {
+                    if let Ok(mut data) = state.data.lock() {
+                        data.mode = "edit".to_owned();
+                    }
+                }
+                let _ = emit_panel_state(app, &state);
+                if rescue_succeeded {
+                    let _ = app.emit(INTERACTION_RESCUE_EVENT, ());
+                }
             });
     if let Err(error) = result {
         eprintln!(

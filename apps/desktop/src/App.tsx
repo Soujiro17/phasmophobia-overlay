@@ -52,6 +52,7 @@ export const createPanelStateSubscription = (
     });
 
 export function App() {
+  const panelId = nativePanelId();
   const services = useMemo(() => createOfflineServices(), []);
   const windowController = useMemo(() => {
     if (!isTauriRuntime()) return undefined;
@@ -105,7 +106,8 @@ export function App() {
           : {}),
       }}
       initialViewMode="panels"
-      panelId={nativePanelId()}
+      panelId={panelId}
+      ownsWindowLifecycle={panelId === undefined}
     />
   );
 }

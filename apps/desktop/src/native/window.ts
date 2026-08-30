@@ -293,7 +293,12 @@ export class TauriPanelLayoutStore implements PanelLayoutStore {
     const safeMonitor = monitorContextSchema.parse(monitor);
     try {
       const result = readLayoutDocument(await this.read(), safeMonitor);
-      if (result.recovered || result.migrated || result.reason === "normalized") {
+      if (
+        result.recovered ||
+        result.migrated ||
+        result.reason === "normalized" ||
+        result.reason === "empty"
+      ) {
         await this.write(result.document);
       }
       return result;
@@ -347,6 +352,10 @@ export class PanelWindowController {
 
   subscribeState(handler: (state: PanelWindowState) => void): Promise<() => void> {
     return this.stateSubscription?.(handler) ?? Promise.resolve(() => undefined);
+  }
+
+  async getMonitors(): Promise<readonly MonitorContext[]> {
+    return this.operation("Reading native monitors", () => this.adapter.getMonitors());
   }
 
   private async operation<T>(label: string, action: () => Promise<T>): Promise<T> {
