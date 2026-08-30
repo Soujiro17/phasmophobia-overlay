@@ -1,0 +1,95 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
+import { CandidateEngine } from "@phasmo/candidate-engine";
+import { LocalDataProvider } from "@phasmo/data";
+import snapshot from "../../content/snapshots/normalized-content.json";
+import assetManifest from "../../assets-manifest.json";
+import { OfflineMapService } from "@phasmo/maps";
+import { TimerEngine } from "@phasmo/timers";
+import { OverlayApp, type OverlayServices } from "@phasmo/ui";
+
+async function services(): Promise<OverlayServices> {
+  const provider = new LocalDataProvider(snapshot);
+  const [ghosts, evidences] = await Promise.all([
+    provider.getGhosts("en"),
+    provider.getEvidences("en"),
+  ]);
+  return {
+    provider,
+    candidateEngine: new CandidateEngine(ghosts, evidences),
+    timers: new TimerEngine(),
+    bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
+    maps: new OfflineMapService(provider, { assetManifest }),
+  };
+}
+
+describe("S8 investigation renderer", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("cycles evidence through all states and updates candidates", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    expect(await screen.findByRole("heading", { name: "Candidates" })).toBeVisible();
+    const evidence = screen.getByRole("button", { name: /Spirit Box: Unknown/i });
+    await user.click(evidence);
+    expect(screen.getByRole("button", { name: /Spirit Box: Confirmed/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: /Spirit Box: Confirmed/i }));
+    expect(screen.getByRole("button", { name: /Spirit Box: Rejected/i })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await user.click(screen.getByRole("button", { name: /Spirit Box: Rejected/i }));
+    expect(screen.getByRole("button", { name: /Spirit Box: Unknown/i })).toBeVisible();
+    expect(screen.getByText("1 remaining")).toBeVisible();
+  });
+
+  it("supports journal search, selection, expansion, and reset", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Expand Spirit" }));
+    expect(screen.getByText("Abilities")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Select Spirit" }));
+    expect(screen.getByRole("button", { name: "Deselect Spirit" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.type(screen.getByRole("searchbox", { name: "Search ghosts" }), "unknown ghost");
+    expect(screen.getByText("No candidates")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Reset evidence" }));
+    expect(screen.getByRole("heading", { name: "Spirit" })).toBeVisible();
+  });
+
+  it("runs zero-evidence observations and restores the clean state", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Enter Zero Evidence" }));
+    expect(screen.getByRole("heading", { name: "Zero Evidence" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Add speed" }));
+    expect(screen.getByText("Speed")).toBeVisible();
+    expect(screen.getByText(/"metersPerSecond":1.7/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Reset investigation" }));
+    expect(screen.queryByRole("heading", { name: "Zero Evidence" })).not.toBeInTheDocument();
+  });
+
+  it("exposes typed timer and BPM state in the HUD", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    const hud = within(screen.getByRole("region", { name: "Compact HUD" }));
+    await user.click(hud.getByRole("button", { name: "Start Hunt" }));
+    expect(hud.getByText("running")).toBeVisible();
+    await user.click(hud.getByRole("button", { name: "Start BPM" }));
+    await waitFor(() => expect(hud.getByRole("button", { name: "Tap BPM" })).toBeEnabled());
+    await user.click(hud.getByRole("button", { name: "Tap BPM" }));
+    expect(hud.getByText("BPM")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Compact HUD" }));
+    expect(screen.getByRole("heading", { name: "Compact HUD" })).toBeVisible();
+  });
+});

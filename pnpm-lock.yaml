@@ -161,6 +161,24 @@ importers:
 
   packages/ui:
     dependencies:
+      '@phasmo/bpm':
+        specifier: workspace:*
+        version: link:../bpm
+      '@phasmo/candidate-engine':
+        specifier: workspace:*
+        version: link:../candidate-engine
+      '@phasmo/data':
+        specifier: workspace:*
+        version: link:../data
+      '@phasmo/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@phasmo/maps':
+        specifier: workspace:*
+        version: link:../maps
+      '@phasmo/timers':
+        specifier: workspace:*
+        version: link:../timers
       react:
         specifier: ^19.2.8
         version: 19.2.8

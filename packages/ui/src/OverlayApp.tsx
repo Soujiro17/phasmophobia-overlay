@@ -1,0 +1,1108 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { type BpmAudioSession, type AudioSessionSnapshot } from "@phasmo/bpm";
+import {
+  type CandidateEngine,
+  type CandidateObservation,
+  type CandidateEngineState,
+  type CandidateResult,
+} from "@phasmo/candidate-engine";
+import {
+  cycleEvidenceState,
+  type Evidence,
+  type EvidenceState,
+  type Ghost,
+  type Map as DomainMap,
+  type Locale,
+} from "@phasmo/domain";
+import { type PhasmoDataProvider } from "@phasmo/data";
+import { type OfflineMapService } from "@phasmo/maps";
+import {
+  type TimerEngine,
+  type TimerEngineSnapshot,
+  type TimerKind,
+  type TimerSnapshot,
+} from "@phasmo/timers";
+
+export interface OverlayWindowPort {
+  setInteractive?(interactive: boolean): Promise<void>;
+  setOpacity?(opacity: number): Promise<void>;
+  resetPosition?(): Promise<void>;
+}
+
+export interface LayoutPosition {
+  x: number;
+  y: number;
+}
+
+export interface LayoutPersistence {
+  read(): Promise<LayoutPosition | null>;
+  write(position: LayoutPosition): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface OverlayServices {
+  provider: PhasmoDataProvider;
+  candidateEngine: CandidateEngine;
+  timers: TimerEngine;
+  bpm: BpmAudioSession;
+  maps: OfflineMapService;
+  windowPort?: OverlayWindowPort;
+  layout?: LayoutPersistence;
+}
+
+type CatalogState =
+  | { status: "loading" }
+  | { status: "ready"; evidences: Evidence[]; ghosts: Ghost[]; maps: DomainMap[] }
+  | { status: "error"; message: string };
+
+type ViewMode = "full" | "compact";
+type Panel = "journal" | "hud" | "maps";
+
+const DEFAULT_POSITION: LayoutPosition = { x: 0, y: 0 };
+const STORAGE_KEY = "phasmo-overlay.layout.v1";
+const localLayout: LayoutPersistence = {
+  async read() {
+    try {
+      const value = globalThis.localStorage?.getItem(STORAGE_KEY);
+      if (!value) return null;
+      const parsed: unknown = JSON.parse(value);
+      if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        typeof (parsed as { x?: unknown }).x !== "number" ||
+        typeof (parsed as { y?: unknown }).y !== "number"
+      )
+        return null;
+      return { x: (parsed as { x: number }).x, y: (parsed as { y: number }).y };
+    } catch {
+      return null;
+    }
+  },
+  async write(position) {
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(position));
+  },
+  async clear() {
+    globalThis.localStorage?.removeItem(STORAGE_KEY);
+  },
+};
+
+const text = (value: { en: string; es: string }, locale: Locale): string => value[locale];
+const searchValue = (value: string): string =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+const formatDuration = (milliseconds: number): string => {
+  const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+const stateLabel: Record<EvidenceState, string> = {
+  unknown: "Unknown",
+  confirmed: "Confirmed",
+  rejected: "Rejected",
+};
+const statusLabel: Record<CandidateResult["status"], string> = {
+  candidate: "Candidate",
+  confirmed: "Confirmed",
+  eliminated: "Eliminated",
+};
+const observationLabel: Record<CandidateObservation["kind"], string> = {
+  speed: "Speed",
+  "hunt-sanity": "Hunt sanity",
+  los: "Line-of-sight acceleration",
+  "no-los": "No line-of-sight acceleration",
+  behavior: "Behavior",
+  "confirmation-test": "Confirmation test",
+  "elimination-test": "Elimination test",
+};
+
+function useTimerState(engine: TimerEngine): TimerEngineSnapshot {
+  const [state, setState] = useState(() => engine.getState());
+  useEffect(() => {
+    setState(engine.getState());
+    return engine.subscribe(setState);
+  }, [engine]);
+  return state;
+}
+
+function useBpmState(session: BpmAudioSession): AudioSessionSnapshot {
+  const [state, setState] = useState(() => session.snapshot);
+  useEffect(() => {
+    const unsubscribe = session.subscribe(setState);
+    return () => {
+      unsubscribe();
+    };
+  }, [session]);
+  return state;
+}
+
+function TimerCard({
+  kind,
+  timer,
+  onStart,
+  onStop,
+}: {
+  kind: TimerKind;
+  timer: TimerSnapshot | undefined;
+  onStart: () => void;
+  onStop: () => void;
+}) {
+  const title = kind === "incense" ? "Incense" : kind === "cooldown" ? "Cooldown" : "Hunt";
+  return (
+    <article className={`timer-card timer-${kind}`} aria-label={`${title} timer`}>
+      <div className="timer-card__heading">
+        <h3>{title}</h3>
+        <span className="timer-status">{timer?.status ?? "idle"}</span>
+      </div>
+      <strong className="timer-value">{formatDuration(timer?.remainingMs ?? 0)}</strong>
+      <div className="timer-card__actions">
+        <button
+          type="button"
+          aria-label={`Start ${title}`}
+          onClick={onStart}
+          disabled={timer?.status === "running"}
+        >
+          Start
+        </button>
+        <button
+          type="button"
+          aria-label={`Stop ${title}`}
+          onClick={onStop}
+          disabled={!timer || timer.status === "idle"}
+        >
+          Stop
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function HudPanel({
+  candidateCount,
+  selectedEvidence,
+  timerState,
+  bpmState,
+  onTimerStart,
+  onTimerStop,
+  onBpmStart,
+  onBpmTap,
+  onBpmStop,
+  position,
+  opacity,
+  scale,
+  onOpacityChange,
+  onScaleChange,
+  onDragStart,
+}: {
+  candidateCount: number;
+  selectedEvidence: string[];
+  timerState: TimerEngineSnapshot;
+  bpmState: AudioSessionSnapshot;
+  onTimerStart: (kind: TimerKind) => void;
+  onTimerStop: (kind: TimerKind) => void;
+  onBpmStart: () => void;
+  onBpmTap: () => void;
+  onBpmStop: () => void;
+  position: LayoutPosition;
+  opacity: number;
+  scale: number;
+  onOpacityChange: (value: number) => void;
+  onScaleChange: (value: number) => void;
+  onDragStart: (event: React.PointerEvent<HTMLElement>) => void;
+}) {
+  const timers = new Map(timerState.timers.map((timer) => [timer.kind, timer]));
+  return (
+    <section
+      className="hud-panel"
+      aria-label="Compact HUD"
+      style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`, opacity }}
+    >
+      <header className="hud-panel__header" onPointerDown={onDragStart}>
+        <div>
+          <p className="eyebrow">Live investigation</p>
+          <h2>Compact HUD</h2>
+        </div>
+        <span className="drag-hint">Drag panel</span>
+      </header>
+      <div className="hud-metrics" aria-label="Investigation summary">
+        <div>
+          <span>Candidates</span>
+          <strong aria-live="polite">{candidateCount}</strong>
+        </div>
+        <div>
+          <span>Evidence</span>
+          <strong>{selectedEvidence.length || "—"}</strong>
+        </div>
+        <div>
+          <span>BPM</span>
+          <strong>{bpmState.measurement.bpm ?? "—"}</strong>
+        </div>
+        <div>
+          <span>m/s</span>
+          <strong>{bpmState.measurement.metersPerSecond ?? "—"}</strong>
+        </div>
+      </div>
+      <div className="hud-evidence" aria-label="Selected evidences">
+        {selectedEvidence.length ? (
+          selectedEvidence.map((value) => <span key={value}>{value}</span>)
+        ) : (
+          <span>No evidence selected</span>
+        )}
+      </div>
+      <div className="timer-grid">
+        <TimerCard
+          kind="hunt"
+          timer={timers.get("hunt")}
+          onStart={() => onTimerStart("hunt")}
+          onStop={() => onTimerStop("hunt")}
+        />
+        <TimerCard
+          kind="incense"
+          timer={timers.get("incense")}
+          onStart={() => onTimerStart("incense")}
+          onStop={() => onTimerStop("incense")}
+        />
+        <TimerCard
+          kind="cooldown"
+          timer={timers.get("cooldown")}
+          onStart={() => onTimerStart("cooldown")}
+          onStop={() => onTimerStop("cooldown")}
+        />
+      </div>
+      <div className="hud-controls">
+        <button type="button" onClick={onBpmStart} disabled={bpmState.state === "running"}>
+          Start BPM
+        </button>
+        <button type="button" onClick={onBpmTap} disabled={bpmState.state !== "running"}>
+          Tap BPM
+        </button>
+        <button type="button" onClick={onBpmStop} disabled={bpmState.state !== "running"}>
+          Stop BPM
+        </button>
+      </div>
+      <details className="panel-adjustments">
+        <summary>Panel display</summary>
+        <label>
+          Opacity{" "}
+          <input
+            type="range"
+            min="0.5"
+            max="1"
+            step="0.05"
+            value={opacity}
+            onChange={(event) => onOpacityChange(Number(event.target.value))}
+          />
+        </label>
+        <label>
+          Scale{" "}
+          <input
+            type="range"
+            min="0.8"
+            max="1.5"
+            step="0.05"
+            value={scale}
+            onChange={(event) => onScaleChange(Number(event.target.value))}
+          />
+        </label>
+      </details>
+    </section>
+  );
+}
+
+function EvidencePanel({
+  evidences,
+  state,
+  onCycle,
+}: {
+  evidences: Evidence[];
+  state: CandidateEngineState;
+  onCycle: (id: string) => void;
+}) {
+  return (
+    <section className="evidence-panel" aria-labelledby="evidence-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Investigation input</p>
+          <h2 id="evidence-title">Evidence</h2>
+        </div>
+        <span className="counter">
+          {Object.values(state.evidence).filter((value) => value === "confirmed").length} confirmed
+        </span>
+      </div>
+      <p className="section-help">Cycle each item through unknown, confirmed, and rejected.</p>
+      <div className="evidence-list">
+        {evidences.map((evidence) => {
+          const current = state.evidence[evidence.id] ?? "unknown";
+          return (
+            <button
+              key={evidence.id}
+              type="button"
+              className={`evidence-button evidence-${current}`}
+              aria-pressed={current === "confirmed"}
+              aria-label={`${text(evidence.name, "en")}: ${stateLabel[current]}`}
+              onClick={() => onCycle(evidence.id)}
+            >
+              <span className="evidence-icon" aria-hidden="true">
+                {current === "confirmed" ? "✓" : current === "rejected" ? "×" : "?"}
+              </span>
+              <span>
+                <strong>{text(evidence.name, "en")}</strong>
+                <small>
+                  {stateLabel[current]} · {evidence.kind}
+                </small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function GhostCard({
+  result,
+  expanded,
+  selected,
+  locale,
+  onToggle,
+  onSelect,
+}: {
+  result: CandidateResult;
+  expanded: boolean;
+  selected: boolean;
+  locale: Locale;
+  onToggle: () => void;
+  onSelect: () => void;
+}) {
+  const ghost = result.ghost;
+  return (
+    <article
+      className={`ghost-card ghost-${result.status} ${selected ? "ghost-selected" : ""}`}
+      aria-label={`${text(ghost.name, locale)} ghost card`}
+    >
+      <header className="ghost-card__header">
+        <div>
+          <p className="ghost-status">{statusLabel[result.status]}</p>
+          <h3>{text(ghost.name, locale)}</h3>
+        </div>
+        <div className="ghost-actions">
+          <button
+            type="button"
+            onClick={onSelect}
+            aria-pressed={selected}
+            aria-label={`${selected ? "Deselect" : "Select"} ${text(ghost.name, locale)}`}
+          >
+            {selected ? "Selected" : "Select"}
+          </button>
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Collapse" : "Expand"} ${text(ghost.name, locale)}`}
+          >
+            {expanded ? "Collapse" : "Expand"}
+          </button>
+        </div>
+      </header>
+      <div className="ghost-evidence">
+        <span>Evidence</span>
+        {ghost.evidenceIds.map((id) => (
+          <span key={id} className="tag">
+            {id}
+          </span>
+        ))}
+      </div>
+      {expanded && (
+        <div className="ghost-details">
+          <dl className="facts-grid">
+            <div>
+              <dt>Speed</dt>
+              <dd>
+                {ghost.speed.base} m/s ({ghost.speed.min}–{ghost.speed.max})
+              </dd>
+            </div>
+            <div>
+              <dt>Hunt sanity</dt>
+              <dd>
+                {ghost.huntSanity.min}–{ghost.huntSanity.max}%
+              </dd>
+            </div>
+            {ghost.speed.alternate?.length ? (
+              <div>
+                <dt>Alternate speed</dt>
+                <dd>{ghost.speed.alternate.join(", ")} m/s</dd>
+              </div>
+            ) : null}
+            {ghost.speed.losAcceleration !== undefined ? (
+              <div>
+                <dt>LOS acceleration</dt>
+                <dd>+{ghost.speed.losAcceleration} m/s</dd>
+              </div>
+            ) : null}
+          </dl>
+          <DetailList
+            title="Abilities"
+            values={ghost.abilities.map((item) => text(item.description, locale))}
+          />
+          <DetailList
+            title="Behaviors"
+            values={ghost.behaviors.map((item) => text(item.description, locale))}
+          />
+          <DetailList
+            title="Tells"
+            values={ghost.tells.map((item) => text(item.description, locale))}
+          />
+          <DetailList
+            title="Confirmation tests"
+            values={ghost.confirmationTests.map((item) => text(item.description, locale))}
+          />
+          <DetailList
+            title="Elimination tests"
+            values={ghost.eliminationTests.map((item) => text(item.description, locale))}
+          />
+          <DetailList title="Tips" values={ghost.tips.map((item) => text(item, locale))} />
+        </div>
+      )}
+      <ul className="reason-list" aria-label="Candidate reasoning">
+        {result.reasons.slice(0, expanded ? undefined : 2).map((reason, index) => (
+          <li key={`${reason.kind}-${index}`} className={`reason-${reason.outcome}`}>
+            {reason.message}
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+function DetailList({ title, values }: { title: string; values: string[] }) {
+  if (!values.length) return null;
+  return (
+    <section className="detail-list">
+      <h4>{title}</h4>
+      <ul>
+        {values.map((value, index) => (
+          <li key={`${title}-${index}`}>{value}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ZeroEvidencePanel({
+  state,
+  onObservation,
+}: {
+  state: CandidateEngineState;
+  onObservation: (observation: CandidateObservation) => void;
+}) {
+  const [speed, setSpeed] = useState("1.7");
+  const [sanity, setSanity] = useState("50");
+  const [accelerates, setAccelerates] = useState(true);
+  const [behaviorId, setBehaviorId] = useState("spirit-incense-duration");
+  const [observed, setObserved] = useState(true);
+  const add = (observation: CandidateObservation) => onObservation(observation);
+  return (
+    <section className="zero-evidence-panel" aria-labelledby="zero-evidence-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Observation mode</p>
+          <h2 id="zero-evidence-title">Zero Evidence</h2>
+        </div>
+        <span className="mode-badge">Evidence filters off</span>
+      </div>
+      <p className="section-help">
+        Record what you observe. Candidates remain compatible until a typed observation eliminates
+        them.
+      </p>
+      <div className="observation-grid">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            add({ kind: "speed", metersPerSecond: Number(speed) });
+          }}
+        >
+          <label>
+            Speed (m/s)
+            <input
+              aria-label="Speed observation"
+              inputMode="decimal"
+              value={speed}
+              onChange={(event) => setSpeed(event.target.value)}
+            />
+          </label>
+          <button type="submit">Add speed</button>
+        </form>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            add({ kind: "hunt-sanity", sanity: Number(sanity) });
+          }}
+        >
+          <label>
+            Hunt sanity (%)
+            <input
+              aria-label="Hunt sanity observation"
+              inputMode="decimal"
+              value={sanity}
+              onChange={(event) => setSanity(event.target.value)}
+            />
+          </label>
+          <button type="submit">Add sanity</button>
+        </form>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            add({ kind: "los", accelerates });
+          }}
+        >
+          <label>
+            <input
+              type="checkbox"
+              checked={accelerates}
+              onChange={(event) => setAccelerates(event.target.checked)}
+            />{" "}
+            LOS acceleration
+          </label>
+          <button type="submit">Add LOS</button>
+        </form>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            add({ kind: "behavior", behaviorId, observed });
+          }}
+        >
+          <label>
+            Behavior ID
+            <input
+              aria-label="Behavior observation ID"
+              value={behaviorId}
+              onChange={(event) => setBehaviorId(event.target.value)}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={observed}
+              onChange={(event) => setObserved(event.target.checked)}
+            />{" "}
+            Observed
+          </label>
+          <button type="submit">Add behavior</button>
+        </form>
+      </div>
+      <div className="observation-history">
+        <h3>Recorded observations</h3>
+        {state.observations.length ? (
+          <ul>
+            {state.observations.map((observation, index) => (
+              <li key={`${observation.kind}-${index}`}>
+                <span>{observationLabel[observation.kind]}</span>
+                <code>{JSON.stringify(observation)}</code>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No observations yet.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MapPanel({ maps }: { maps: DomainMap[] }) {
+  const [selectedMapId, setSelectedMapId] = useState(maps[0]?.id ?? "");
+  const map = maps.find((item) => item.id === selectedMapId) ?? maps[0];
+  if (!map)
+    return (
+      <section className="empty-state" aria-label="Maps">
+        <h2>Maps unavailable</h2>
+        <p>No local map data is available.</p>
+      </section>
+    );
+  return (
+    <section className="map-panel" aria-labelledby="map-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Offline tool</p>
+          <h2 id="map-title">Maps</h2>
+        </div>
+        <span className="mode-badge">Local only</span>
+      </div>
+      <label>
+        Map
+        <select value={map.id} onChange={(event) => setSelectedMapId(event.target.value)}>
+          {maps.map((item) => (
+            <option key={item.id} value={item.id}>
+              {text(item.name, "en")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="map-preview" role="img" aria-label={`${text(map.name, "en")} map preview`}>
+        <span>{text(map.name, "en")}</span>
+        {map.markers.map((marker) => (
+          <span
+            className="map-marker"
+            style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%` }}
+            key={marker.id}
+            title={marker.label ? text(marker.label, "en") : marker.kind}
+          >
+            ●
+          </span>
+        ))}
+      </div>
+      <ul className="floor-list">
+        {map.floors.map((floor) => (
+          <li key={floor.id}>
+            <strong>{text(floor.name, "en")}</strong>
+            <span>
+              {floor.width} × {floor.height}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function OverlayApp({ services }: { services: OverlayServices }) {
+  const locale: Locale = "en";
+  const layout = services.layout ?? localLayout;
+  const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
+  const [candidateState, setCandidateState] = useState<CandidateEngineState>(() =>
+    services.candidateEngine.initialState({ locale }),
+  );
+  const [viewMode, setViewMode] = useState<ViewMode>("full");
+  const [panel, setPanel] = useState<Panel>("journal");
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [selectedGhostId, setSelectedGhostId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [position, setPosition] = useState(DEFAULT_POSITION);
+  const [opacity, setOpacity] = useState(1);
+  const [scale, setScale] = useState(1);
+  const [dragOrigin, setDragOrigin] = useState<{
+    pointerX: number;
+    pointerY: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const timerState = useTimerState(services.timers);
+  const bpmState = useBpmState(services.bpm);
+
+  useEffect(() => {
+    let active = true;
+    setCatalog({ status: "loading" });
+    void Promise.all([
+      services.provider.getEvidences(locale),
+      services.provider.getGhosts(locale),
+      services.maps.listMaps(locale),
+    ])
+      .then(([evidences, ghosts, maps]) => {
+        if (active) setCatalog({ status: "ready", evidences, ghosts, maps });
+      })
+      .catch((reason: unknown) => {
+        if (active)
+          setCatalog({
+            status: "error",
+            message: reason instanceof Error ? reason.message : "Local data could not be loaded",
+          });
+      });
+    return () => {
+      active = false;
+    };
+  }, [services.maps, services.provider]);
+
+  useEffect(() => {
+    let active = true;
+    void layout.read().then((saved) => {
+      if (active && saved) setPosition(saved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [layout]);
+
+  useEffect(() => {
+    if (!dragOrigin) return;
+    const onMove = (event: PointerEvent) =>
+      setPosition({
+        x: dragOrigin.x + event.clientX - dragOrigin.pointerX,
+        y: dragOrigin.y + event.clientY - dragOrigin.pointerY,
+      });
+    const onUp = () => {
+      void layout.write(position);
+      setDragOrigin(null);
+    };
+    globalThis.addEventListener("pointermove", onMove);
+    globalThis.addEventListener("pointerup", onUp, { once: true });
+    return () => {
+      globalThis.removeEventListener("pointermove", onMove);
+      globalThis.removeEventListener("pointerup", onUp);
+    };
+  }, [dragOrigin, layout, position]);
+
+  const results = useMemo(() => {
+    try {
+      return services.candidateEngine.evaluate(candidateState);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Candidate evaluation failed");
+      return [];
+    }
+  }, [candidateState, services.candidateEngine]);
+  const filteredResults = useMemo(() => {
+    const query = searchValue(search.trim());
+    if (!query) return results;
+    return results.filter(
+      (result) =>
+        searchValue(text(result.ghost.name, locale)).includes(query) ||
+        searchValue(result.ghost.id).includes(query),
+    );
+  }, [results, search]);
+  const selectedEvidence = useMemo(
+    () =>
+      catalog.status === "ready"
+        ? catalog.evidences
+            .filter((item) => candidateState.evidence[item.id] === "confirmed")
+            .map((item) => text(item.name, locale))
+        : [],
+    [catalog, candidateState.evidence],
+  );
+
+  const reset = useCallback(() => {
+    setCandidateState((state) => {
+      const clean = services.candidateEngine.reset(state);
+      return { ...clean, difficulty: { ...clean.difficulty, zeroEvidence: false } };
+    });
+    setSelectedGhostId(null);
+    setExpanded(new Set());
+    setSearch("");
+    setError(null);
+  }, [services.candidateEngine]);
+  const cycle = useCallback(
+    (id: string) => {
+      setCandidateState((state) =>
+        services.candidateEngine.setEvidence(
+          state,
+          id,
+          cycleEvidenceState(state.evidence[id] ?? "unknown"),
+        ),
+      );
+    },
+    [services.candidateEngine],
+  );
+  const addObservation = useCallback(
+    (observation: CandidateObservation) => {
+      try {
+        setCandidateState((state) => services.candidateEngine.addObservation(state, observation));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Observation could not be recorded");
+      }
+    },
+    [services.candidateEngine],
+  );
+  const toggleZeroEvidence = useCallback(() => {
+    setCandidateState((state) => ({
+      ...state,
+      difficulty: { ...state.difficulty, zeroEvidence: !state.difficulty.zeroEvidence },
+    }));
+  }, []);
+  const startTimer = useCallback(
+    (kind: TimerKind) => {
+      try {
+        if (kind === "hunt") services.timers.startHunt();
+        else if (kind === "incense") services.timers.startIncense();
+        else services.timers.startCooldown();
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Timer could not be started");
+      }
+    },
+    [services.timers],
+  );
+  const stopTimer = useCallback(
+    (kind: TimerKind) => {
+      try {
+        services.timers.stop(kind);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Timer could not be stopped");
+      }
+    },
+    [services.timers],
+  );
+  const startBpm = useCallback(() => {
+    void services.bpm
+      .start("fixture")
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : "BPM could not start"),
+      );
+  }, [services.bpm]);
+  const tapBpm = useCallback(() => {
+    try {
+      services.bpm.tap();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "BPM tap failed");
+    }
+  }, [services.bpm]);
+  const stopBpm = useCallback(() => {
+    void services.bpm
+      .stop()
+      .catch((reason: unknown) =>
+        setError(reason instanceof Error ? reason.message : "BPM could not stop"),
+      );
+  }, [services.bpm]);
+  const dragStart = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      setDragOrigin({
+        pointerX: event.clientX,
+        pointerY: event.clientY,
+        x: position.x,
+        y: position.y,
+      });
+    },
+    [position],
+  );
+  const resetLayout = useCallback(() => {
+    setPosition(DEFAULT_POSITION);
+    void layout.clear();
+    void services.windowPort?.resetPosition?.();
+  }, [layout, services.windowPort]);
+  const updateOpacity = useCallback(
+    (value: number) => {
+      setOpacity(value);
+      void services.windowPort
+        ?.setOpacity?.(value)
+        .catch((reason: unknown) =>
+          setError(reason instanceof Error ? reason.message : "Opacity could not be applied"),
+        );
+    },
+    [services.windowPort],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT"
+      )
+        return;
+      if (event.key === "Escape") setViewMode("compact");
+      if (event.key === "j" && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        setPanel("journal");
+        setViewMode("full");
+      }
+      if (event.key === "h" && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        setPanel("hud");
+      }
+      if (event.key === "r" && !event.metaKey && !event.ctrlKey && event.shiftKey) {
+        event.preventDefault();
+        reset();
+      }
+    };
+    globalThis.addEventListener("keydown", onKey);
+    return () => globalThis.removeEventListener("keydown", onKey);
+  }, [reset]);
+
+  const hud = (
+    <HudPanel
+      candidateCount={results.filter((result) => result.compatible).length}
+      selectedEvidence={selectedEvidence}
+      timerState={timerState}
+      bpmState={bpmState}
+      onTimerStart={startTimer}
+      onTimerStop={stopTimer}
+      onBpmStart={startBpm}
+      onBpmTap={tapBpm}
+      onBpmStop={stopBpm}
+      position={position}
+      opacity={opacity}
+      scale={scale}
+      onOpacityChange={updateOpacity}
+      onScaleChange={setScale}
+      onDragStart={dragStart}
+    />
+  );
+  return (
+    <main className={`overlay-app mode-${viewMode}`} aria-labelledby="app-title">
+      <header className="app-header">
+        <div>
+          <p className="eyebrow">Offline investigation companion</p>
+          <h1 id="app-title">Phasmo Overlay</h1>
+          <p className="foundation-status">Foundation shell ready.</p>
+        </div>
+        <div className="app-actions">
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === "full" ? "compact" : "full")}
+          >
+            {viewMode === "full" ? "Compact HUD" : "Full Journal"}
+          </button>
+          <button type="button" onClick={reset} aria-label="Reset investigation">
+            Reset
+          </button>
+        </div>
+      </header>
+      {error ? (
+        <div className="error-banner" role="alert">
+          <strong>Something needs attention.</strong>
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      {catalog.status === "loading" ? (
+        <div className="loading-state" role="status" aria-live="polite">
+          Loading local investigation data…
+        </div>
+      ) : null}
+      {catalog.status === "error" ? (
+        <div className="empty-state" role="alert">
+          <h2>Local data unavailable</h2>
+          <p>{catalog.message}</p>
+          <button type="button" onClick={() => globalThis.location.reload()}>
+            Retry
+          </button>
+        </div>
+      ) : null}
+      {catalog.status === "ready" ? (
+        <>
+          <nav className="panel-tabs" aria-label="Investigation panels">
+            <button
+              type="button"
+              className={panel === "journal" ? "active" : ""}
+              aria-current={panel === "journal" ? "page" : undefined}
+              onClick={() => {
+                setPanel("journal");
+                setViewMode("full");
+              }}
+            >
+              Journal
+            </button>
+            <button
+              type="button"
+              className={panel === "hud" ? "active" : ""}
+              aria-current={panel === "hud" ? "page" : undefined}
+              onClick={() => setPanel("hud")}
+            >
+              HUD
+            </button>
+            <button
+              type="button"
+              className={panel === "maps" ? "active" : ""}
+              aria-current={panel === "maps" ? "page" : undefined}
+              onClick={() => setPanel("maps")}
+            >
+              Maps
+            </button>
+          </nav>
+          {viewMode === "compact" || panel === "hud" ? (
+            <div className="hud-stage">{hud}</div>
+          ) : null}
+          {viewMode === "full" && panel === "journal" ? (
+            <div className="journal-layout">
+              <aside>
+                <EvidencePanel
+                  evidences={catalog.evidences}
+                  state={candidateState}
+                  onCycle={cycle}
+                />
+                <button
+                  type="button"
+                  className={`zero-toggle ${candidateState.difficulty.zeroEvidence ? "active" : ""}`}
+                  aria-pressed={candidateState.difficulty.zeroEvidence}
+                  onClick={toggleZeroEvidence}
+                >
+                  {candidateState.difficulty.zeroEvidence
+                    ? "Exit Zero Evidence"
+                    : "Enter Zero Evidence"}
+                </button>
+              </aside>
+              <section className="journal-content" aria-labelledby="journal-title">
+                <div className="section-heading">
+                  <div>
+                    <p className="eyebrow">Ghost journal</p>
+                    <h2 id="journal-title">Candidates</h2>
+                  </div>
+                  <strong className="candidate-count" aria-live="polite">
+                    {results.filter((result) => result.compatible).length} remaining
+                  </strong>
+                </div>
+                <div className="journal-tools">
+                  <label className="search-field">
+                    Search ghosts
+                    <input
+                      type="search"
+                      placeholder="Search by name or ID"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                    />
+                  </label>
+                  <div className="bulk-actions">
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(new Set(results.map((result) => result.ghostId)))}
+                    >
+                      Expand all
+                    </button>
+                    <button type="button" onClick={() => setExpanded(new Set())}>
+                      Collapse all
+                    </button>
+                    <button type="button" onClick={reset}>
+                      Reset evidence
+                    </button>
+                  </div>
+                </div>
+                {candidateState.difficulty.zeroEvidence ? (
+                  <ZeroEvidencePanel state={candidateState} onObservation={addObservation} />
+                ) : null}
+                <div className="ghost-list">
+                  {filteredResults.length ? (
+                    filteredResults.map((result) => (
+                      <GhostCard
+                        key={result.ghostId}
+                        result={result}
+                        expanded={expanded.has(result.ghostId)}
+                        selected={selectedGhostId === result.ghostId}
+                        locale={locale}
+                        onToggle={() =>
+                          setExpanded((current) => {
+                            const next = new Set(current);
+                            if (next.has(result.ghostId)) next.delete(result.ghostId);
+                            else next.add(result.ghostId);
+                            return next;
+                          })
+                        }
+                        onSelect={() => setSelectedGhostId(result.ghostId)}
+                      />
+                    ))
+                  ) : (
+                    <div className="empty-state">
+                      <h3>No candidates</h3>
+                      <p>Reset evidence or remove a restriction to restore candidates.</p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+          ) : null}
+          {viewMode === "full" && panel === "maps" ? <MapPanel maps={catalog.maps} /> : null}
+          {viewMode === "full" && panel === "journal" ? (
+            <div className="journal-hud">
+              {hud}
+              <button type="button" className="reset-layout" onClick={resetLayout}>
+                Reset layout
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </main>
+  );
+}

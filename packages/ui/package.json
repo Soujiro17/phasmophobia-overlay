@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@phasmo/bpm": "workspace:*",
+    "@phasmo/candidate-engine": "workspace:*",
+    "@phasmo/data": "workspace:*",
+    "@phasmo/domain": "workspace:*",
+    "@phasmo/maps": "workspace:*",
+    "@phasmo/timers": "workspace:*",
     "react": "^19.2.8"
   },
   "exports": {
