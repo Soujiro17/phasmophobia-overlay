@@ -50,11 +50,34 @@ describe("S11 offline and security boundaries", () => {
     };
     expect(config.app.security.csp).toBe(OFFLINE_CSP);
     expect(capabilities.permissions).not.toContain("core:default");
+    expect(capabilities.permissions).toContain("core:event:allow-listen");
+    expect(capabilities.permissions.filter((permission) => permission.startsWith("core:event:"))).toEqual([
+      "core:event:allow-listen",
+    ]);
     expect(
-      capabilities.permissions.every((permission) => permission.startsWith("core:window:allow-")),
+      capabilities.permissions.every(
+        (permission) =>
+          permission.startsWith("core:window:allow-") || permission === "core:event:allow-listen",
+      ),
     ).toBe(true);
     expect(config.app.security.csp).toContain("object-src 'none'");
     expect(config.app.security.csp).toContain("connect-src 'self'");
+  });
+
+  it("grants the shared panel capability to exactly the hidden controller and four panels", () => {
+    const capabilities = JSON.parse(
+      readFileSync(
+        resolve(process.cwd(), "apps/desktop/src-tauri/capabilities/default.json"),
+        "utf8",
+      ),
+    ) as { windows: string[] };
+    expect(capabilities.windows).toEqual([
+      "main",
+      "panel-evidence",
+      "panel-timers",
+      "panel-bpm",
+      "panel-controls",
+    ]);
   });
 
   it("[TR-574][TR-576][TR-585][TR-586] requires explicit HTTPS hosts for external links", () => {

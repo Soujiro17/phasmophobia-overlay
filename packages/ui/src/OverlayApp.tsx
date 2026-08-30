@@ -1513,6 +1513,11 @@ export function OverlayApp({
   }, [locale, settings.overlay.opacity, settings.overlay.position, settings.overlay.scale]);
 
   useEffect(() => {
+    // Native panel controllers apply the safe edit-mode baseline as part of
+    // their all-panels initialization. Calling the fan-out methods here would
+    // race that lifecycle while the remaining panel windows are still being
+    // materialized (notably for the BPM and Controls renderers).
+    if (services.windowPort?.initialize) return;
     // Edit mode is the safe native baseline. Keep these calls independent so a
     // topmost failure cannot prevent pointer events from being restored.
     const apply = async () => {
@@ -1932,10 +1937,14 @@ export function OverlayApp({
     void services.interactionRescueStatus().catch((reason: unknown) => {
       // The shortcut is optional. Keep the app interactive and explain the
       // visible/manual recovery path when native registration is unavailable.
-      void Promise.all([
-        services.windowPort?.setAlwaysOnTop?.(true),
-        services.windowPort?.setInteractive?.(true),
-      ]).catch(() => undefined);
+      // Native panel controllers already establish this baseline during their
+      // all-panels initialization; a second fan-out here would race startup.
+      if (!services.windowPort?.initialize) {
+        void Promise.all([
+          services.windowPort?.setAlwaysOnTop?.(true),
+          services.windowPort?.setInteractive?.(true),
+        ]).catch(() => undefined);
+      }
       setError(
         `No se pudo registrar el atajo de rescate Ctrl+Shift+I. La aplicación seguirá en modo Edición: usa el botón «Overlay mode» para alternar y «Escape» cuando la ventana tenga el foco. Detalle: ${reason instanceof Error ? reason.message : String(reason)}`,
       );

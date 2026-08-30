@@ -291,8 +291,14 @@ export class PanelWindowController {
     const parsed = layoutDocumentV2Schema.safeParse(document);
     if (!parsed.success) throw new WindowAdapterError("Cannot initialize an invalid panel layout");
     await this.operation("Initializing panel windows", async () => {
+      // Materialize the complete native surface before applying any per-window
+      // state. Every renderer can mount concurrently, so setting z-order or
+      // interaction while another panel is still being created produces the
+      // misleading "window is not available" startup alert.
       for (const id of panelIds) {
         await this.adapter.create(id, parsed.data.panels[id].bounds);
+      }
+      for (const id of panelIds) {
         await this.adapter.setAlwaysOnTop(id, true);
         await this.adapter.setInteractive(id, this.mode === "edit");
         if (parsed.data.panels[id].visible) await this.adapter.show(id);

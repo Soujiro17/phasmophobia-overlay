@@ -10,6 +10,7 @@ import {
   type ShortcutBackend,
   type ShortcutBindingStore,
 } from "../../apps/desktop/src/native/shortcuts";
+import { createInteractionRescueSubscription } from "../../apps/desktop/src/App";
 
 function mockBackend() {
   const registrations = new Map<string, () => void | Promise<void>>();
@@ -124,6 +125,21 @@ describe("global shortcut service seam", () => {
       bindings: { "toggle-edit-mode": "CTRL+SHIFT+P" },
       repairedReservedShortcut: true,
     });
+  });
+
+  it("registers the rescue event with the stable name and forwards the handler", async () => {
+    const rescue = vi.fn();
+    const unsubscribe = vi.fn();
+    const subscribe = vi.fn(async (event: string, handler: () => void) => {
+      expect(event).toBe(INTERACTION_RESCUE_EVENT);
+      handler();
+      return unsubscribe;
+    });
+
+    await expect(createInteractionRescueSubscription(subscribe)(rescue)).resolves.toBe(
+      unsubscribe,
+    );
+    expect(rescue).toHaveBeenCalledOnce();
   });
 
   it("skips malformed and duplicate persisted bindings without partial restore failure", () => {

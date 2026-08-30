@@ -123,6 +123,14 @@ struct InteractionRescueRegistration {
     pressed: Mutex<bool>,
 }
 
+/// Serializes the check-then-build path used by concurrent panel renderers.
+/// Each renderer initializes the shared four-window surface, so two first
+/// mounts must not both observe a missing label and race WebviewWindowBuilder.
+#[derive(Default)]
+struct PanelWindowLifecycle {
+    create_lock: Mutex<()>,
+}
+
 fn validate_rect(rect: PhysicalRect, context: &str) -> Result<PhysicalRect, String> {
     let x = i64::from(rect.x);
     let y = i64::from(rect.y);
@@ -310,8 +318,9 @@ fn create_panel_if_missing<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-async fn panel_create(
+fn panel_create(
     app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
     id: String,
     x: i32,
     y: i32,
@@ -319,6 +328,10 @@ async fn panel_create(
     height: i32,
 ) -> Result<(), String> {
     let id = PanelId::parse(&id)?;
+    let _guard = lifecycle
+        .create_lock
+        .lock()
+        .map_err(|_| "panel window lifecycle is unavailable".to_owned())?;
     create_panel_if_missing(
         &app,
         id,
@@ -623,6 +636,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             app.manage(InteractionRescueRegistration::default());
+            app.manage(PanelWindowLifecycle::default());
             // The controller is intentionally hidden and 1x1. It owns shared IPC and
             // shortcut state but must never become a fifth overlay hit surface.
             if let Some(window) = app.get_webview_window("main") {

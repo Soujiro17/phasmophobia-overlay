@@ -22,6 +22,18 @@ const nativePanelId = (): PanelId | undefined => {
   return panelIdSchema.safeParse(candidate).success ? (candidate as PanelId) : undefined;
 };
 
+type InteractionRescueListener = (event: string, handler: () => void) => Promise<() => void>;
+
+/** Keep the event name and renderer subscription in one testable seam. */
+export const createInteractionRescueSubscription = (
+  subscribe: InteractionRescueListener = (event, handler) =>
+    listen(event, () => {
+      handler();
+    }),
+) =>
+  (handler: () => void): Promise<() => void> =>
+    subscribe(INTERACTION_RESCUE_EVENT, handler);
+
 export function App() {
   const services = useMemo(() => createOfflineServices(), []);
   const windowController = useMemo(() => {
@@ -31,13 +43,10 @@ export function App() {
       new TauriPanelLayoutStore(invoke),
     );
   }, []);
-  const interactionRescue = useMemo(() => {
-    if (!isTauriRuntime()) return undefined;
-    return (handler: () => void) =>
-      listen(INTERACTION_RESCUE_EVENT, () => {
-        handler();
-      });
-  }, []);
+  const interactionRescue = useMemo(
+    () => (isTauriRuntime() ? createInteractionRescueSubscription() : undefined),
+    [],
+  );
   const [candidateEngine, setCandidateEngine] = useState<CandidateEngine | null>(null);
 
   useEffect(() => {

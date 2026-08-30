@@ -90,6 +90,13 @@ describe("multi-panel native window seam", () => {
 
     await controller.initialize(document);
 
+    expect(calls.slice(0, 4)).toEqual([
+      "create:evidence",
+      "create:timers",
+      "create:bpm",
+      "create:controls",
+    ]);
+    expect(calls[4]).toBe("top:evidence:true");
     expect(calls.filter((call) => call.startsWith("create:")).map((call) => call.slice(7))).toEqual(
       ["evidence", "timers", "bpm", "controls"],
     );
@@ -231,6 +238,23 @@ describe("multi-panel native window seam", () => {
     calls.length = 0;
     await controller.showPanel("bpm");
     expect(calls).toEqual(["show:bpm", "top:bpm:true", "interactive:bpm:false"]);
+  });
+
+  it("applies z-order to every visible panel and skips hidden panels", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    const document = createDefaultLayout(monitor);
+    document.panels.bpm.visible = false;
+    await controller.initialize(document);
+    calls.length = 0;
+
+    await controller.setAlwaysOnTop(false);
+
+    expect(calls).toEqual([
+      "top:evidence:false",
+      "top:timers:false",
+      "top:controls:false",
+    ]);
   });
 
   it("rejects non-boolean visibility without mutating native state", async () => {
