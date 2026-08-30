@@ -92,18 +92,15 @@ export class LocalDataProvider implements PhasmoDataProvider {
     return this.snapshot.locales[selectedLocale] ?? this.snapshot.locales.en;
   }
 
-  async getGhosts(locale: Locale): Promise<Ghost[]> {
-    this.localeCatalog(locale);
+  async getGhosts(_locale: Locale): Promise<Ghost[]> {
     return clone([...this.snapshot.ghosts].sort(byId));
   }
 
-  async getEvidences(locale: Locale): Promise<Evidence[]> {
-    this.localeCatalog(locale);
+  async getEvidences(_locale: Locale): Promise<Evidence[]> {
     return clone([...this.snapshot.evidences].sort(byId));
   }
 
-  async getMaps(locale: Locale): Promise<Map[]> {
-    this.localeCatalog(locale);
+  async getMaps(_locale: Locale): Promise<Map[]> {
     return clone([...this.snapshot.maps].sort(byId));
   }
 
@@ -115,20 +112,17 @@ export class LocalDataProvider implements PhasmoDataProvider {
     return clone(this.snapshot.contentVersion);
   }
 
-  async getGhostById(id: string, locale: Locale): Promise<Ghost | undefined> {
-    this.localeCatalog(locale);
+  async getGhostById(id: string, _locale: Locale): Promise<Ghost | undefined> {
     const ghost = this.snapshot.ghosts.find((candidate) => candidate.id === id);
     return ghost ? clone(ghost) : undefined;
   }
 
-  async getEvidenceById(id: string, locale: Locale): Promise<Evidence | undefined> {
-    this.localeCatalog(locale);
+  async getEvidenceById(id: string, _locale: Locale): Promise<Evidence | undefined> {
     const evidence = this.snapshot.evidences.find((candidate) => candidate.id === id);
     return evidence ? clone(evidence) : undefined;
   }
 
-  async getMapById(id: string, locale: Locale): Promise<Map | undefined> {
-    this.localeCatalog(locale);
+  async getMapById(id: string, _locale: Locale): Promise<Map | undefined> {
     const map = this.snapshot.maps.find((candidate) => candidate.id === id);
     return map ? clone(map) : undefined;
   }
