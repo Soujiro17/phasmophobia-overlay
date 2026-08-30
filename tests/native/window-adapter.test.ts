@@ -88,6 +88,37 @@ describe("panel window IPC adapter", () => {
       message: "Showing controls panel failed: native unavailable",
     });
   });
+
+  it("repairs corrupt and future native layouts before they reach panel windows", async () => {
+    const writes: unknown[] = [];
+    const invoke = vi.fn(async (command: string, args?: unknown) => {
+      if (command === panelWindowCommands.layoutRead)
+        return JSON.stringify({ schemaVersion: 99, panels: {} });
+      if (command === panelWindowCommands.layoutWrite) writes.push(args);
+      return undefined;
+    }) as unknown as Invoke;
+    const store = new TauriPanelLayoutStore(invoke);
+
+    const result = await store.load(monitor);
+
+    expect(result.reason).toBe("future-schema");
+    expect(result.recovered).toBe(true);
+    expect(result.document).toEqual(createDefaultLayout(monitor));
+    expect(writes).toEqual([createDefaultLayout(monitor)]);
+  });
+
+  it("rejects malformed native monitor payloads instead of applying unchecked geometry", async () => {
+    const invoke = vi.fn(async (command: string) => {
+      if (command === panelWindowCommands.getMonitors) return [{ id: "bad", workArea: null }];
+      return undefined;
+    }) as unknown as Invoke;
+    const adapter = new TauriPanelWindowAdapter(invoke);
+
+    await expect(adapter.getMonitors()).rejects.toMatchObject({
+      code: "WINDOW_ADAPTER_ERROR",
+      message: "Native monitor response is invalid",
+    });
+  });
 });
 
 const mockPanelAdapter = () => {

@@ -130,6 +130,22 @@ describe("multi-panel native window seam", () => {
     );
   });
 
+  it("does not claim gameplay mode when native hit-testing fails partway through", async () => {
+    const { adapter } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+    vi.mocked(adapter.setInteractive).mockRejectedValueOnce(new Error("window unavailable"));
+
+    await expect(controller.setMode("gameplay")).rejects.toMatchObject({
+      code: "WINDOW_ADAPTER_ERROR",
+      message: "Entering gameplay mode failed: window unavailable",
+    });
+    expect(controller.getMode()).toBe("edit");
+    expect(controller.getRecoveryState().error?.message).toBe(
+      "Entering gameplay mode failed: window unavailable",
+    );
+  });
+
   it("keeps collapsed and hidden panels out of recovery focus while preserving rescue", async () => {
     const { adapter, calls } = mockPanelAdapter();
     const controller = new PanelWindowController(adapter);
