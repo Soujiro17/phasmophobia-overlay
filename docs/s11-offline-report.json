@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-08-30T01:26:36.585Z",
+  "scope": "S11 offline static check",
+  "status": "PASS_WITH_LIMITS",
+  "checks": [
+    {
+      "id": "OFF-001-no-remote-runtime-urls",
+      "status": "PASS",
+      "details": "Renderer/package sources contain no absolute HTTP(S) resource URL"
+    },
+    {
+      "id": "OFF-002-no-network-apis",
+      "status": "PASS",
+      "details": "Renderer/package sources contain no unsolicited network API"
+    },
+    {
+      "id": "OFF-003-local-bundles",
+      "status": "PASS",
+      "details": "Desktop wiring references bundled content and asset manifests"
+    },
+    {
+      "id": "OFF-004-connect-policy",
+      "status": "PASS",
+      "details": "CSP permits only local connections, fonts, and images"
+    }
+  ],
+  "moduleCoverage": [
+    {
+      "module": "journal",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "evidences",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "filters",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "timers",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "bpm",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "audio",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "maps",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "languages",
+      "status": "STATIC_REFERENCE_ONLY"
+    },
+    {
+      "module": "settings",
+      "status": "STATIC_REFERENCE_ONLY"
+    }
+  ],
+  "limits": [
+    "This command does not disable the host network and does not launch a Tauri binary.",
+    "Runtime console/resource/CORS evidence and actual module navigation require a renderer/native E2E harness.",
+    "Manual Windows, clean-machine, and Phasmophobia verification are intentionally not claimed."
+  ],
+  "filesInspected": [
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/main.tsx",
+    "apps/desktop/src/native/index.ts",
+    "apps/desktop/src/native/shortcuts.ts",
+    "apps/desktop/src/native/window.ts",
+    "apps/desktop/src/offline-services.ts",
+    "apps/desktop/src/security/index.ts",
+    "apps/desktop/src/security/performance.ts",
+    "apps/desktop/src/security/policy.ts",
+    "apps/desktop/src/styles.css",
+    "packages/bpm/src/index.ts",
+    "packages/candidate-engine/src/index.ts",
+    "packages/data/src/index.ts",
+    "packages/data/src/local-provider.ts",
+    "packages/domain/src/errors.ts",
+    "packages/domain/src/index.ts",
+    "packages/domain/src/schemas.ts",
+    "packages/i18n/src/index.ts",
+    "packages/maps/src/index.ts",
+    "packages/timers/src/index.ts",
+    "packages/ui/src/FoundationShell.tsx",
+    "packages/ui/src/index.ts",
+    "packages/ui/src/OverlayApp.tsx",
+    "apps/desktop/index.html"
+  ]
+}
