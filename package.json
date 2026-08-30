@@ -20,6 +20,10 @@
     "offline:check": "node scripts/offline-check.mjs",
     "security:audit": "node scripts/security-audit.mjs",
     "performance:benchmark": "node scripts/performance-benchmark.mjs",
+    "e2e:renderer": "node scripts/renderer-e2e.mjs",
+    "e2e:native": "node scripts/native-e2e.mjs",
+    "visual:regression": "node scripts/visual-regression.mjs",
+    "harness:verify-production": "pnpm build && node scripts/verify-harness-exclusion.mjs",
     "build": "pnpm --filter @phasmo/desktop build",
     "build:tauri": "pnpm --filter @phasmo/desktop tauri:build",
     "check:cycles": "node scripts/check-critical-cycles.mjs"

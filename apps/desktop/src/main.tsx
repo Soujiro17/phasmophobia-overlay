@@ -8,6 +8,13 @@ import "./styles.css";
 const nativeFetch = globalThis.fetch.bind(globalThis);
 globalThis.fetch = createOfflineFetch(nativeFetch);
 
+// Vite folds DEV=false in release builds, removing the test-only module from the graph.
+if (import.meta.env.DEV && window.location.search.includes("test-harness=1")) {
+  void import("./test-harness/renderer.ts").then(({ installRendererHarness }) => {
+    installRendererHarness();
+  });
+}
+
 const root = document.getElementById("root");
 
 if (!root) {

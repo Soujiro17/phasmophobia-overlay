@@ -7,6 +7,10 @@ edition = "2021"
 rust-version = "1.77"
 build = "build.rs"
 
+[features]
+default = []
+test-harness = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

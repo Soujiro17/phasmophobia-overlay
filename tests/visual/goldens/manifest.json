@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "status": "NOT_RUN_CAPTURE_REQUIRED",
+  "states": [
+    "journal-en",
+    "journal-es",
+    "hud",
+    "evidence-states",
+    "ghost-collapsed",
+    "ghost-expanded",
+    "no-candidates",
+    "one-candidate",
+    "many-candidates",
+    "timer-running",
+    "timer-completed",
+    "bpm",
+    "map",
+    "settings"
+  ],
+  "viewports": [
+    { "name": "1080p", "width": 1920, "height": 1080 },
+    { "name": "1440p", "width": 2560, "height": 1440 },
+    { "name": "4k", "width": 3840, "height": 2160 }
+  ],
+  "scales": [1, 1.25, 1.5],
+  "threshold": { "maxDifferentRatio": 0.001, "maxMeanAbsoluteError": 0.5 },
+  "captureCommand": "pnpm visual:regression",
+  "manualRequirement": "Attach native screenshots and reviewer evidence before changing status to PASS"
+}

@@ -58,17 +58,58 @@ fn overlay_reset_position(window: Window) -> Result<(), String> {
     window.center().map_err(|error| error.to_string())
 }
 
+#[cfg(feature = "test-harness")]
+#[tauri::command]
+fn test_harness_state() -> Result<String, String> {
+    Ok(r#"{"enabled":true,"scenario":"fresh-install"}"#.to_owned())
+}
+
+#[cfg(feature = "test-harness")]
+#[tauri::command]
+fn test_harness_scenario(name: String) -> Result<String, String> {
+    const SCENARIOS: [&str; 9] = [
+        "fresh-install",
+        "phasmophobia-running",
+        "phasmophobia-focused",
+        "hunt-started",
+        "hunt-stopped",
+        "smudge-triggered",
+        "keyboard-shortcut",
+        "timer-tick",
+        "sleep-resume",
+    ];
+    if !SCENARIOS.contains(&name.as_str()) {
+        return Err(format!("unknown test harness scenario: {name}"));
+    }
+    Ok(format!(r#"{{"enabled":true,"scenario":"{name}"}}"#))
+}
+
 fn main() {
-    tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![
-            overlay_show,
-            overlay_hide,
-            overlay_set_always_on_top,
-            overlay_set_click_through,
-            overlay_set_opacity,
-            overlay_set_position,
-            overlay_reset_position,
-        ])
+    #[cfg(feature = "test-harness")]
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
+        overlay_show,
+        overlay_hide,
+        overlay_set_always_on_top,
+        overlay_set_click_through,
+        overlay_set_opacity,
+        overlay_set_position,
+        overlay_reset_position,
+        test_harness_state,
+        test_harness_scenario,
+    ]);
+
+    #[cfg(not(feature = "test-harness"))]
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
+        overlay_show,
+        overlay_hide,
+        overlay_set_always_on_top,
+        overlay_set_click_through,
+        overlay_set_opacity,
+        overlay_set_position,
+        overlay_reset_position,
+    ]);
+
+    builder
         .run(tauri::generate_context!())
         .expect("error while running Phasmo Overlay");
 }
@@ -76,6 +117,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::validate_opacity;
+    #[cfg(feature = "test-harness")]
+    use super::{test_harness_scenario, test_harness_state};
 
     #[test]
     fn opacity_validation_accepts_boundaries() {
@@ -88,5 +131,13 @@ mod tests {
         assert!(validate_opacity(-0.01).is_err());
         assert!(validate_opacity(1.01).is_err());
         assert!(validate_opacity(f64::NAN).is_err());
+    }
+
+    #[cfg(feature = "test-harness")]
+    #[test]
+    fn test_harness_rejects_unknown_scenarios() {
+        assert!(test_harness_state().is_ok());
+        assert!(test_harness_scenario("hunt-started".to_owned()).is_ok());
+        assert!(test_harness_scenario("unknown".to_owned()).is_err());
     }
 }
