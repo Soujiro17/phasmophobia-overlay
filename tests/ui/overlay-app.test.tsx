@@ -313,4 +313,109 @@ describe("S8 investigation renderer", () => {
     await user.keyboard("j");
     expect(screen.getByRole("heading", { name: "Candidates" })).toBeVisible();
   });
+
+  it("renders four independent panel surfaces with stable accessible controls", async () => {
+    render(<OverlayApp initialViewMode="panels" services={await services()} />);
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    expect(screen.getByRole("region", { name: "Timers" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "BPM and movement" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Controls" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Collapse Evidence and candidates" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Move Timers panel" })).toBeVisible();
+  });
+
+  it("keeps collapsed and hidden panels recoverable through controls", async () => {
+    const user = userEvent.setup();
+    const setPanelCollapsed = vi.fn(async () => undefined);
+    const setPanelVisible = vi.fn(async () => undefined);
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { setPanelCollapsed, setPanelVisible } }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    await user.click(screen.getByRole("button", { name: "Collapse Evidence and candidates" }));
+    expect(setPanelCollapsed).toHaveBeenCalledWith("evidence", true);
+    expect(screen.getByRole("button", { name: "Expand Evidence and candidates" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await user.click(screen.getByRole("button", { name: "Hide Timers" }));
+    expect(setPanelVisible).toHaveBeenCalledWith("timers", false);
+    expect(screen.queryByRole("region", { name: "Timers" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show timers panel" }));
+    expect(setPanelVisible).toHaveBeenLastCalledWith("timers", true);
+    expect(screen.getByRole("region", { name: "Timers" })).toBeVisible();
+  });
+
+  it("uses native panel controller calls for mode, focus, and drag", async () => {
+    const user = userEvent.setup();
+    const setMode = vi.fn(async () => undefined);
+    const focusPanel = vi.fn(async () => true);
+    const startPanelDragging = vi.fn(async () => true);
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{
+          ...(await services()),
+          windowPort: { setMode, focusPanel, startPanelDragging },
+        }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    fireEvent.focus(screen.getByRole("region", { name: "BPM and movement" }));
+    expect(focusPanel).toHaveBeenCalledWith("bpm");
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Move Evidence and candidates panel" }),
+      {
+        button: 0,
+      },
+    );
+    expect(startPanelDragging).toHaveBeenCalledWith("evidence");
+    await user.click(screen.getByRole("button", { name: "Enter Gameplay mode" }));
+    await waitFor(() => expect(setMode).toHaveBeenCalledWith("gameplay"));
+    expect(screen.getByRole("status")).toHaveTextContent("Gameplay mode");
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Move Evidence and candidates panel" }),
+      {
+        button: 0,
+      },
+    );
+    expect(startPanelDragging).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows recoverable panel errors instead of claiming a hide succeeded", async () => {
+    const user = userEvent.setup();
+    const setPanelVisible = vi.fn(async () => {
+      throw new Error("native hide unavailable");
+    });
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { setPanelVisible } }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Evidence and candidates" });
+    await user.click(screen.getByRole("button", { name: "Hide Evidence and candidates" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("native hide unavailable"),
+    );
+    expect(screen.getByRole("region", { name: "Evidence and candidates" })).toBeVisible();
+  });
+
+  it("formats BPM to at most two decimals in the BPM panel", async () => {
+    const appServices = await services();
+    const bpm = new BpmAudioSession(createFixtureAudioSourceAdapter(), { precision: 0.000001 });
+    await bpm.start("fixture");
+    bpm.tap(1_000);
+    bpm.tap(1_487);
+    appServices.bpm = bpm;
+    render(<OverlayApp initialViewMode="panels" services={appServices} />);
+    const panel = await screen.findByRole("region", { name: "BPM and movement" });
+    const metric = within(panel).getByText("123.2");
+    expect(metric.textContent).toMatch(/^\d+(\.\d{1,2})?$/);
+  });
 });
