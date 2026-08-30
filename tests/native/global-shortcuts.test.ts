@@ -131,6 +131,21 @@ describe("global shortcut service seam", () => {
     });
   });
 
+  it("repairs the legacy rescue key without stealing an existing replacement key", () => {
+    expect(
+      migrateShortcutBindings({
+        "toggle-overlay": "CTRL+SHIFT+P",
+        "toggle-interaction": "CTRL+SHIFT+I",
+      }),
+    ).toEqual({
+      bindings: {
+        "toggle-overlay": "CTRL+SHIFT+P",
+        "toggle-edit-mode": "CTRL+ALT+SHIFT+1",
+      },
+      repairedReservedShortcut: true,
+    });
+  });
+
   it("registers the rescue event with the stable name and forwards the handler", async () => {
     const rescue = vi.fn();
     const unsubscribe = vi.fn();

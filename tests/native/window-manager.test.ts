@@ -390,4 +390,56 @@ describe("multi-panel native window seam", () => {
       expandedBounds: { x: 100, y: 200, width: 300, height: 350 },
     });
   });
+
+  it("rolls back a moved rectangle when the collapse resize fails", async () => {
+    const { adapter } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+
+    vi.mocked(adapter.setBounds)
+      .mockImplementationOnce(async () => undefined)
+      .mockRejectedValueOnce(new Error("collapse resize denied"));
+
+    await expect(
+      controller.setPanelCollapsed("evidence", true, {
+        x: 100,
+        y: 200,
+        width: 300,
+        height: 350,
+      }),
+    ).rejects.toMatchObject({
+      code: "WINDOW_ADAPTER_ERROR",
+      message: "Collapsing evidence panel failed: collapse resize denied",
+    });
+    expect(adapter.setBounds).toHaveBeenNthCalledWith(3, "evidence", rect);
+    expect(controller.getLayout()?.panels.evidence).toMatchObject({
+      collapsed: false,
+      bounds: rect,
+    });
+  });
+
+  it("rolls back earlier hidden panels when global toggle fan-out fails", async () => {
+    const { adapter, calls } = mockPanelAdapter();
+    const controller = new PanelWindowController(adapter);
+    await controller.initialize(createDefaultLayout(monitor));
+    calls.length = 0;
+    vi.mocked(adapter.hide)
+      .mockImplementationOnce(async (id) => void calls.push(`hide:${id}`))
+      .mockRejectedValueOnce(new Error("window unavailable"));
+
+    await expect(controller.toggleOverlay()).rejects.toMatchObject({
+      code: "WINDOW_ADAPTER_ERROR",
+      message: "Hiding timers panel failed: window unavailable",
+    });
+    expect(calls).toEqual([
+      "hide:evidence",
+      "show:evidence",
+      "top:evidence:true",
+      "interactive:evidence:true",
+    ]);
+    expect(controller.getLayout()?.panels.evidence.visible).toBe(true);
+    expect(controller.getLayout()?.panels.timers.visible).toBe(true);
+    expect(controller.getLayout()?.panels.bpm.visible).toBe(true);
+    expect(controller.getLayout()?.panels.controls.visible).toBe(true);
+  });
 });

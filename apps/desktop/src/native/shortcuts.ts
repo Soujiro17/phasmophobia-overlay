@@ -143,6 +143,8 @@ export function migrateShortcutBindings(value: unknown): {
   }
   const bindings: Partial<Record<ShortcutAction, string>> = {};
   let repairedReservedShortcut = false;
+  // Preserve explicit, unique bindings before repairing the legacy reserved
+  // key, so the replacement cannot shadow an unrelated Ctrl+Shift+P binding.
   for (const [rawAction, rawShortcut] of Object.entries(value)) {
     if (typeof rawShortcut !== "string") continue;
     let action: ShortcutAction;
@@ -160,16 +162,26 @@ export function migrateShortcutBindings(value: unknown): {
       continue;
     }
     if (shortcut === INTERACTION_RESCUE_SHORTCUT) {
-      if (action === "toggle-edit-mode") {
-        bindings[action] = DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT;
-        repairedReservedShortcut = true;
-      }
+      if (action === "toggle-edit-mode") repairedReservedShortcut = true;
       continue;
     }
     // Duplicate persisted assignments must not make restore partially fail
     // after the first native registration has already succeeded.
     if (Object.values(bindings).includes(shortcut)) continue;
     if (bindings[action] === undefined) bindings[action] = shortcut;
+  }
+  if (repairedReservedShortcut && bindings["toggle-edit-mode"] === undefined) {
+    const occupied = new Set(Object.values(bindings));
+    let replacement: string = DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT;
+    if (occupied.has(replacement)) {
+      let suffix = 1;
+      replacement = `CTRL+ALT+SHIFT+${suffix}`;
+      while (occupied.has(replacement)) {
+        suffix += 1;
+        replacement = `CTRL+ALT+SHIFT+${suffix}`;
+      }
+    }
+    bindings["toggle-edit-mode"] = replacement;
   }
   return { bindings, repairedReservedShortcut };
 }

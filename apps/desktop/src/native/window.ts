@@ -564,8 +564,19 @@ export class PanelWindowController {
         }
       : expandedBounds;
     await this.operation(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, async () => {
-      if (bounds) await this.adapter.setBounds(safeId, moved);
-      await this.adapter.setBounds(safeId, nextBounds);
+      try {
+        if (bounds) await this.adapter.setBounds(safeId, moved);
+        await this.adapter.setBounds(safeId, nextBounds);
+      } catch (error) {
+        // Moving and collapsing are one user action. Restore the rectangle
+        // that was visible before the action if either native call fails.
+        try {
+          await this.adapter.setBounds(safeId, previousBounds);
+        } catch {
+          // Preserve the original native failure as the actionable error.
+        }
+        throw error;
+      }
       const nextLayout = {
         ...previousLayout,
         panels: {
@@ -638,7 +649,24 @@ export class PanelWindowController {
     if (!this.layout) return null;
     const visible = this.visiblePanelIds();
     if (visible.length === 0) return this.recoverPanels(1);
-    for (const id of visible) await this.hidePanel(id);
+    const hidden: PanelId[] = [];
+    try {
+      for (const id of visible) {
+        await this.hidePanel(id);
+        hidden.push(id);
+      }
+    } catch (error) {
+      // A global toggle is atomic from the user's perspective: do not strand
+      // earlier panels hidden when a later native operation fails.
+      for (const id of hidden.reverse()) {
+        try {
+          await this.showPanel(id);
+        } catch {
+          // Keep the original failure visible; rescue remains the fallback.
+        }
+      }
+      throw error;
+    }
     return null;
   }
 

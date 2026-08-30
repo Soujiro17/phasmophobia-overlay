@@ -346,6 +346,27 @@ fn sync_layout_state(state: &PanelWindowState, document: LayoutDocumentV2) -> Re
     Ok(())
 }
 
+fn restore_panel_recovery_state(
+    state: &PanelWindowState,
+    id: PanelId,
+    previous_layout: Option<&LayoutDocumentV2>,
+    visible: bool,
+    interactive: bool,
+    always_on_top: bool,
+) -> Result<(), String> {
+    if let Some(previous_layout) = previous_layout {
+        sync_layout_state(state, previous_layout.clone())?;
+    }
+    update_panel_and_layout(state, id, |runtime, layout| {
+        runtime.visible = visible;
+        runtime.interactive = interactive;
+        runtime.always_on_top = always_on_top;
+        if let Some(panel) = layout {
+            panel.visible = visible;
+        }
+    })
+}
+
 fn state_layout(state: &PanelWindowState) -> Result<Option<LayoutDocumentV2>, String> {
     state
         .data
@@ -1576,33 +1597,81 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
                 if all_hidden {
                     // A fully hidden layout must remain recoverable. Reveal the
                     // controls window before the normal visible-panel fan-out.
+                    let state = app.state::<PanelWindowState>();
+                    let previous_layout =
+                        state.data.lock().ok().and_then(|data| data.layout.clone());
+                    let previous_controls = state
+                        .data
+                        .lock()
+                        .ok()
+                        .and_then(|data| {
+                            data.panels.get(PanelId::Controls.as_str()).map(|panel| {
+                                (panel.visible, panel.interactive, panel.always_on_top)
+                            })
+                        })
+                        .unwrap_or((false, true, true));
                     let controls = app.get_webview_window(PanelId::Controls.label());
                     if let Some(window) = controls {
-                        if window.show().is_err()
-                            || window.set_ignore_cursor_events(false).is_err()
-                            || window.set_always_on_top(true).is_err()
-                        {
-                            rescue_succeeded = false;
-                        } else {
-                            let state = app.state::<PanelWindowState>();
-                            let _ = update_panel_and_layout(
+                        let configured = window
+                            .show()
+                            .and_then(|_| window.set_ignore_cursor_events(false))
+                            .and_then(|_| window.set_always_on_top(true));
+                        if configured.is_err() {
+                            let _ = window.hide();
+                            let _ = window.set_ignore_cursor_events(!previous_controls.1);
+                            let _ = window.set_always_on_top(previous_controls.2);
+                            let _ = restore_panel_recovery_state(
                                 &state,
                                 PanelId::Controls,
-                                |runtime, layout| {
-                                    runtime.visible = true;
-                                    runtime.interactive = true;
-                                    runtime.always_on_top = true;
-                                    if let Some(panel) = layout {
-                                        panel.visible = true;
-                                    }
-                                },
+                                previous_layout.as_ref(),
+                                previous_controls.0,
+                                previous_controls.1,
+                                previous_controls.2,
                             );
-                            let layout =
-                                state.data.lock().ok().and_then(|data| data.layout.clone());
-                            if let Some(layout) = layout {
-                                if write_layout_document(app, &layout).is_err() {
+                            rescue_succeeded = false;
+                        } else {
+                            if restore_panel_recovery_state(
+                                &state,
+                                PanelId::Controls,
+                                None,
+                                true,
+                                true,
+                                true,
+                            )
+                            .is_err()
+                            {
+                                let _ = window.hide();
+                                let _ = window.set_ignore_cursor_events(!previous_controls.1);
+                                let _ = window.set_always_on_top(previous_controls.2);
+                                let _ = restore_panel_recovery_state(
+                                    &state,
+                                    PanelId::Controls,
+                                    previous_layout.as_ref(),
+                                    previous_controls.0,
+                                    previous_controls.1,
+                                    previous_controls.2,
+                                );
+                                rescue_succeeded = false;
+                            } else if let Some(layout) =
+                                state.data.lock().ok().and_then(|data| data.layout.clone())
+                            {
+                                if let Err(error) = write_layout_document(app, &layout) {
                                     let _ = window.hide();
+                                    let _ = window.set_ignore_cursor_events(!previous_controls.1);
+                                    let _ = window.set_always_on_top(previous_controls.2);
+                                    if let Some(previous) = previous_layout.as_ref() {
+                                        let _ = write_layout_document(app, previous);
+                                    }
+                                    let _ = restore_panel_recovery_state(
+                                        &state,
+                                        PanelId::Controls,
+                                        previous_layout.as_ref(),
+                                        previous_controls.0,
+                                        previous_controls.1,
+                                        previous_controls.2,
+                                    );
                                     rescue_succeeded = false;
+                                    eprintln!("Could not persist controls panel recovery: {error}");
                                 }
                             }
                         }
@@ -2217,6 +2286,47 @@ mod tests {
             document.panels["evidence"].bounds,
             native_default_layout(&monitor).panels["evidence"].bounds
         );
+    }
+
+    #[test]
+    fn all_hidden_recovery_rollback_restores_runtime_and_layout_visibility() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let state = PanelWindowState::default();
+        let mut previous = native_default_layout(&monitor);
+        previous.panels.get_mut("controls").unwrap().visible = false;
+        sync_layout_state(&state, previous.clone()).unwrap();
+        update_panel_and_layout(&state, PanelId::Controls, |runtime, layout| {
+            runtime.visible = true;
+            runtime.interactive = true;
+            runtime.always_on_top = true;
+            if let Some(panel) = layout {
+                panel.visible = true;
+            }
+        })
+        .unwrap();
+
+        restore_panel_recovery_state(
+            &state,
+            PanelId::Controls,
+            Some(&previous),
+            false,
+            true,
+            true,
+        )
+        .unwrap();
+
+        let snapshot = panel_state_snapshot(&state).unwrap();
+        assert!(!snapshot.panels["controls"].visible);
+        assert!(!snapshot.layout.unwrap().panels["controls"].visible);
     }
 
     #[test]
