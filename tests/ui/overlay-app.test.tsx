@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
+import {
+  BpmAudioSession,
+  createFixtureAudioOutputAdapter,
+  createFixtureAudioSourceAdapter,
+  GhostSpeedAudioPlayer,
+} from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { LocalDataProvider } from "@phasmo/data";
 import snapshot from "../../content/snapshots/normalized-content.json";
@@ -621,5 +626,32 @@ describe("S8 investigation renderer", () => {
     const panel = await screen.findByRole("region", { name: "BPM and movement" });
     const metric = within(panel).getByText("123.2");
     expect(metric.textContent).toMatch(/^\d+(\.\d{1,2})?$/);
+  });
+
+  it("exposes keyboard vertical resize and keeps panel actions discoverable", async () => {
+    const resizePanelVertically = vi.fn(async () => ({ x: 0, y: 0, width: 360, height: 224 }));
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { resizePanelVertically } }}
+      />,
+    );
+    const panel = await screen.findByRole("region", { name: "Timers" });
+    const resize = within(panel).getByRole("button", { name: "Resize Timers vertically" });
+    fireEvent.keyDown(resize, { key: "ArrowDown" });
+    await waitFor(() => expect(resizePanelVertically).toHaveBeenCalledWith("timers", 224));
+  });
+
+  it("plays and stops a local ghost-speed preview from settings", async () => {
+    const output = createFixtureAudioOutputAdapter();
+    const player = new GhostSpeedAudioPlayer(output);
+    const user = userEvent.setup();
+    render(<OverlayApp services={{ ...(await services()), ghostAudio: player }} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Preview footsteps" }));
+    await waitFor(() => expect(output.playCount).toBe(1));
+    await user.click(screen.getByRole("button", { name: "Stop footsteps" }));
+    await waitFor(() => expect(output.stopCount).toBe(1));
   });
 });

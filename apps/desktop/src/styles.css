@@ -103,9 +103,9 @@ html[data-theme="light"] .empty-state {
   overflow: hidden;
   pointer-events: auto;
   background: #0d1117cc;
-  border: 1px solid #72e6ba88;
-  border-radius: 10px;
-  box-shadow: 0 8px 28px #00000055;
+  border: 1px solid #72e6ba55;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px #00000030;
 }
 .distributed-panel-evidence {
   grid-column: 1;
@@ -124,18 +124,22 @@ html[data-theme="light"] .empty-state {
   grid-row: 2;
 }
 .distributed-panel__header {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 8px 10px;
+  padding: 7px 10px;
+  padding-right: 126px;
   border-bottom: 1px solid #2b3942;
 }
 .distributed-panel__header h2 {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.95rem;
 }
 .distributed-panel__actions,
@@ -146,6 +150,10 @@ html[data-theme="light"] .empty-state {
   flex-wrap: wrap;
   gap: 6px;
 }
+.distributed-panel__actions {
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
+}
 .distributed-panel__actions button,
 .panel-drag-handle,
 .panel-recovery-actions button,
@@ -154,13 +162,31 @@ html[data-theme="light"] .empty-state {
   min-width: 32px;
   padding: 5px 8px;
 }
+.distributed-panel__actions button {
+  width: 30px;
+  height: 28px;
+  padding: 2px;
+  display: grid;
+  place-items: center;
+}
 .panel-drag-handle {
-  align-self: flex-start;
+  position: absolute;
+  top: 6px;
+  right: 98px;
   flex: 0 0 auto;
   cursor: grab;
-  margin: 6px 10px 0;
+  margin: 0;
   background: transparent;
   border-style: dashed;
+  width: 30px;
+  height: 28px;
+  padding: 2px;
+  font-size: 0;
+  display: grid;
+  place-items: center;
+}
+.panel-drag-handle span {
+  font-size: 1rem;
 }
 .panel-drag-handle:active {
   cursor: grabbing;
@@ -173,6 +199,23 @@ html[data-theme="light"] .empty-state {
   overflow-y: auto;
   overflow-wrap: anywhere;
   padding: 8px;
+}
+.panel-resize-handle {
+  flex: 0 0 20px;
+  width: 100%;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid #72e6ba33;
+  border-radius: 0;
+  background: transparent;
+  color: #72e6baaa;
+  cursor: ns-resize;
+  font-size: 0.85rem;
+}
+.panel-resize-handle:hover:not(:disabled) {
+  transform: none;
+  background: #72e6ba18;
 }
 .distributed-panel__body > * {
   min-width: 0;
@@ -602,7 +645,9 @@ select {
   border-left-color: #f2cb7f;
 }
 .ghost-card.ghost-selected {
-  box-shadow: 0 0 0 2px #72e6ba inset;
+  border-color: #b9ffe6;
+  box-shadow: 0 0 0 3px #72e6ba inset, 0 0 0 1px #d9fff2;
+  background: #1d3938;
 }
 .ghost-status {
   display: inline-block;
@@ -838,13 +883,17 @@ select {
   background: #17252b;
   border: 1px solid #2d444e;
   border-radius: 8px;
-  padding: 10px;
+  padding: 8px;
+  text-align: center;
 }
 .timer-card h3 {
   font-size: 0.8rem;
 }
 .timer-card__heading {
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 .timer-status {
   font-size: 0.6rem;
@@ -854,10 +903,11 @@ select {
 }
 .timer-value {
   display: block;
-  margin: 13px 0 8px;
+  margin: 8px 0 4px;
   color: #f2cb7f;
   font-variant-numeric: tabular-nums;
   font-size: 1.35rem;
+  text-align: center;
 }
 .timer-card__actions button,
 .hud-controls button {
@@ -866,6 +916,23 @@ select {
 }
 .timer-card__actions {
   min-width: 0;
+  justify-content: center;
+}
+.timer-elapsed {
+  display: block;
+  color: #8fa3ae;
+  font-size: 0.68rem;
+}
+.audio-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.audio-preview-controls [role="alert"] {
+  flex-basis: 100%;
+  color: #f5c5cb;
+  font-size: 0.75rem;
 }
 .hud-controls {
   margin-top: 12px;

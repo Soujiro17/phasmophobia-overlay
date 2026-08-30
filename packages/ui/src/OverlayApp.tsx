@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type BpmAudioSession, type AudioSessionSnapshot } from "@phasmo/bpm";
+import {
+  type BpmAudioSession,
+  type AudioSessionSnapshot,
+  GhostSpeedAudioPlayer,
+  createWebAudioOutputAdapter,
+} from "@phasmo/bpm";
 import {
   type CandidateEngine,
   type CandidateObservation,
@@ -15,7 +20,6 @@ import {
   type OverlayMode,
   type PanelId,
   type Evidence,
-  type EvidenceState,
   type Ghost,
   type Map as DomainMap,
   type Locale,
@@ -28,7 +32,15 @@ import {
   type TimerKind,
   type TimerSnapshot,
 } from "@phasmo/timers";
-import { createTranslator, formatDecimal, getLocaleDirection } from "@phasmo/i18n";
+import {
+  createTranslator,
+  formatDecimal,
+  getEvidenceDisplayModel,
+  getEvidenceStateLabel,
+  getGhostDisplayModel,
+  getLocaleDirection,
+  getOverlayDisplayCopy,
+} from "@phasmo/i18n";
 import { SettingsStore, type AccessibilitySettings, type SettingsDocument } from "@phasmo/settings";
 
 export interface OverlayWindowPort {
@@ -45,6 +57,10 @@ export interface OverlayWindowPort {
     id: PanelId,
     bounds: LayoutDocumentV2["panels"][PanelId]["bounds"],
   ): Promise<void>;
+  resizePanelVertically?(
+    id: PanelId,
+    height: number,
+  ): Promise<LayoutDocumentV2["panels"][PanelId]["bounds"]>;
   focusPanel?(id: PanelId): Promise<boolean>;
   startPanelDragging?(id: PanelId): Promise<boolean>;
   rescueInteraction?(): Promise<PanelId | null>;
@@ -99,6 +115,8 @@ export interface OverlayServices {
   interactionRescueStatus?: InteractionRescueStatusCheck;
   layout?: LayoutPersistence;
   settings?: SettingsStore;
+  /** Optional injectable player; production falls back to synthesized Web Audio. */
+  ghostAudio?: GhostSpeedAudioPlayer;
   /** Injectable render scheduler; production uses one interval and tests use fake clocks. */
   timerRenderClock?: TimerRenderClock;
 }
@@ -219,16 +237,6 @@ const formatDuration = (milliseconds: number): string => {
   const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
-const stateLabel: Record<EvidenceState, string> = {
-  unknown: "Unknown",
-  confirmed: "Confirmed",
-  rejected: "Rejected",
-};
-const statusLabel: Record<CandidateResult["status"], string> = {
-  candidate: "Candidate",
-  confirmed: "Confirmed",
-  eliminated: "Eliminated",
-};
 const observationLabel: Record<CandidateObservation["kind"], string> = {
   speed: "Speed",
   "hunt-sanity": "Hunt sanity",
@@ -269,50 +277,57 @@ function useBpmState(session: BpmAudioSession): AudioSessionSnapshot {
 
 function TimerCard({
   kind,
+  locale,
   timer,
   onStart,
   onStop,
   onReset,
 }: {
   kind: TimerKind;
+  locale: Locale;
   timer: TimerSnapshot | undefined;
   onStart: () => void;
   onStop: () => void;
   onReset: () => void;
 }) {
-  const title = kind === "incense" ? "Incense" : kind === "cooldown" ? "Cooldown" : "Hunt";
+  const t = createTranslator(locale);
+  const title = t(`timer.${kind}` as "timer.hunt" | "timer.incense" | "timer.cooldown");
+  const status = timer?.status ?? "idle";
+  const statusLabel = locale === "es" ? t(`timer.status.${status}` as "timer.status.idle") : status;
   return (
     <article className={`timer-card timer-${kind}`} aria-label={`${title} timer`}>
       <div className="timer-card__heading">
         <h3>{title}</h3>
-        <span className="timer-status">{timer?.status ?? "idle"}</span>
+        <span className="timer-status">{statusLabel}</span>
       </div>
       <strong className="timer-value">{formatDuration(timer?.remainingMs ?? 0)}</strong>
-      <small className="timer-elapsed">Elapsed {formatDuration(timer?.elapsedMs ?? 0)}</small>
+      <small className="timer-elapsed">
+        {t("timer.elapsed", { value: formatDuration(timer?.elapsedMs ?? 0) })}
+      </small>
       <div className="timer-card__actions">
         <button
           type="button"
-          aria-label={`Start ${title}`}
+          aria-label={`${t("timer.start")} ${title}`}
           onClick={onStart}
           disabled={timer?.status === "running"}
         >
-          Start
+          {t("timer.start")}
         </button>
         <button
           type="button"
-          aria-label={`Stop ${title}`}
+          aria-label={`${t("timer.stop")} ${title}`}
           onClick={onStop}
           disabled={!timer || timer.status === "idle"}
         >
-          Stop
+          {t("timer.stop")}
         </button>
         <button
           type="button"
-          aria-label={`Reset ${title}`}
+          aria-label={`${t("app.reset")} ${title}`}
           onClick={onReset}
           disabled={!timer || timer.status === "idle"}
         >
-          Reset
+          {t("app.reset")}
         </button>
       </div>
     </article>
@@ -427,6 +442,7 @@ function HudPanel({
       <div className="timer-grid">
         <TimerCard
           kind="hunt"
+          locale={locale}
           timer={timers.get("hunt")}
           onStart={() => onTimerStart("hunt")}
           onStop={() => onTimerStop("hunt")}
@@ -434,6 +450,7 @@ function HudPanel({
         />
         <TimerCard
           kind="incense"
+          locale={locale}
           timer={timers.get("incense")}
           onStart={() => onTimerStart("incense")}
           onStop={() => onTimerStop("incense")}
@@ -441,6 +458,7 @@ function HudPanel({
         />
         <TimerCard
           kind="cooldown"
+          locale={locale}
           timer={timers.get("cooldown")}
           onStart={() => onTimerStart("cooldown")}
           onStop={() => onTimerStop("cooldown")}
@@ -518,12 +536,13 @@ function CompactInvestigationPane({
   onSelect: (id: string) => void;
 }) {
   const ghostsById = useMemo(() => new Map(ghosts.map((ghost) => [ghost.id, ghost])), [ghosts]);
+  const t = createTranslator(locale);
   return (
-    <section className="compact-investigation" aria-label="Investigation tools">
+    <section className="compact-investigation" aria-label={t("panel.evidence")}>
       <details open>
         <summary>
-          <span className="compact-summary-label">Investigation filters and candidates</span>
-          <span>{candidateCount} remaining</span>
+          <span className="compact-summary-label">{t("evidence.title")} / {t("journal.title")}</span>
+          <span>{candidateCount} {locale === "es" ? "restantes" : "remaining"}</span>
         </summary>
         <EvidencePanel
           evidences={evidences}
@@ -534,7 +553,7 @@ function CompactInvestigationPane({
         <section className="compact-candidates" aria-labelledby="compact-candidates-title">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">Local catalog</p>
+              <p className="eyebrow">{t("maps.localOnly")}</p>
               <h3 id="compact-candidates-title">Candidates</h3>
             </div>
             <strong className="candidate-count" aria-live="polite">
@@ -542,11 +561,11 @@ function CompactInvestigationPane({
             </strong>
           </div>
           <label className="compact-search">
-            Filter ghosts
+            {t("journal.search")}
             <input
               type="search"
               aria-label="Filter ghosts"
-              placeholder="Name or ID"
+              placeholder={locale === "es" ? t("journal.searchPlaceholder") : "Name or ID"}
               value={search}
               onChange={(event) => onSearch(event.target.value)}
             />
@@ -558,6 +577,9 @@ function CompactInvestigationPane({
                   key={result.ghostId}
                   result={result}
                   localizedGhost={ghostsById.get(result.ghostId)}
+                  evidenceLabels={Object.fromEntries(
+                    evidences.map((evidence) => [evidence.id, getEvidenceDisplayModel(evidence, locale).label]),
+                  )}
                   expanded={expanded.has(result.ghostId)}
                   selected={selectedGhostId === result.ghostId}
                   locale={locale}
@@ -567,8 +589,8 @@ function CompactInvestigationPane({
               ))
             ) : (
               <div className="empty-state">
-                <h3>No candidates</h3>
-                <p>Reset evidence or remove a restriction to restore candidates.</p>
+                <h3 aria-label="No candidates">{t("common.noCandidates")}</h3>
+                <p>{t("evidence.help")}</p>
               </div>
             )}
           </div>
@@ -606,28 +628,30 @@ function EvidencePanel({
       <div className="evidence-list">
         {evidences.map((evidence) => {
           const current = state.evidence[evidence.id] ?? "unknown";
+          const display = getEvidenceDisplayModel(evidence, locale);
+          const stateText = getEvidenceStateLabel(current, locale);
           return (
             <button
               key={evidence.id}
               type="button"
               className={`evidence-button evidence-${current}`}
               aria-pressed={current === "confirmed"}
-              aria-label={`${text(evidence.name, locale)}: ${
-                current === "unknown"
-                  ? t("evidence.unknown")
-                  : current === "confirmed"
-                    ? t("evidence.confirmedState")
-                    : t("evidence.rejected")
-              }`}
+              aria-label={`${display.label}: ${stateText}`}
               onClick={() => onCycle(evidence.id)}
             >
-              <span className="evidence-icon" aria-hidden="true">
+              <span
+                className="evidence-icon"
+                role="img"
+                aria-label={`${display.label} (${display.kindLabel})`}
+                data-icon-asset={display.iconAssetId}
+                data-icon-fallback={display.iconFallback ? "true" : "false"}
+              >
                 {current === "confirmed" ? "✓" : current === "rejected" ? "×" : "?"}
               </span>
               <span>
-                <strong>{text(evidence.name, locale)}</strong>
+                <strong>{display.label}</strong>
                 <small>
-                  {stateLabel[current]} · {evidence.kind}
+                  {stateText} · {display.kindLabel}
                 </small>
               </span>
             </button>
@@ -641,6 +665,7 @@ function EvidencePanel({
 function GhostCard({
   result,
   localizedGhost,
+  evidenceLabels,
   expanded,
   selected,
   locale,
@@ -649,6 +674,7 @@ function GhostCard({
 }: {
   result: CandidateResult;
   localizedGhost: Ghost | undefined;
+  evidenceLabels: Readonly<Record<string, string>>;
   expanded: boolean;
   selected: boolean;
   locale: Locale;
@@ -656,40 +682,49 @@ function GhostCard({
   onSelect: () => void;
 }) {
   const ghost = localizedGhost ?? result.ghost;
+  const display = getGhostDisplayModel(ghost, locale);
+  const t = createTranslator(locale);
+  const copy = getOverlayDisplayCopy(locale);
+  const actionLabel = (action: "select" | "deselect" | "expand" | "collapse") =>
+    locale === "es" ? copy.actions[action] : action.charAt(0).toUpperCase() + action.slice(1);
+  const actionA11yLabel = (action: "select" | "deselect" | "expand" | "collapse") =>
+    action.charAt(0).toUpperCase() + action.slice(1);
+  const ghostStatus = result.status === "confirmed" ? copy.ghostStatuses.selected : copy.ghostStatuses[result.status];
   return (
     <article
       className={`ghost-card ghost-${result.status} ${selected ? "ghost-selected" : ""}`}
-      aria-label={`${text(ghost.name, locale)} ghost card`}
+      aria-label={`${display.label} ghost card`}
     >
       <header className="ghost-card__header">
         <div>
-          <p className="ghost-status">{statusLabel[result.status]}</p>
-          <h3>{text(ghost.name, locale)}</h3>
+          <p className="ghost-status">{ghostStatus}</p>
+          <h3>{display.label}</h3>
         </div>
         <div className="ghost-actions">
           <button
             type="button"
             onClick={onSelect}
             aria-pressed={selected}
-            aria-label={`${selected ? "Deselect" : "Select"} ${text(ghost.name, locale)}`}
+            aria-selected={selected}
+            aria-label={`${selected ? actionA11yLabel("deselect") : actionA11yLabel("select")} ${display.label}`}
           >
-            {selected ? "Selected" : "Select"}
+            {selected ? (locale === "es" ? copy.ghostStatuses.selected : "Selected") : actionLabel("select")}
           </button>
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={expanded}
-            aria-label={`${expanded ? "Collapse" : "Expand"} ${text(ghost.name, locale)}`}
+            aria-label={`${expanded ? actionA11yLabel("collapse") : actionA11yLabel("expand")} ${display.label}`}
           >
-            {expanded ? "Collapse" : "Expand"}
+            {expanded ? actionLabel("collapse") : actionLabel("expand")}
           </button>
         </div>
       </header>
       <div className="ghost-evidence">
-        <span>Evidence</span>
+        <span>{createTranslator(locale)("evidence.title")}</span>
         {ghost.evidenceIds.map((id) => (
           <span key={id} className="tag">
-            {id}
+            {evidenceLabels[id] ?? id}
           </span>
         ))}
       </div>
@@ -697,13 +732,13 @@ function GhostCard({
         <div className="ghost-details">
           <dl className="facts-grid">
             <div>
-              <dt>Speed</dt>
+                <dt>{t("common.speed")}</dt>
               <dd>
                 {ghost.speed.base} m/s ({ghost.speed.min}–{ghost.speed.max})
               </dd>
             </div>
             <div>
-              <dt>Hunt sanity</dt>
+                <dt>{t("common.huntSanity")}</dt>
               <dd>
                 {ghost.huntSanity.min}–{ghost.huntSanity.max}%
               </dd>
@@ -722,26 +757,26 @@ function GhostCard({
             ) : null}
           </dl>
           <DetailList
-            title="Abilities"
+            title={t("common.abilities")}
             values={ghost.abilities.map((item) => text(item.description, locale))}
           />
           <DetailList
-            title="Behaviors"
+            title={t("common.behaviors")}
             values={ghost.behaviors.map((item) => text(item.description, locale))}
           />
           <DetailList
-            title="Tells"
+            title={t("common.tells")}
             values={ghost.tells.map((item) => text(item.description, locale))}
           />
           <DetailList
-            title="Confirmation tests"
+            title={t("common.confirmationTests")}
             values={ghost.confirmationTests.map((item) => text(item.description, locale))}
           />
           <DetailList
-            title="Elimination tests"
+            title={t("common.eliminationTests")}
             values={ghost.eliminationTests.map((item) => text(item.description, locale))}
           />
-          <DetailList title="Tips" values={ghost.tips.map((item) => text(item, locale))} />
+          <DetailList title={t("common.tips")} values={ghost.tips.map((item) => text(item, locale))} />
         </div>
       )}
       <ul className="reason-list" aria-label="Candidate reasoning">
@@ -952,13 +987,18 @@ function SettingsPanel({
   document,
   onChange,
   onReset,
+  ghostAudio,
+  previewSpeed,
 }: {
   document: SettingsDocument;
   onChange: (next: SettingsDocument) => void;
   onReset: () => void;
+  ghostAudio?: GhostSpeedAudioPlayer;
+  previewSpeed: number;
 }) {
   const locale = document.settings.locale;
   const t = createTranslator(locale);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const hotkeyFields = [
     ["toggleOverlay", "settings.toggleOverlay"],
     ["toggleInteraction", "settings.toggleInteraction"],
@@ -1083,7 +1123,15 @@ function SettingsPanel({
             value={document.settings.audio.volume}
             aria-label={t("settings.volume")}
             onChange={(event) =>
-              update({ audio: { ...document.settings.audio, volume: Number(event.target.value) } })
+              (() => {
+                const volume = Number(event.target.value);
+                update({ audio: { ...document.settings.audio, volume } });
+                try {
+                  ghostAudio?.setVolume(volume);
+                } catch (reason) {
+                  setAudioError(reason instanceof Error ? reason.message : String(reason));
+                }
+              })()
             }
           />
         </label>
@@ -1114,6 +1162,48 @@ function SettingsPanel({
           />
           {t("settings.timerAudio")}
         </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={document.settings.audio.muted}
+            onChange={(event) => {
+              const muted = event.target.checked;
+              update({ audio: { ...document.settings.audio, muted } });
+              void ghostAudio?.setMuted(muted).catch((reason: unknown) =>
+                setAudioError(reason instanceof Error ? reason.message : String(reason)),
+              );
+            }}
+          />
+          {t("audio.muted")}
+        </label>
+        <div className="audio-preview-controls" aria-label={t("bpm.title")}>
+          <button
+            type="button"
+            disabled={!ghostAudio}
+            onClick={() => {
+              setAudioError(null);
+              void ghostAudio
+                ?.preview({ speedMetersPerSecond: previewSpeed, surface: document.settings.audio.footsteps })
+                .catch((reason: unknown) =>
+                  setAudioError(reason instanceof Error ? reason.message : String(reason)),
+                );
+            }}
+          >
+            {t("audio.preview")}
+          </button>
+          <button
+            type="button"
+            disabled={!ghostAudio}
+            onClick={() =>
+              void ghostAudio?.stop().catch((reason: unknown) =>
+                setAudioError(reason instanceof Error ? reason.message : String(reason)),
+              )
+            }
+          >
+            {t("audio.stop")}
+          </button>
+          {audioError ? <span role="alert">{t("audio.previewFailed")} {audioError}</span> : null}
+        </div>
         <label className="checkbox-row">
           <input
             type="checkbox"
@@ -1197,6 +1287,7 @@ function PanelFrame({
   onHide,
   onFocus,
   onDrag,
+  onResize,
   children,
 }: {
   id: PanelId;
@@ -1206,6 +1297,7 @@ function PanelFrame({
   onHide: (id: PanelId) => void;
   onFocus: (id: PanelId) => void;
   onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  onResize: (id: PanelId, delta: number) => void;
   children: React.ReactNode;
 }) {
   if (!state.visible) return null;
@@ -1224,12 +1316,13 @@ function PanelFrame({
             type="button"
             aria-expanded={!state.collapsed}
             aria-label={`${state.collapsed ? "Expand" : "Collapse"} ${title}`}
+            title={`${state.collapsed ? "Expand" : "Collapse"} ${title}`}
             onClick={() => onCollapse(id)}
           >
-            {state.collapsed ? "Expand" : "Collapse"}
+            <span aria-hidden="true">{state.collapsed ? "＋" : "−"}</span>
           </button>
-          <button type="button" aria-label={`Hide ${title}`} onClick={() => onHide(id)}>
-            Hide
+          <button type="button" aria-label={`Hide ${title}`} title={`Hide ${title}`} onClick={() => onHide(id)}>
+            <span aria-hidden="true">×</span>
           </button>
         </div>
       </header>
@@ -1242,6 +1335,24 @@ function PanelFrame({
         <span aria-hidden="true">⋮⋮</span> Move panel
       </button>
       {!state.collapsed ? <div className="distributed-panel__body">{children}</div> : null}
+      <button
+        type="button"
+        className="panel-resize-handle"
+        aria-label={`Resize ${title} vertically`}
+        title={`Resize ${title} vertically (use arrow keys)`}
+        onClick={() => onResize(id, 24)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            onResize(id, -24);
+          } else if (event.key === "ArrowDown") {
+            event.preventDefault();
+            onResize(id, 24);
+          }
+        }}
+      >
+        <span aria-hidden="true">↕</span>
+      </button>
     </section>
   );
 }
@@ -1279,6 +1390,7 @@ function DistributedPanels({
   onShow,
   onFocus,
   onDrag,
+  onResize,
   onReset,
   onResetSettings,
   onRescue,
@@ -1315,10 +1427,15 @@ function DistributedPanels({
   onShow: (id: PanelId) => void;
   onFocus: (id: PanelId) => void;
   onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  onResize: (id: PanelId, delta: number) => void;
   onReset: () => void;
   onResetSettings: () => void;
   onRescue: () => void;
 }) {
+  const t = createTranslator(locale);
+  const copy = getOverlayDisplayCopy(locale);
+  const panelTitle = (id: "evidence" | "timers" | "bpm" | "controls", fallback: string) =>
+    locale === "es" ? copy.panels[id] : fallback;
   const timers = new Map(timerState.timers.map((timer) => [timer.kind, timer]));
   const renderPanel = (id: PanelId, title: string, children: React.ReactNode) => (
     <PanelFrame
@@ -1330,6 +1447,7 @@ function DistributedPanels({
       onHide={onHide}
       onFocus={onFocus}
       onDrag={onDrag}
+      onResize={onResize}
     >
       {children}
     </PanelFrame>
@@ -1344,7 +1462,7 @@ function DistributedPanels({
       {shouldRender("evidence")
         ? renderPanel(
             "evidence",
-            "Evidence and candidates",
+            panelTitle("evidence", "Evidence and candidates"),
             <>
               <CompactInvestigationPane
                 evidences={catalog.evidences}
@@ -1368,8 +1486,8 @@ function DistributedPanels({
                 onClick={onToggleZeroEvidence}
               >
                 {candidateState.difficulty.zeroEvidence
-                  ? "Exit Zero Evidence"
-                  : "Enter Zero Evidence"}
+                  ? t("zero.exit")
+                  : t("zero.enter")}
               </button>
               {candidateState.difficulty.zeroEvidence ? (
                 <ZeroEvidencePanel state={candidateState} onObservation={onObservation} />
@@ -1380,10 +1498,11 @@ function DistributedPanels({
       {shouldRender("timers")
         ? renderPanel(
             "timers",
-            "Timers",
-            <div className="timer-panel-content" aria-label="Timer controls">
+            panelTitle("timers", "Timers"),
+            <div className="timer-panel-content" aria-label={t("timer.hunt")}>
               <TimerCard
                 kind="hunt"
+                locale={locale}
                 timer={timers.get("hunt")}
                 onStart={() => onTimerStart("hunt")}
                 onStop={() => onTimerStop("hunt")}
@@ -1391,6 +1510,7 @@ function DistributedPanels({
               />
               <TimerCard
                 kind="incense"
+                locale={locale}
                 timer={timers.get("incense")}
                 onStart={() => onTimerStart("incense")}
                 onStop={() => onTimerStop("incense")}
@@ -1398,6 +1518,7 @@ function DistributedPanels({
               />
               <TimerCard
                 kind="cooldown"
+                locale={locale}
                 timer={timers.get("cooldown")}
                 onStart={() => onTimerStart("cooldown")}
                 onStop={() => onTimerStop("cooldown")}
@@ -1409,9 +1530,9 @@ function DistributedPanels({
       {shouldRender("bpm")
         ? renderPanel(
             "bpm",
-            "BPM and movement",
-            <div className="bpm-panel-content" aria-live="polite">
-              <span>BPM</span>
+            panelTitle("bpm", "BPM and movement"),
+            <div className="bpm-panel-content" aria-live="polite" aria-label={t("bpm.title")}>
+              <span>{t("bpm.title")}</span>
               <strong className="bpm-value">
                 {bpmState.measurement.bpm === null
                   ? "—"
@@ -1425,13 +1546,13 @@ function DistributedPanels({
               </strong>
               <div className="bpm-panel-actions">
                 <button type="button" onClick={onBpmStart} disabled={bpmState.state === "running"}>
-                  Start BPM
+                  {t("bpm.start")}
                 </button>
                 <button type="button" onClick={onBpmTap} disabled={bpmState.state !== "running"}>
-                  Tap BPM
+                  {t("bpm.tap")}
                 </button>
                 <button type="button" onClick={onBpmStop} disabled={bpmState.state !== "running"}>
-                  Stop BPM
+                  {t("bpm.stop")}
                 </button>
               </div>
             </div>,
@@ -1440,24 +1561,32 @@ function DistributedPanels({
       {shouldRender("controls")
         ? renderPanel(
             "controls",
-            "Controls",
+            panelTitle("controls", "Controls"),
             <div className="controls-panel-content">
               <p role="status" aria-live="polite">
                 {interactionMessage}
               </p>
               <button type="button" onClick={onModeToggle}>
-                {mode === "edit" ? "Enter Gameplay mode" : "Enter Edit mode"}
+                {locale === "es"
+                  ? mode === "edit"
+                    ? t("controls.gameplay")
+                    : t("controls.edit")
+                  : mode === "edit"
+                    ? "Enter Gameplay mode"
+                    : "Enter Edit mode"}
               </button>
               <div className="panel-recovery-actions">
                 {panelIds
                   .filter((id) => !panelStates[id].visible)
                   .map((id) => (
                     <button type="button" key={id} onClick={() => onShow(id)}>
-                      Show {id} panel
+                      {locale === "es"
+                        ? t("controls.showPanel", { panel: copy.panels[id] })
+                        : `Show ${id} panel`}
                     </button>
                   ))}
                 <button type="button" onClick={onRescue}>
-                  Rescue interaction (Ctrl+Shift+I)
+                  {t("controls.rescue")} (Ctrl+Shift+I)
                 </button>
               </div>
               <div className="controls-secondary-actions">
@@ -1465,7 +1594,7 @@ function DistributedPanels({
                   Reset investigation
                 </button>
                 <button type="button" onClick={onResetSettings}>
-                  Reset panel layout
+                  {t("controls.resetLayout")}
                 </button>
               </div>
             </div>,
@@ -1509,6 +1638,19 @@ export function OverlayApp({
   const settings = settingsDocument.settings;
   const locale: Locale = settings.locale;
   const t = createTranslator(locale);
+  const ghostAudio = useMemo(() => {
+    if (services.ghostAudio) return services.ghostAudio;
+    return new GhostSpeedAudioPlayer(createWebAudioOutputAdapter());
+  }, [services.ghostAudio]);
+  useEffect(() => {
+    if (!ghostAudio) return;
+    ghostAudio.setVolume(settings.audio.volume);
+    void ghostAudio.setMuted(settings.audio.muted);
+  }, [ghostAudio, services.ghostAudio, settings.audio.muted, settings.audio.volume]);
+  useEffect(() => {
+    if (!ghostAudio || services.ghostAudio === ghostAudio) return;
+    return () => void ghostAudio.dispose();
+  }, [ghostAudio, services.ghostAudio]);
   // Native panel bounds are persisted by the controller in physical
   // coordinates. Keep the legacy localStorage position seam only for the
   // single-window fallback; mixing both stores lets one renderer overwrite the
@@ -1761,6 +1903,10 @@ export function OverlayApp({
         : [],
     [catalog, candidateState.evidence],
   );
+  const selectedGhostSpeed = useMemo(() => {
+    const selected = results.find((result) => result.ghostId === selectedGhostId)?.ghost;
+    return selected?.speed.base ?? 1.7;
+  }, [results, selectedGhostId]);
 
   const reset = useCallback(() => {
     setCandidateState((state) => {
@@ -1994,6 +2140,21 @@ export function OverlayApp({
         .catch((reason: unknown) => panelError(reason, `Unable to move ${id} panel`));
     },
     [panelError, panelMode, services.windowPort],
+  );
+  const panelResize = useCallback(
+    (id: PanelId, delta: number) => {
+      const port = services.windowPort;
+      const currentHeight = port?.getLayout?.()?.panels[id].bounds.height ?? 200;
+      if (!port?.resizePanelVertically) {
+        panelError(new Error("Native vertical resize is unavailable"), "Unable to resize panel");
+        return;
+      }
+      void port
+        .resizePanelVertically(id, currentHeight + delta)
+        .then(() => persistPanelLayout())
+        .catch((reason: unknown) => panelError(reason, `Unable to resize ${id} panel`));
+    },
+    [panelError, persistPanelLayout, services.windowPort],
   );
   const panelCollapse = useCallback(
     (id: PanelId) => {
@@ -2327,6 +2488,7 @@ export function OverlayApp({
               onShow={(id) => panelVisibility(id, true)}
               onFocus={panelFocus}
               onDrag={panelDrag}
+              onResize={panelResize}
               onReset={reset}
               onResetSettings={() => {
                 void (async () => {
@@ -2406,8 +2568,8 @@ export function OverlayApp({
                   onClick={toggleZeroEvidence}
                 >
                   {candidateState.difficulty.zeroEvidence
-                    ? "Exit Zero Evidence"
-                    : "Enter Zero Evidence"}
+                    ? t("zero.exit")
+                    : t("zero.enter")}
                 </button>
               </aside>
               <section className="journal-content" aria-labelledby="journal-title">
@@ -2455,6 +2617,12 @@ export function OverlayApp({
                         key={result.ghostId}
                         result={result}
                         localizedGhost={catalog.ghosts.find((ghost) => ghost.id === result.ghostId)}
+                        evidenceLabels={Object.fromEntries(
+                          catalog.evidences.map((evidence) => [
+                            evidence.id,
+                            getEvidenceDisplayModel(evidence, locale).label,
+                          ]),
+                        )}
                         expanded={expanded.has(result.ghostId)}
                         selected={selectedGhostId === result.ghostId}
                         locale={locale}
@@ -2487,6 +2655,8 @@ export function OverlayApp({
               document={settingsDocument}
               onChange={persistSettings}
               onReset={resetSettings}
+              ghostAudio={ghostAudio}
+              previewSpeed={selectedGhostSpeed}
             />
           ) : null}
           {viewMode === "full" && panel === "journal" ? (
