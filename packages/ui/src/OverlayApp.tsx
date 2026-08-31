@@ -135,6 +135,7 @@ export interface OverlayServices {
   interactionRescue?: InteractionRescueSubscription;
   interactionRescueStatus?: InteractionRescueStatusCheck;
   runtimeShortcut?: RuntimeShortcutSubscription;
+  settingsChanged?: (document: SettingsDocument) => void;
   layout?: LayoutPersistence;
   settings?: SettingsStore;
   /** Optional injectable player; production falls back to synthesized Web Audio. */
@@ -2128,16 +2129,19 @@ export function OverlayApp({
     };
   }, [services.bpm, services.timers]);
 
+  const notifySettingsChanged = services.settingsChanged;
   const persistSettings = useCallback(
     (next: SettingsDocument) => {
       try {
-        setSettingsDocument(settingsStore.save(next));
+        const saved = settingsStore.save(next);
+        setSettingsDocument(saved);
+        notifySettingsChanged?.(saved);
         setError(null);
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : "Settings could not be saved");
       }
     },
-    [settingsStore],
+    [notifySettingsChanged, settingsStore],
   );
 
   useEffect(() => {

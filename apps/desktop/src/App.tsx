@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { emit, listen } from "@tauri-apps/api/event";
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { panelIdSchema, type PanelId } from "@phasmo/domain";
-import { SettingsStore } from "@phasmo/settings";
+import { SettingsStore, type SettingsDocument } from "@phasmo/settings";
 import { OverlayApp } from "@phasmo/ui";
 import { createOfflineServices } from "./offline-services";
 import {
@@ -26,6 +26,7 @@ import {
 
 const isTauriRuntime = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const SETTINGS_UPDATED_EVENT = "overlay-settings-updated" as const;
 
 const nativePanelId = (): PanelId | undefined => {
   if (typeof window === "undefined") return undefined;
@@ -91,6 +92,15 @@ export function App() {
     () => (isTauriRuntime() ? createRuntimeShortcutSubscription() : undefined),
     [],
   );
+  const settingsChanged = useMemo(
+    () =>
+      isTauriRuntime()
+        ? (_document: SettingsDocument) => {
+            void emit(SETTINGS_UPDATED_EVENT);
+          }
+        : undefined,
+    [],
+  );
   // Register configurable keys once from the hidden controller window; panel
   // renderers must not compete for the same native registration.
   const runtimeShortcuts = useMemo(() => {
@@ -112,54 +122,70 @@ export function App() {
   useEffect(() => {
     if (!runtimeShortcuts) return;
     let active = true;
-    let unsubscribe: (() => void) | undefined;
-    const settings = new SettingsStore().load().settings.settings.hotkeys;
+    let unsubscribeRuntime: (() => void) | undefined;
+    let unsubscribeSettings: (() => void) | undefined;
     const handlers = {
       ...Object.fromEntries(shortcutActions.map((action) => [action, () => undefined])),
       "toggle-overlay": () => void windowController?.toggleOverlay(),
       "toggle-edit-mode": () =>
         void windowController?.setMode(windowController.getMode() === "edit" ? "gameplay" : "edit"),
     } as Readonly<Record<ShortcutAction, () => void>>;
-    const configured: Readonly<Record<ShortcutAction, string>> = {
-      "toggle-overlay": settings.toggleOverlay,
-      "toggle-edit-mode": settings.toggleInteraction,
-      "hide-evidence": settings.hideEvidence,
-      "hide-timer-hunt": settings.hideTimerHunt,
-      "hide-timer-incense": settings.hideTimerIncense,
-      "hide-timer-cooldown": settings.hideTimerCooldown,
-      "hide-bpm": settings.hideBpm,
-      "hide-controls": settings.hideControls,
-      "start-hunt": settings.startHunt,
-      "stop-hunt": settings.stopHunt,
-      "reset-hunt": settings.resetHunt,
-      "start-incense": settings.startIncense,
-      "stop-incense": settings.stopIncense,
-      "reset-incense": settings.resetIncense,
-      "start-cooldown": settings.startCooldown,
-      "stop-cooldown": settings.stopCooldown,
-      "reset-cooldown": settings.resetCooldown,
-      "start-bpm": settings.startBpm,
-      "bpm-tap": settings.bpmTap,
-      "stop-bpm": settings.stopBpm,
-      "reset-bpm": settings.resetBpm,
-    };
-    void (async () => {
-      try {
-        unsubscribe = await createRuntimeShortcutSubscription()((action) => {
-          void runtimeShortcuts.dispatch(action).catch(() => undefined);
-        });
-        for (const action of shortcutActions) {
-          if (!active) return;
-          await runtimeShortcuts.register(action, configured[action], handlers[action]);
-        }
-      } catch {
-        // Registration conflicts are shown through the existing rescue status path.
+    const registerConfiguredShortcuts = async () => {
+      if (!active) return;
+      const settings = new SettingsStore().load().settings.settings.hotkeys;
+      const configured: Readonly<Record<ShortcutAction, string>> = {
+        "toggle-overlay": settings.toggleOverlay,
+        "toggle-edit-mode": settings.toggleInteraction,
+        "hide-evidence": settings.hideEvidence,
+        "hide-timer-hunt": settings.hideTimerHunt,
+        "hide-timer-incense": settings.hideTimerIncense,
+        "hide-timer-cooldown": settings.hideTimerCooldown,
+        "hide-bpm": settings.hideBpm,
+        "hide-controls": settings.hideControls,
+        "start-hunt": settings.startHunt,
+        "stop-hunt": settings.stopHunt,
+        "reset-hunt": settings.resetHunt,
+        "start-incense": settings.startIncense,
+        "stop-incense": settings.stopIncense,
+        "reset-incense": settings.resetIncense,
+        "start-cooldown": settings.startCooldown,
+        "stop-cooldown": settings.stopCooldown,
+        "reset-cooldown": settings.resetCooldown,
+        "start-bpm": settings.startBpm,
+        "bpm-tap": settings.bpmTap,
+        "stop-bpm": settings.stopBpm,
+        "reset-bpm": settings.resetBpm,
+      };
+      await runtimeShortcuts.clear();
+      for (const action of shortcutActions) {
+        if (!active) return;
+        await runtimeShortcuts.register(action, configured[action], handlers[action]);
       }
-    })();
+    };
+    let registrationQueue = Promise.resolve();
+    const queueRegistration = () => {
+      registrationQueue = registrationQueue
+        .then(registerConfiguredShortcuts)
+        .catch(() => undefined);
+    };
+    void createRuntimeShortcutSubscription()((action) => {
+      void runtimeShortcuts.dispatch(action).catch(() => undefined);
+    }).then((cleanup) => {
+      if (active) unsubscribeRuntime = cleanup;
+      else cleanup();
+    });
+    void listen(SETTINGS_UPDATED_EVENT, () => queueRegistration())
+      .then((cleanup) => {
+        if (active) unsubscribeSettings = cleanup;
+        else cleanup();
+      })
+      .catch(() => undefined);
+    queueRegistration();
     return () => {
       active = false;
-      unsubscribe?.();
-      void runtimeShortcuts.clear().catch(() => undefined);
+      unsubscribeRuntime?.();
+      unsubscribeSettings?.();
+      void registrationQueue.then(() => runtimeShortcuts.clear()).catch(() => undefined);
     };
   }, [runtimeShortcuts, services, windowController]);
 
@@ -183,6 +209,7 @@ export function App() {
         ...(windowController ? { windowPort: windowController } : {}),
         ...(interactionRescue ? { interactionRescue } : {}),
         ...(runtimeShortcutSubscription ? { runtimeShortcut: runtimeShortcutSubscription } : {}),
+        ...(settingsChanged ? { settingsChanged } : {}),
         ...(isTauriRuntime()
           ? {
               interactionRescueStatus: () =>
