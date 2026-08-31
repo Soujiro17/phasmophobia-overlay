@@ -9,7 +9,8 @@
         "en": "EMF Level 5",
         "es": "EMF nivel 5"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "emf-5"
     },
     {
       "id": "spirit-box",
@@ -17,7 +18,8 @@
         "en": "Spirit Box",
         "es": "Caja espiritual"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "caja-espectral"
     },
     {
       "id": "ghost-writing",
@@ -25,7 +27,8 @@
         "en": "Ghost Writing",
         "es": "Escritura fantasma"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "escritura-fantasma"
     },
     {
       "id": "freezing-temperatures",
@@ -33,7 +36,8 @@
         "en": "Freezing Temperatures",
         "es": "Temperaturas gélidas"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "temperaturas-heladas"
     },
     {
       "id": "ultraviolet",
@@ -41,7 +45,8 @@
         "en": "Ultraviolet",
         "es": "Ultravioleta"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "ultravioleta"
     },
     {
       "id": "ghost-orbs",
@@ -49,7 +54,8 @@
         "en": "Ghost Orbs",
         "es": "Orbes fantasma"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "orbes-espectrales"
     },
     {
       "id": "dots-projector",
@@ -57,7 +63,8 @@
         "en": "D.O.T.S. Projector",
         "es": "Proyector D.O.T.S."
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "dots"
     }
   ],
   "ghosts": [

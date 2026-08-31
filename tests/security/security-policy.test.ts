@@ -73,7 +73,7 @@ describe("S11 offline and security boundaries", () => {
     expect(config.app.security.csp).toContain("connect-src 'self'");
   });
 
-  it("grants the shared panel capability to exactly the hidden controller and four panels", () => {
+  it("grants the shared panel capability to exactly the hidden controller and six panels", () => {
     const capabilities = JSON.parse(
       readFileSync(
         resolve(process.cwd(), "apps/desktop/src-tauri/capabilities/default.json"),
@@ -83,7 +83,9 @@ describe("S11 offline and security boundaries", () => {
     expect(capabilities.windows).toEqual([
       "main",
       "panel-evidence",
-      "panel-timers",
+      "panel-timer-hunt",
+      "panel-timer-incense",
+      "panel-timer-cooldown",
       "panel-bpm",
       "panel-controls",
     ]);

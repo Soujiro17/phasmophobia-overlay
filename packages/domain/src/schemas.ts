@@ -6,7 +6,14 @@ const localizedText = z.object({ en: text, es: text }).strict();
 const percentage = z.number().finite().min(0).max(100);
 
 /** Stable IDs for the native windows that make up the non-blocking overlay. */
-export const panelIdSchema = z.enum(["evidence", "timers", "bpm", "controls"]);
+export const panelIdSchema = z.enum([
+  "evidence",
+  "timer-hunt",
+  "timer-incense",
+  "timer-cooldown",
+  "bpm",
+  "controls",
+]);
 export type PanelId = z.infer<typeof panelIdSchema>;
 
 /** The app-level input mode; native windows are hit-testable only in edit mode. */

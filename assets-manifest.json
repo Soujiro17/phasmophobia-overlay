@@ -58,6 +58,160 @@
         "redistributable": false,
         "recordPath": "docs/asset-permission-record.md"
       }
+    },
+    {
+      "id": "evidence-spirit-box-webp",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/caja-espectral.webp",
+      "mime": "image/webp",
+      "sha256": "e0819ffed38a1f7db89080730885b9e37bf380e760d953f38bb72a054aa9f146",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-sanity",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/cordura.webp",
+      "mime": "image/webp",
+      "sha256": "5e2b3f1dc03259c75202ffa46f38894ba34bcf2c50b473ad5c12aeff4d42d283",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-dots",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/dots.webp",
+      "mime": "image/webp",
+      "sha256": "864f280fdf55e8873c2fa44e20922da15ea1939e2ae743fb1805f6c5affd12f5",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-emf-webp",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/emf-5.webp",
+      "mime": "image/webp",
+      "sha256": "0572cc47cd7e7310be8a2ace01dab8fcf79084a7f92bf993fc0ee419821af849",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-writing",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/escritura-fantasma.webp",
+      "mime": "image/webp",
+      "sha256": "dce59e896b7e3859f4741820d9528f1cc401b9dccedeef1e46cb6f39fdcd5644",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-orbs",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/orbes-espectrales.webp",
+      "mime": "image/webp",
+      "sha256": "1443800e72d9ba6a21639a5ab3f27ada2c86fe33d125461c05b0face7049e64c",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-freezing",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/temperaturas-heladas.webp",
+      "mime": "image/webp",
+      "sha256": "8d5c9bd5f9ba17bbbecc465d7ef5aecaa9860cf4e3eca9c880c72349a3cdfbef",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "evidence-ultraviolet",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/ultravioleta.webp",
+      "mime": "image/webp",
+      "sha256": "04d2765da4b051c32d50c61cf1bbea440c1d7ff658c87c6a9bc8ad543e244320",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "status-footsteps",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/pasos.webp",
+      "mime": "image/webp",
+      "sha256": "ab68d847320bbcbdc13cbf230e97c1397d3a6ebedee33f9e07542074ee1ce0f6",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "status-vision",
+      "type": "icon",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/icons/vision.webp",
+      "mime": "image/webp",
+      "sha256": "39a3b871ed563bfa0fab7cf07fbcb70b309f766b034e55cbc5b96f9e909857c3",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "audio-footstep-mp3",
+      "type": "audio",
+      "source": "user-provided-temp-assets",
+      "localPath": "assets/audio/footstep.mp3",
+      "mime": "audio/mpeg",
+      "sha256": "7e25fb83c59d0a2e7356abc688d69541d93fb36b43d77e8c8beb3787172a9346",
+      "required": true,
+      "permission": {
+        "status": "original-authored",
+        "redistributable": true,
+        "recordPath": "docs/asset-permission-record.md"
+      }
     }
   ]
 }

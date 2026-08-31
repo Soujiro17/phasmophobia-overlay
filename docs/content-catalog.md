@@ -9,6 +9,11 @@ provider never fetches, scrapes, or synchronizes remote content at runtime.
 Snapshot ID: `phasmo-es-local-2026-08`, source version:
 `spanish-investigation-2026.08.29`, curated and retrieved on 2026-08-29.
 
+The structured source capture and feature inventory is recorded in
+`content/source/reference-capture.json`. It records the pinned reference
+revision, extraction time, observed data endpoints, and the deliberate
+offline scope; no endpoint is contacted by the desktop runtime.
+
 The catalog was independently modelled from the following references, with
 short Spanish labels and summaries written for this project:
 

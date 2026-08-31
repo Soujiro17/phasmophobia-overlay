@@ -3,7 +3,7 @@
     "schemaVersion": 2,
     "sourceVersion": "spanish-investigation-2026.08.29",
     "extractedAt": "2026-08-29T12:00:00+00:00",
-    "payloadSha256": "9a7d942f06b2c16f9708e68d5ddb0490e8f5d9355a6cd5eee02309c4715c7048"
+    "payloadSha256": "45d00abd84555e09b569ccf919d55fd671d9b665e119b9955a29c10386845a7d"
   },
   "evidences": [
     {
@@ -12,7 +12,8 @@
         "en": "EMF Level 5",
         "es": "EMF nivel 5"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "emf-5"
     },
     {
       "id": "spirit-box",
@@ -20,7 +21,8 @@
         "en": "Spirit Box",
         "es": "Caja espiritual"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "caja-espectral"
     },
     {
       "id": "ghost-writing",
@@ -28,7 +30,8 @@
         "en": "Ghost Writing",
         "es": "Escritura fantasma"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "escritura-fantasma"
     },
     {
       "id": "freezing-temperatures",
@@ -36,7 +39,8 @@
         "en": "Freezing Temperatures",
         "es": "Temperaturas gélidas"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "temperaturas-heladas"
     },
     {
       "id": "ultraviolet",
@@ -44,7 +48,8 @@
         "en": "Ultraviolet",
         "es": "Ultravioleta"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "ultravioleta"
     },
     {
       "id": "ghost-orbs",
@@ -52,7 +57,8 @@
         "en": "Ghost Orbs",
         "es": "Orbes fantasma"
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "orbes-espectrales"
     },
     {
       "id": "dots-projector",
@@ -60,7 +66,8 @@
         "en": "D.O.T.S. Projector",
         "es": "Proyector D.O.T.S."
       },
-      "kind": "standard"
+      "kind": "standard",
+      "icon": "dots"
     }
   ],
   "ghosts": [
@@ -70,24 +77,14 @@
         "en": "Spirit",
         "es": "Espíritu"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "emf-level-5",
-        "ghost-writing"
-      ],
-      "forcedEvidenceIds": [
-        "spirit-box"
-      ],
-      "specialEvidenceIds": [
-        "emf-level-5"
-      ],
+      "evidenceIds": ["spirit-box", "emf-level-5", "ghost-writing"],
+      "forcedEvidenceIds": ["spirit-box"],
+      "specialEvidenceIds": ["emf-level-5"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
         "max": 1.7,
-        "alternate": [
-          1.4
-        ],
+        "alternate": [1.4],
         "losAcceleration": 0.2
       },
       "huntSanity": {
@@ -170,11 +167,7 @@
         "en": "Wraith",
         "es": "Espectro"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "spirit-box",
-        "dots-projector"
-      ],
+      "evidenceIds": ["emf-level-5", "spirit-box", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -256,11 +249,7 @@
         "en": "Phantom",
         "es": "Fantasma"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ultraviolet",
-        "dots-projector"
-      ],
+      "evidenceIds": ["spirit-box", "ultraviolet", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -342,11 +331,7 @@
         "en": "Poltergeist",
         "es": "Poltergeist"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ultraviolet",
-        "ghost-writing"
-      ],
+      "evidenceIds": ["spirit-box", "ultraviolet", "ghost-writing"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -428,11 +413,7 @@
         "en": "Banshee",
         "es": "Banshee"
       },
-      "evidenceIds": [
-        "ultraviolet",
-        "ghost-orbs",
-        "dots-projector"
-      ],
+      "evidenceIds": ["ultraviolet", "ghost-orbs", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -514,11 +495,7 @@
         "en": "Jinn",
         "es": "Jinn"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ultraviolet",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["emf-level-5", "ultraviolet", "freezing-temperatures"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -601,11 +578,7 @@
         "en": "Mare",
         "es": "Pesadilla"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ghost-orbs",
-        "ghost-writing"
-      ],
+      "evidenceIds": ["spirit-box", "ghost-orbs", "ghost-writing"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -687,19 +660,12 @@
         "en": "Revenant",
         "es": "Revenant"
       },
-      "evidenceIds": [
-        "ghost-orbs",
-        "ghost-writing",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["ghost-orbs", "ghost-writing", "freezing-temperatures"],
       "speed": {
         "base": 1,
         "min": 1,
         "max": 3,
-        "alternate": [
-          1,
-          3
-        ]
+        "alternate": [1, 3]
       },
       "huntSanity": {
         "min": 40,
@@ -777,11 +743,7 @@
         "en": "Shade",
         "es": "Sombra"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ghost-writing",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["emf-level-5", "ghost-writing", "freezing-temperatures"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -863,11 +825,7 @@
         "en": "Demon",
         "es": "Demonio"
       },
-      "evidenceIds": [
-        "ultraviolet",
-        "ghost-writing",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["ultraviolet", "ghost-writing", "freezing-temperatures"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -949,11 +907,7 @@
         "en": "Yurei",
         "es": "Yurei"
       },
-      "evidenceIds": [
-        "ghost-orbs",
-        "freezing-temperatures",
-        "dots-projector"
-      ],
+      "evidenceIds": ["ghost-orbs", "freezing-temperatures", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1035,11 +989,7 @@
         "en": "Oni",
         "es": "Oni"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "freezing-temperatures",
-        "dots-projector"
-      ],
+      "evidenceIds": ["emf-level-5", "freezing-temperatures", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1121,11 +1071,7 @@
         "en": "Yokai",
         "es": "Yokai"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ghost-orbs",
-        "dots-projector"
-      ],
+      "evidenceIds": ["spirit-box", "ghost-orbs", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1207,19 +1153,12 @@
         "en": "Hantu",
         "es": "Hantu"
       },
-      "evidenceIds": [
-        "ultraviolet",
-        "ghost-orbs",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["ultraviolet", "ghost-orbs", "freezing-temperatures"],
       "speed": {
         "base": 1.4,
         "min": 1.4,
         "max": 2.7,
-        "alternate": [
-          1.4,
-          2.7
-        ]
+        "alternate": [1.4, 2.7]
       },
       "huntSanity": {
         "min": 40,
@@ -1297,11 +1236,7 @@
         "en": "Goryo",
         "es": "Goryo"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ultraviolet",
-        "dots-projector"
-      ],
+      "evidenceIds": ["emf-level-5", "ultraviolet", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1383,11 +1318,7 @@
         "en": "Myling",
         "es": "Myling"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ultraviolet",
-        "ghost-writing"
-      ],
+      "evidenceIds": ["emf-level-5", "ultraviolet", "ghost-writing"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1469,11 +1400,7 @@
         "en": "Onryo",
         "es": "Onryo"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ghost-orbs",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["spirit-box", "ghost-orbs", "freezing-temperatures"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1555,19 +1482,12 @@
         "en": "The Twins",
         "es": "Los Gemelos"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "spirit-box",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["emf-level-5", "spirit-box", "freezing-temperatures"],
       "speed": {
         "base": 1.7,
         "min": 1.53,
         "max": 1.87,
-        "alternate": [
-          1.53,
-          1.87
-        ]
+        "alternate": [1.53, 1.87]
       },
       "huntSanity": {
         "min": 40,
@@ -1645,19 +1565,12 @@
         "en": "Raiju",
         "es": "Raiju"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ghost-orbs",
-        "dots-projector"
-      ],
+      "evidenceIds": ["emf-level-5", "ghost-orbs", "dots-projector"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
         "max": 2.5,
-        "alternate": [
-          1.7,
-          2.5
-        ],
+        "alternate": [1.7, 2.5],
         "losAcceleration": 0.05
       },
       "huntSanity": {
@@ -1736,11 +1649,7 @@
         "en": "Obake",
         "es": "Obake"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ultraviolet",
-        "ghost-orbs"
-      ],
+      "evidenceIds": ["emf-level-5", "ultraviolet", "ghost-orbs"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1822,14 +1731,8 @@
         "en": "The Mimic",
         "es": "El Mímico"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ultraviolet",
-        "freezing-temperatures"
-      ],
-      "specialEvidenceIds": [
-        "ghost-orbs"
-      ],
+      "evidenceIds": ["spirit-box", "ultraviolet", "freezing-temperatures"],
+      "specialEvidenceIds": ["ghost-orbs"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
@@ -1911,19 +1814,12 @@
         "en": "Moroi",
         "es": "Moroi"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ghost-writing",
-        "freezing-temperatures"
-      ],
+      "evidenceIds": ["spirit-box", "ghost-writing", "freezing-temperatures"],
       "speed": {
         "base": 1.5,
         "min": 1.5,
         "max": 3.7,
-        "alternate": [
-          1.5,
-          3.7
-        ]
+        "alternate": [1.5, 3.7]
       },
       "huntSanity": {
         "min": 40,
@@ -2001,19 +1897,12 @@
         "en": "Deogen",
         "es": "Deogen"
       },
-      "evidenceIds": [
-        "spirit-box",
-        "ghost-writing",
-        "dots-projector"
-      ],
+      "evidenceIds": ["spirit-box", "ghost-writing", "dots-projector"],
       "speed": {
         "base": 0.4,
         "min": 0.4,
         "max": 3,
-        "alternate": [
-          0.4,
-          3
-        ]
+        "alternate": [0.4, 3]
       },
       "huntSanity": {
         "min": 40,
@@ -2091,19 +1980,12 @@
         "en": "Thaye",
         "es": "Thaye"
       },
-      "evidenceIds": [
-        "ghost-orbs",
-        "ghost-writing",
-        "dots-projector"
-      ],
+      "evidenceIds": ["ghost-orbs", "ghost-writing", "dots-projector"],
       "speed": {
         "base": 1,
         "min": 0.4,
         "max": 2.75,
-        "alternate": [
-          0.4,
-          2.75
-        ]
+        "alternate": [0.4, 2.75]
       },
       "huntSanity": {
         "min": 15,
@@ -2181,19 +2063,12 @@
         "en": "Dayan",
         "es": "Dayan"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ghost-orbs",
-        "spirit-box"
-      ],
+      "evidenceIds": ["emf-level-5", "ghost-orbs", "spirit-box"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
         "max": 2.7,
-        "alternate": [
-          1.7,
-          2.7
-        ],
+        "alternate": [1.7, 2.7],
         "losAcceleration": 0.04
       },
       "huntSanity": {
@@ -2272,19 +2147,12 @@
         "en": "Gallu",
         "es": "Gallu"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "spirit-box",
-        "ultraviolet"
-      ],
+      "evidenceIds": ["emf-level-5", "spirit-box", "ultraviolet"],
       "speed": {
         "base": 1.7,
         "min": 1.36,
         "max": 1.955,
-        "alternate": [
-          1.36,
-          1.955
-        ],
+        "alternate": [1.36, 1.955],
         "losAcceleration": 0.03
       },
       "huntSanity": {
@@ -2363,19 +2231,12 @@
         "en": "Obambo",
         "es": "Obambo"
       },
-      "evidenceIds": [
-        "ultraviolet",
-        "ghost-writing",
-        "dots-projector"
-      ],
+      "evidenceIds": ["ultraviolet", "ghost-writing", "dots-projector"],
       "speed": {
         "base": 1.45,
         "min": 1.45,
         "max": 1.96,
-        "alternate": [
-          1.45,
-          1.96
-        ],
+        "alternate": [1.45, 1.96],
         "losAcceleration": 0.04
       },
       "huntSanity": {
@@ -2454,19 +2315,12 @@
         "en": "Aswang",
         "es": "Aswang"
       },
-      "evidenceIds": [
-        "dots-projector",
-        "freezing-temperatures",
-        "ghost-writing"
-      ],
+      "evidenceIds": ["dots-projector", "freezing-temperatures", "ghost-writing"],
       "speed": {
         "base": 1.53,
         "min": 1.53,
         "max": 2.53,
-        "alternate": [
-          1.53,
-          2.53
-        ],
+        "alternate": [1.53, 2.53],
         "losAcceleration": 0.06
       },
       "huntSanity": {
@@ -2545,19 +2399,12 @@
         "en": "Kormos",
         "es": "Kormos"
       },
-      "evidenceIds": [
-        "ghost-orbs",
-        "spirit-box",
-        "ultraviolet"
-      ],
+      "evidenceIds": ["ghost-orbs", "spirit-box", "ultraviolet"],
       "speed": {
         "base": 1.7,
         "min": 1.7,
         "max": 2.21,
-        "alternate": [
-          1.7,
-          2.21
-        ],
+        "alternate": [1.7, 2.21],
         "losAcceleration": 0.03
       },
       "huntSanity": {
@@ -2636,19 +2483,12 @@
         "en": "Deildegast",
         "es": "Deildegast"
       },
-      "evidenceIds": [
-        "emf-level-5",
-        "ghost-writing",
-        "dots-projector"
-      ],
+      "evidenceIds": ["emf-level-5", "ghost-writing", "dots-projector"],
       "speed": {
         "base": 3,
         "min": 0.4,
         "max": 3,
-        "alternate": [
-          0.4,
-          3
-        ]
+        "alternate": [0.4, 3]
       },
       "huntSanity": {
         "min": 40,

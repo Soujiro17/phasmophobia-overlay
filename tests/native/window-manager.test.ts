@@ -17,7 +17,7 @@ const monitor: MonitorContext = {
   workArea: { x: 0, y: 0, width: 1920, height: 1040 },
   dpi: 96,
 };
-const rect: PhysicalRect = { x: 24, y: 24, width: 360, height: 420 };
+const rect: PhysicalRect = { x: 24, y: 24, width: 1400, height: 820 };
 
 const mockPanelAdapter = () => {
   const calls: string[] = [];
@@ -83,7 +83,7 @@ describe("multi-panel native window seam", () => {
     );
   });
 
-  it("initializes stable panel labels and applies lifecycle to all four panels", async () => {
+  it("initializes stable panel labels and applies lifecycle to all six panels", async () => {
     const { adapter, calls } = mockPanelAdapter();
     const controller = new PanelWindowController(adapter);
     const document = createDefaultLayout(monitor);
@@ -91,18 +91,20 @@ describe("multi-panel native window seam", () => {
 
     await controller.initialize(document);
 
-    expect(calls.slice(0, 4)).toEqual([
+    expect(calls.slice(0, 6)).toEqual([
       "create:evidence",
-      "create:timers",
+      "create:timer-hunt",
+      "create:timer-incense",
+      "create:timer-cooldown",
       "create:bpm",
       "create:controls",
     ]);
-    expect(calls[4]).toBe("top:evidence:true");
+    expect(calls[6]).toBe("top:evidence:true");
     expect(calls.filter((call) => call.startsWith("create:")).map((call) => call.slice(7))).toEqual(
-      ["evidence", "timers", "bpm", "controls"],
+      ["evidence", "timer-hunt", "timer-incense", "timer-cooldown", "bpm", "controls"],
     );
     expect(calls).toContain("show:evidence");
-    expect(calls).toContain("show:timers");
+    expect(calls).toContain("show:timer-hunt");
     expect(calls).toContain("show:controls");
     expect(calls).toContain("hide:bpm");
     expect(controller.getMode()).toBe("edit");
@@ -123,7 +125,7 @@ describe("multi-panel native window seam", () => {
     await expect(controller.initialize(createDefaultLayout(monitor))).rejects.toMatchObject({
       message: "Initializing panel windows failed: window creation denied",
     });
-    expect(calls).toEqual(["create:evidence", "create:timers"]);
+    expect(calls).toEqual(["create:evidence", "create:timer-hunt"]);
     expect(controller.getLayout()).toBeNull();
     expect(controller.getRecoveryState().mode).toBe("edit");
   });
@@ -139,7 +141,9 @@ describe("multi-panel native window seam", () => {
     await controller.setMode("gameplay");
     expect(calls).toEqual([
       "interactive:evidence:false",
-      "interactive:timers:false",
+      "interactive:timer-hunt:false",
+      "interactive:timer-incense:false",
+      "interactive:timer-cooldown:false",
       "interactive:controls:false",
     ]);
     expect(await controller.focusPanel("bpm")).toBe(false);
@@ -173,10 +177,7 @@ describe("multi-panel native window seam", () => {
     expect(controller.getRecoveryState().error?.message).toBe(
       "Entering gameplay mode failed: window unavailable",
     );
-    expect(calls.slice(-2)).toEqual([
-      "interactive:evidence:false",
-      "interactive:evidence:true",
-    ]);
+    expect(calls.slice(-2)).toEqual(["interactive:evidence:false", "interactive:evidence:true"]);
   });
 
   it("rolls back native interaction when rescue fails partway through", async () => {
@@ -193,10 +194,7 @@ describe("multi-panel native window seam", () => {
       message: "Restoring panel interaction failed: window unavailable",
     });
     expect(controller.getMode()).toBe("gameplay");
-    expect(calls.slice(0, 2)).toEqual([
-      "interactive:evidence:true",
-      "interactive:evidence:false",
-    ]);
+    expect(calls.slice(0, 2)).toEqual(["interactive:evidence:true", "interactive:evidence:false"]);
   });
 
   it("keeps collapsed and hidden panels out of recovery focus while preserving rescue", async () => {
@@ -214,7 +212,9 @@ describe("multi-panel native window seam", () => {
     expect(rescued).toBe("evidence");
     expect(calls).toEqual([
       "interactive:evidence:true",
-      "interactive:timers:true",
+      "interactive:timer-hunt:true",
+      "interactive:timer-incense:true",
+      "interactive:timer-cooldown:true",
       "interactive:bpm:true",
       "focus:evidence",
     ]);
@@ -232,13 +232,13 @@ describe("multi-panel native window seam", () => {
     expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", {
       x: 24,
       y: 24,
-      width: 360,
+      width: 1400,
       height: 32,
     });
     expect(controller.getLayout()?.panels.evidence).toMatchObject({
       collapsed: true,
-      bounds: { x: 24, y: 24, width: 360, height: 32 },
-      expandedBounds: { x: 24, y: 24, width: 360, height: 420 },
+      bounds: { x: 24, y: 24, width: 1400, height: 32 },
+      expandedBounds: { x: 24, y: 24, width: 1400, height: 820 },
     });
 
     await controller.setPanelCollapsed("evidence", false);
@@ -292,7 +292,7 @@ describe("multi-panel native window seam", () => {
     await expect(controller.setAlwaysOnTop(false)).rejects.toMatchObject({
       message: "Changing panel z-order failed: z-order denied",
     });
-    expect(calls).toEqual(["top:evidence:false", "top:timers:false", "top:evidence:true"]);
+    expect(calls).toEqual(["top:evidence:false", "top:timer-hunt:false", "top:evidence:true"]);
   });
 
   it("applies z-order to every visible panel and skips hidden panels", async () => {
@@ -307,7 +307,9 @@ describe("multi-panel native window seam", () => {
 
     expect(calls).toEqual([
       "top:evidence:false",
-      "top:timers:false",
+      "top:timer-hunt:false",
+      "top:timer-incense:false",
+      "top:timer-cooldown:false",
       "top:controls:false",
     ]);
   });
@@ -332,10 +334,42 @@ describe("multi-panel native window seam", () => {
       mode: "edit",
       layout: finalDocument,
       panels: {
-        evidence: { bounds: finalDocument.panels.evidence.bounds, visible: true, collapsed: false, alwaysOnTop: true },
-        timers: { bounds: finalDocument.panels.timers.bounds, visible: true, collapsed: false, alwaysOnTop: true },
-        bpm: { bounds: finalDocument.panels.bpm.bounds, visible: true, collapsed: false, alwaysOnTop: true },
-        controls: { bounds: finalDocument.panels.controls.bounds, visible: true, collapsed: false, alwaysOnTop: true },
+        evidence: {
+          bounds: finalDocument.panels.evidence.bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        "timer-hunt": {
+          bounds: finalDocument.panels["timer-hunt"].bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        "timer-incense": {
+          bounds: finalDocument.panels["timer-incense"].bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        "timer-cooldown": {
+          bounds: finalDocument.panels["timer-cooldown"].bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        bpm: {
+          bounds: finalDocument.panels.bpm.bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        controls: {
+          bounds: finalDocument.panels.controls.bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
       },
     };
     for (const listener of subscriptions) listener(state);
@@ -429,7 +463,7 @@ describe("multi-panel native window seam", () => {
 
     await expect(controller.toggleOverlay()).rejects.toMatchObject({
       code: "WINDOW_ADAPTER_ERROR",
-      message: "Hiding timers panel failed: window unavailable",
+      message: "Hiding timer-hunt panel failed: window unavailable",
     });
     expect(calls).toEqual([
       "hide:evidence",
@@ -438,7 +472,9 @@ describe("multi-panel native window seam", () => {
       "interactive:evidence:true",
     ]);
     expect(controller.getLayout()?.panels.evidence.visible).toBe(true);
-    expect(controller.getLayout()?.panels.timers.visible).toBe(true);
+    expect(controller.getLayout()?.panels["timer-hunt"].visible).toBe(true);
+    expect(controller.getLayout()?.panels["timer-incense"].visible).toBe(true);
+    expect(controller.getLayout()?.panels["timer-cooldown"].visible).toBe(true);
     expect(controller.getLayout()?.panels.bpm.visible).toBe(true);
     expect(controller.getLayout()?.panels.controls.visible).toBe(true);
   });

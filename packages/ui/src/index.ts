@@ -10,3 +10,9 @@ export {
   type OverlayWindowPort,
   type TimerRenderClock,
 } from "./OverlayApp";
+export {
+  DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS,
+  FootstepLoopPlayer,
+  footstepIntervalMs,
+  type FootstepLoopPort,
+} from "./footstep-audio";

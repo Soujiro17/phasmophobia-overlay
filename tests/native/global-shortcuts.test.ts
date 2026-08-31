@@ -179,8 +179,10 @@ describe("global shortcut service seam", () => {
         mode: "gameplay",
         layout: null,
         panels: {
-          evidence: { bounds: { x: 24, y: 24, width: 360, height: 420 }, visible: true, collapsed: false, alwaysOnTop: true },
-          timers: { bounds: { x: 1596, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+          evidence: { bounds: { x: 24, y: 24, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
+          "timer-hunt": { bounds: { x: 500, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+          "timer-incense": { bounds: { x: 810, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
+          "timer-cooldown": { bounds: { x: 1120, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
           bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
           controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
         },

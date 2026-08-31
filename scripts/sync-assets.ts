@@ -67,6 +67,11 @@ function detectMime(data: Uint8Array, path: string): string | undefined {
   if (text.startsWith("{")) return "application/json";
   const extension = extname(path).toLowerCase();
   if (extension === ".ogg") return "audio/ogg";
+  if (extension === ".mp3") {
+    // MP3 has no single mandatory magic header; the local extension is the
+    // reliable discriminator after the manifest has validated its path.
+    return "audio/mpeg";
+  }
   if (extension === ".webp") return "image/webp";
   return undefined;
 }

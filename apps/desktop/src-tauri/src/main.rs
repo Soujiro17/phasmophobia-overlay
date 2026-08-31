@@ -12,11 +12,18 @@ const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
 const LAYOUT_FILE_NAME: &str = "layout-v2.json";
 const LAYOUT_BACKUP_NAME: &str = "layout-v2.json.bak";
 const LAYOUT_TEMP_NAME: &str = "layout-v2.json.tmp";
-const LAYOUT_SCHEMA_VERSION: u32 = 2;
+const LAYOUT_SCHEMA_VERSION: u32 = 3;
 const MIN_VIRTUAL_COORDINATE: i64 = -10_000_000;
 const MAX_VIRTUAL_COORDINATE: i64 = 10_000_000;
 const MAX_RECT_DIMENSION: i64 = 10_000_000;
-const PANEL_IDS: [&str; 4] = ["evidence", "timers", "bpm", "controls"];
+const PANEL_IDS: [&str; 6] = [
+    "evidence",
+    "timer-hunt",
+    "timer-incense",
+    "timer-cooldown",
+    "bpm",
+    "controls",
+];
 const MIN_VISIBLE_WIDTH: i32 = 48;
 const MIN_VISIBLE_HEIGHT: i32 = 32;
 #[cfg(test)]
@@ -41,7 +48,9 @@ const STABLE_PANEL_COMMANDS: [&str; 15] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PanelId {
     Evidence,
-    Timers,
+    TimerHunt,
+    TimerIncense,
+    TimerCooldown,
     Bpm,
     Controls,
 }
@@ -50,11 +59,13 @@ impl PanelId {
     fn parse(value: &str) -> Result<Self, String> {
         match value {
             "evidence" => Ok(Self::Evidence),
-            "timers" => Ok(Self::Timers),
+            "timer-hunt" => Ok(Self::TimerHunt),
+            "timer-incense" => Ok(Self::TimerIncense),
+            "timer-cooldown" => Ok(Self::TimerCooldown),
             "bpm" => Ok(Self::Bpm),
             "controls" => Ok(Self::Controls),
             _ => Err(format!(
-                "unknown panel id `{value}`; expected one of evidence, timers, bpm, controls"
+                "unknown panel id `{value}`; expected one of evidence, timer-hunt, timer-incense, timer-cooldown, bpm, controls"
             )),
         }
     }
@@ -62,7 +73,9 @@ impl PanelId {
     const fn label(self) -> &'static str {
         match self {
             Self::Evidence => "panel-evidence",
-            Self::Timers => "panel-timers",
+            Self::TimerHunt => "panel-timer-hunt",
+            Self::TimerIncense => "panel-timer-incense",
+            Self::TimerCooldown => "panel-timer-cooldown",
             Self::Bpm => "panel-bpm",
             Self::Controls => "panel-controls",
         }
@@ -71,14 +84,23 @@ impl PanelId {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Evidence => "evidence",
-            Self::Timers => "timers",
+            Self::TimerHunt => "timer-hunt",
+            Self::TimerIncense => "timer-incense",
+            Self::TimerCooldown => "timer-cooldown",
             Self::Bpm => "bpm",
             Self::Controls => "controls",
         }
     }
 
-    const fn all() -> [Self; 4] {
-        [Self::Evidence, Self::Timers, Self::Bpm, Self::Controls]
+    const fn all() -> [Self; 6] {
+        [
+            Self::Evidence,
+            Self::TimerHunt,
+            Self::TimerIncense,
+            Self::TimerCooldown,
+            Self::Bpm,
+            Self::Controls,
+        ]
     }
 }
 
@@ -131,7 +153,7 @@ struct InteractionRescueRegistration {
 }
 
 /// Serializes native window creation/destruction and layout persistence used by
-/// concurrent panel renderers. Each renderer initializes the shared four-window
+/// concurrent panel renderers. Each renderer initializes the shared six-window
 /// surface, so two first mounts must not both observe a missing label and race
 /// WebviewWindowBuilder or overwrite a final drag with a stale layout write.
 #[derive(Default)]
@@ -384,7 +406,7 @@ fn validate_layout(document: LayoutDocumentV2) -> Result<LayoutDocumentV2, Strin
     }
     validate_monitor(&document.monitor, "layout monitor")?;
     if document.panels.len() != PANEL_IDS.len() {
-        return Err("panel layout must contain exactly evidence, timers, bpm, and controls".into());
+        return Err("panel layout must contain exactly evidence, timer-hunt, timer-incense, timer-cooldown, bpm, and controls".into());
     }
     for id in PANEL_IDS {
         let panel = document
@@ -520,18 +542,18 @@ fn vertical_resize_rect(
 ) -> Result<PhysicalRect, String> {
     validate_rect(rect, "vertical panel resize")?;
     let minimum_height = match id {
-        PanelId::Evidence => 180,
-        PanelId::Timers => 160,
-        PanelId::Bpm => 140,
-        PanelId::Controls => 120,
+        PanelId::Evidence => 820,
+        PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => 240,
+        PanelId::Bpm => 180,
+        PanelId::Controls => 160,
     };
     let height = rect
         .height
         .max(scale_logical(minimum_height, monitor.dpi))
-        .min(monitor.work_area.height);
-    let visible_height = MIN_VISIBLE_HEIGHT.min(height).min(monitor.work_area.height);
-    let min_y = monitor.work_area.y - height + visible_height;
-    let max_y = monitor.work_area.y + monitor.work_area.height - visible_height;
+        .min((monitor.work_area.height - scale_logical(24, monitor.dpi) * 2).max(1));
+    let inset = scale_logical(24, monitor.dpi);
+    let min_y = monitor.work_area.y + inset;
+    let max_y = monitor.work_area.y + monitor.work_area.height - inset - height;
     Ok(PhysicalRect {
         y: rect.y.clamp(min_y, max_y),
         height,
@@ -541,10 +563,10 @@ fn vertical_resize_rect(
 
 fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
     let (minimum_width, minimum_height) = match id {
-        PanelId::Evidence => (280, 180),
-        PanelId::Timers => (240, 160),
-        PanelId::Bpm => (220, 140),
-        PanelId::Controls => (260, 120),
+        PanelId::Evidence => (1400, 820),
+        PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
+        PanelId::Bpm => (280, 180),
+        PanelId::Controls => (320, 160),
     };
     let width = rect
         .width
@@ -553,36 +575,59 @@ fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) ->
     let height = rect
         .height
         .max(scale_logical(minimum_height, monitor.dpi))
-        .min(monitor.work_area.height);
-    clamp_rect(
+        .min((monitor.work_area.height - scale_logical(24, monitor.dpi) * 2).max(1));
+    let clamped = clamp_rect(
         PhysicalRect {
             width,
             height,
             ..rect
         },
         monitor.work_area,
-    )
+    );
+    let inset = scale_logical(24, monitor.dpi);
+    let min_y = monitor.work_area.y + inset;
+    let max_y = monitor.work_area.y + monitor.work_area.height - inset - height;
+    PhysicalRect {
+        y: clamped.y.clamp(min_y, max_y),
+        ..clamped
+    }
 }
 
 fn default_panel_rect(id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
     let (logical_width, logical_height) = match id {
-        PanelId::Evidence => (360, 420),
-        PanelId::Timers => (300, 240),
+        PanelId::Evidence => (1400, 820),
+        PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (280, 180),
         PanelId::Controls => (320, 160),
     };
     let width = scale_logical(logical_width, monitor.dpi).min(monitor.work_area.width);
-    let height = scale_logical(logical_height, monitor.dpi).min(monitor.work_area.height);
     let inset = scale_logical(24, monitor.dpi);
+    let height = scale_logical(logical_height, monitor.dpi)
+        .min((monitor.work_area.height - inset * 2).max(1));
     let right = monitor.work_area.x + monitor.work_area.width;
     let bottom = monitor.work_area.y + monitor.work_area.height;
+    let timer_index = match id {
+        PanelId::TimerHunt => Some(0),
+        PanelId::TimerIncense => Some(1),
+        PanelId::TimerCooldown => Some(2),
+        _ => None,
+    };
+    let timer_gap = scale_logical(10, monitor.dpi);
+    let timer_total_width = timer_index.map(|_| width * 3 + timer_gap * 2).unwrap_or(0);
     let raw = PhysicalRect {
-        x: if matches!(id, PanelId::Evidence | PanelId::Bpm) {
+        x: if let Some(index) = timer_index {
+            monitor.work_area.x
+                + (monitor.work_area.width - timer_total_width) / 2
+                + index * (width + timer_gap)
+        } else if matches!(id, PanelId::Evidence | PanelId::Bpm) {
             monitor.work_area.x + inset
         } else {
             right - inset - width
         },
-        y: if matches!(id, PanelId::Evidence | PanelId::Timers) {
+        y: if matches!(
+            id,
+            PanelId::Evidence | PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown
+        ) {
             monitor.work_area.y + inset
         } else {
             bottom - inset - height
@@ -665,7 +710,7 @@ fn normalize_bootstrap_layout(
 }
 
 /// Resolve persisted data without relying on a renderer. Invalid or absent
-/// data intentionally recovers to the same safe, visible four-panel default.
+/// data intentionally recovers to the same safe, visible six-panel default.
 fn resolve_bootstrap_layout(
     bytes: Option<&[u8]>,
     monitor: &LayoutMonitor,
@@ -1943,7 +1988,7 @@ mod tests {
         );
         assert_eq!(PanelId::parse("controls").unwrap().as_str(), "controls");
         assert!(PanelId::parse("main").is_err());
-        assert_eq!(PanelId::all().len(), 4);
+        assert_eq!(PanelId::all().len(), 6);
         assert!(PanelId::parse(" Evidence").is_err());
         assert!(PanelId::parse("EVIDENCE").is_err());
     }
@@ -2039,14 +2084,14 @@ mod tests {
                 width: 320,
                 height: 1,
             },
-            PanelId::Timers,
+            PanelId::TimerHunt,
             &monitor,
         )
         .unwrap();
         assert_eq!(resized.x, 100);
         assert_eq!(resized.width, 320);
-        assert_eq!(resized.height, 240);
-        assert_eq!(resized.y, -208);
+        assert_eq!(resized.height, 360);
+        assert_eq!(resized.y, 36);
     }
 
     #[test]
@@ -2105,7 +2150,7 @@ mod tests {
     }
 
     #[test]
-    fn layout_validation_requires_all_four_matching_panel_records() {
+    fn layout_validation_requires_all_six_matching_panel_records() {
         let monitor = LayoutMonitor {
             id: Some("primary".into()),
             work_area: PhysicalRect {
@@ -2139,7 +2184,7 @@ mod tests {
             .map(|id| (id.into(), panel(id)))
             .collect();
         let document = LayoutDocumentV2 {
-            schema_version: 2,
+            schema_version: LAYOUT_SCHEMA_VERSION,
             monitor,
             panels,
         };
@@ -2177,7 +2222,7 @@ mod tests {
             z_index: 0,
         };
         let document = || LayoutDocumentV2 {
-            schema_version: 2,
+            schema_version: LAYOUT_SCHEMA_VERSION,
             monitor: monitor.clone(),
             panels: PANEL_IDS
                 .into_iter()
@@ -2195,12 +2240,12 @@ mod tests {
         assert!(validate_layout(extra).is_err());
 
         let mut mismatched = document();
-        mismatched.panels.insert("bpm".into(), panel("timers"));
+        mismatched.panels.insert("bpm".into(), panel("timer-hunt"));
         assert!(validate_layout(mismatched).is_err());
     }
 
     #[test]
-    fn tauri_config_declares_only_hidden_controller_and_four_panel_windows() {
+    fn tauri_config_declares_only_hidden_controller_and_six_panel_windows() {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let windows = config["app"]["windows"].as_array().unwrap();
@@ -2213,7 +2258,9 @@ mod tests {
             vec![
                 "main",
                 "panel-evidence",
-                "panel-timers",
+                "panel-timer-hunt",
+                "panel-timer-incense",
+                "panel-timer-cooldown",
                 "panel-bpm",
                 "panel-controls"
             ]
@@ -2233,7 +2280,7 @@ mod tests {
     }
 
     #[test]
-    fn native_bootstrap_without_layout_materializes_visible_four_panel_default() {
+    fn native_bootstrap_without_layout_materializes_visible_six_panel_default() {
         let monitor = LayoutMonitor {
             id: Some("primary".into()),
             work_area: PhysicalRect {
@@ -2360,7 +2407,7 @@ mod tests {
             z_index: 0,
         };
         let mut document = LayoutDocumentV2 {
-            schema_version: 2,
+            schema_version: LAYOUT_SCHEMA_VERSION,
             monitor,
             panels: PANEL_IDS
                 .into_iter()
@@ -2426,17 +2473,17 @@ mod tests {
         };
 
         raise_panel_z_index(&mut document, PanelId::Evidence);
-        assert_eq!(document.panels["evidence"].z_index, 4);
-        assert_eq!(document.panels["controls"].z_index, 3);
+        assert_eq!(document.panels["evidence"].z_index, 6);
+        assert_eq!(document.panels["controls"].z_index, 5);
 
         for (index, id) in PANEL_IDS.into_iter().enumerate() {
             document.panels.get_mut(id).unwrap().z_index = 1_000_000 - index as i32;
         }
         raise_panel_z_index(&mut document, PanelId::Bpm);
-        assert_eq!(document.panels["bpm"].z_index, 3);
+        assert_eq!(document.panels["bpm"].z_index, 5);
         assert_eq!(document.panels["controls"].z_index, 0);
-        assert_eq!(document.panels["timers"].z_index, 1);
-        assert_eq!(document.panels["evidence"].z_index, 2);
+        assert_eq!(document.panels["timer-hunt"].z_index, 3);
+        assert_eq!(document.panels["evidence"].z_index, 4);
     }
 
     #[test]

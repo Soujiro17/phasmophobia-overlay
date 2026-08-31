@@ -180,8 +180,8 @@ describe("P1 panel layout persistence", () => {
     expect(result.document.panels.evidence.bounds).toEqual({
       x: -1570,
       y: -170,
-      width: 450,
-      height: 525,
+      width: 1600,
+      height: 1025,
     });
     expect(result.document.panels.evidence.bounds.width % 1).toBe(0);
   });
@@ -212,7 +212,7 @@ describe("P1 panel layout persistence", () => {
     const settingsStore = new SettingsStore({ storage });
     const layoutStore = new LayoutStore({ storage });
     const changed = createDefaultLayout(monitor);
-    changed.panels.timers.visible = false;
+    changed.panels["timer-hunt"].visible = false;
     await layoutStore.write(changed);
     settingsStore.save({
       ...DEFAULT_SETTINGS,

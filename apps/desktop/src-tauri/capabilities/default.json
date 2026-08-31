@@ -5,7 +5,9 @@
   "windows": [
     "main",
     "panel-evidence",
-    "panel-timers",
+    "panel-timer-hunt",
+    "panel-timer-incense",
+    "panel-timer-cooldown",
     "panel-bpm",
     "panel-controls"
   ],

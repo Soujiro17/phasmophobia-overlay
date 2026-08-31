@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { panelIdSchema, type PanelId } from "./schemas.ts";
 
-export const LAYOUT_SCHEMA_VERSION = 2 as const;
+export const LAYOUT_SCHEMA_VERSION = 3 as const;
 export const RESCUE_SHORTCUT = "CTRL+SHIFT+I" as const;
 export const DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT = "CTRL+SHIFT+P" as const;
 export const DPI_BASELINE = 96 as const;
@@ -12,7 +12,9 @@ export const MAX_RECT_DIMENSION = 10_000_000 as const;
 
 export const panelIds = [
   "evidence",
-  "timers",
+  "timer-hunt",
+  "timer-incense",
+  "timer-cooldown",
   "bpm",
   "controls",
 ] as const satisfies readonly PanelId[];
@@ -81,7 +83,9 @@ export type PanelLayout = z.infer<typeof panelLayoutSchema>;
 const panelLayoutRecordSchema = z
   .object({
     evidence: panelLayoutSchema,
-    timers: panelLayoutSchema,
+    "timer-hunt": panelLayoutSchema,
+    "timer-incense": panelLayoutSchema,
+    "timer-cooldown": panelLayoutSchema,
     bpm: panelLayoutSchema,
     controls: panelLayoutSchema,
   })
@@ -133,8 +137,10 @@ export class LayoutContractError extends Error {
 export const DEFAULT_PANEL_LOGICAL_SIZES: Readonly<
   Record<PanelId, Readonly<{ width: number; height: number }>>
 > = {
-  evidence: { width: 360, height: 420 },
-  timers: { width: 300, height: 240 },
+  evidence: { width: 1400, height: 820 },
+  "timer-hunt": { width: 300, height: 240 },
+  "timer-incense": { width: 300, height: 240 },
+  "timer-cooldown": { width: 300, height: 240 },
   bpm: { width: 280, height: 180 },
   controls: { width: 320, height: 160 },
 };
@@ -142,10 +148,12 @@ export const DEFAULT_PANEL_LOGICAL_SIZES: Readonly<
 export const MIN_EXPANDED_LOGICAL_SIZES: Readonly<
   Record<PanelId, Readonly<{ width: number; height: number }>>
 > = {
-  evidence: { width: 280, height: 180 },
-  timers: { width: 240, height: 160 },
-  bpm: { width: 220, height: 140 },
-  controls: { width: 260, height: 120 },
+  evidence: { width: 1400, height: 820 },
+  "timer-hunt": { width: 300, height: 240 },
+  "timer-incense": { width: 300, height: 240 },
+  "timer-cooldown": { width: 300, height: 240 },
+  bpm: { width: 280, height: 180 },
+  controls: { width: 320, height: 160 },
 };
 
 export type PanelResizeConstraints = Readonly<{
@@ -162,14 +170,16 @@ export function getPanelResizeConstraints(
 ): PanelResizeConstraints {
   const safeMonitor = assertMonitor(monitor);
   const minimum = MIN_EXPANDED_LOGICAL_SIZES[id];
+  const inset = logicalToPhysical(24, safeMonitor.dpi);
+  const maxHeight = Math.max(1, safeMonitor.workArea.height - inset * 2);
   return {
-    minWidth: Math.min(logicalToPhysical(minimum.width, safeMonitor.dpi), safeMonitor.workArea.width),
-    minHeight: Math.min(
-      logicalToPhysical(minimum.height, safeMonitor.dpi),
-      safeMonitor.workArea.height,
+    minWidth: Math.min(
+      logicalToPhysical(minimum.width, safeMonitor.dpi),
+      safeMonitor.workArea.width,
     ),
+    minHeight: Math.min(logicalToPhysical(minimum.height, safeMonitor.dpi), maxHeight),
     maxWidth: safeMonitor.workArea.width,
-    maxHeight: safeMonitor.workArea.height,
+    maxHeight,
   };
 }
 
@@ -283,9 +293,9 @@ export function clampPanelVerticalBounds(
   }
   const constraints = getPanelResizeConstraints(id, safeMonitor);
   const height = Math.max(constraints.minHeight, Math.min(constraints.maxHeight, requestedHeight));
-  const visibleHeight = Math.min(MIN_VISIBLE_HEIGHT, height, safeMonitor.workArea.height);
-  const minY = safeMonitor.workArea.y - height + visibleHeight;
-  const maxY = safeMonitor.workArea.y + safeMonitor.workArea.height - visibleHeight;
+  const inset = logicalToPhysical(24, safeMonitor.dpi);
+  const minY = safeMonitor.workArea.y + inset;
+  const maxY = safeMonitor.workArea.y + safeMonitor.workArea.height - inset - height;
   return {
     ...safeRect,
     y: Math.max(minY, Math.min(maxY, safeRect.y)),
@@ -315,9 +325,14 @@ function fitLogicalMinimum(rect: PhysicalRect, id: PanelId, monitor: MonitorCont
   const minimum = MIN_EXPANDED_LOGICAL_SIZES[id];
   const minWidth = logicalToPhysical(minimum.width, monitor.dpi);
   const minHeight = logicalToPhysical(minimum.height, monitor.dpi);
+  const inset = logicalToPhysical(24, monitor.dpi);
+  const maxHeight = Math.max(1, monitor.workArea.height - inset * 2);
   const width = Math.min(Math.max(rect.width, minWidth), monitor.workArea.width);
-  const height = Math.min(Math.max(rect.height, minHeight), monitor.workArea.height);
-  return clampPhysicalRect({ ...rect, width, height }, monitor.workArea);
+  const height = Math.min(Math.max(rect.height, minHeight), maxHeight);
+  const clamped = clampPhysicalRect({ ...rect, width, height }, monitor.workArea);
+  const minY = monitor.workArea.y + inset;
+  const maxY = monitor.workArea.y + monitor.workArea.height - inset - height;
+  return { ...clamped, y: Math.max(minY, Math.min(maxY, clamped.y)) };
 }
 
 function physicalDefaultSize(id: PanelId, dpi: number): { width: number; height: number } {
@@ -333,10 +348,21 @@ function defaultRect(id: PanelId, monitor: MonitorContext): PhysicalRect {
   const inset = logicalToPhysical(24, monitor.dpi);
   const right = monitor.workArea.x + monitor.workArea.width;
   const bottom = monitor.workArea.y + monitor.workArea.height;
+  const timerIndex =
+    id === "timer-hunt" ? 0 : id === "timer-incense" ? 1 : id === "timer-cooldown" ? 2 : -1;
+  const timerGap = logicalToPhysical(10, monitor.dpi);
+  const timerTotalWidth = timerIndex >= 0 ? size.width * 3 + timerGap * 2 : 0;
   const raw: PhysicalRect = {
-    x: id === "evidence" || id === "bpm" ? monitor.workArea.x + inset : right - inset - size.width,
+    x:
+      timerIndex >= 0
+        ? monitor.workArea.x +
+          Math.floor((monitor.workArea.width - timerTotalWidth) / 2) +
+          timerIndex * (size.width + timerGap)
+        : id === "evidence" || id === "bpm"
+          ? monitor.workArea.x + inset
+          : right - inset - size.width,
     y:
-      id === "evidence" || id === "timers"
+      id === "evidence" || timerIndex >= 0
         ? monitor.workArea.y + inset
         : bottom - inset - size.height,
     width: size.width,
@@ -415,7 +441,8 @@ export function recoverHiddenPanels(
   const next: LayoutDocumentV2 = { ...parsed.data, panels };
   return {
     document: cloneLayout(next),
-    action: shownPanelIds.length === 1 && shownPanelIds[0] === "controls" ? "show-controls" : "show-all",
+    action:
+      shownPanelIds.length === 1 && shownPanelIds[0] === "controls" ? "show-controls" : "show-all",
     shownPanelIds: [...shownPanelIds],
     focusPanelId: "controls",
   };

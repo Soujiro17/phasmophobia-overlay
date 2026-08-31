@@ -158,6 +158,7 @@ export const messages = {
     "controls.edit": "Edit mode",
     "audio.muted": "Mute audio",
     "audio.preview": "Preview footsteps",
+    "audio.previewGhost": "Hear {{ghost}} footsteps",
     "audio.stop": "Stop footsteps",
     "audio.previewFailed": "Footstep preview failed. Retry or check audio settings.",
   },
@@ -314,6 +315,7 @@ export const messages = {
     "controls.edit": "Modo de edición",
     "audio.muted": "Silenciar audio",
     "audio.preview": "Previsualizar pisadas",
+    "audio.previewGhost": "Escuchar los pasos de {{ghost}}",
     "audio.stop": "Detener pisadas",
     "audio.previewFailed": "Falló la previsualización. Revisa los ajustes de audio y reintenta.",
   },
@@ -415,7 +417,9 @@ export type OverlayDisplayCopy = Readonly<{
   evidenceStates: Readonly<Record<EvidenceState, string>>;
   ghostStatuses: Readonly<Record<"candidate" | "eliminated" | "selected" | "guessed", string>>;
   timerStatuses: Readonly<Record<"idle" | "running" | "paused" | "completed", string>>;
-  actions: Readonly<Record<"select" | "deselect" | "expand" | "collapse" | "move" | "hide" | "show", string>>;
+  actions: Readonly<
+    Record<"select" | "deselect" | "expand" | "collapse" | "move" | "hide" | "show", string>
+  >;
 }>;
 
 /** Resolve all shared overlay copy in one locale-safe display model. */

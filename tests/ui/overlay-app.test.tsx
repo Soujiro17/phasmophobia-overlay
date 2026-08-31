@@ -410,6 +410,20 @@ describe("S8 investigation renderer", () => {
     expect(screen.getByRole("heading", { name: "Spirit" })).toBeVisible();
   });
 
+  it("shows evidence icons and previews the selected ghost's footsteps", async () => {
+    const output = createFixtureAudioOutputAdapter();
+    const player = new GhostSpeedAudioPlayer(output);
+    const user = userEvent.setup();
+    render(<OverlayApp services={{ ...(await services()), ghostAudio: player }} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+
+    const spiritCard = screen.getByRole("article", { name: "Spirit ghost card" });
+    expect(spiritCard.querySelectorAll(".ghost-evidence-icon")).toHaveLength(3);
+
+    await user.click(screen.getByRole("button", { name: "Hear Spirit footsteps" }));
+    await waitFor(() => expect(output.playCount).toBe(1));
+  });
+
   it("runs zero-evidence observations and restores the clean state", async () => {
     const user = userEvent.setup();
     render(<OverlayApp services={await services()} />);
@@ -473,16 +487,35 @@ describe("S8 investigation renderer", () => {
     expect(screen.getByRole("heading", { name: "Candidates" })).toBeVisible();
   });
 
-  it("renders four independent panel surfaces with stable accessible controls", async () => {
+  it("renders six independent panel surfaces with stable accessible controls", async () => {
     render(<OverlayApp initialViewMode="panels" services={await services()} />);
     await screen.findByRole("region", { name: "Evidence and candidates" });
-    expect(screen.getByRole("region", { name: "Timers" })).toBeVisible();
+    for (const title of ["Hunt timer", "Incense timer", "Cooldown timer"]) {
+      expect(screen.getByRole("region", { name: title })).toBeVisible();
+    }
     expect(screen.getByRole("region", { name: "BPM and movement" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Controls" })).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Collapse Evidence and candidates" }),
     ).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Move Timers panel" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Move Hunt timer panel" })).toBeVisible();
+
+    for (const title of [
+      "Evidence and candidates",
+      "Hunt timer",
+      "Incense timer",
+      "Cooldown timer",
+      "BPM and movement",
+      "Controls",
+    ]) {
+      const panel = screen.getByRole("region", { name: title });
+      const header = panel.querySelector("header");
+      expect(header).not.toBeNull();
+      expect(within(header as HTMLElement).getAllByRole("button")).toHaveLength(3);
+      expect(
+        within(header as HTMLElement).getByRole("button", { name: `Move ${title} panel` }),
+      ).toBeVisible();
+    }
   });
 
   it("keeps collapsed and hidden panels recoverable through controls", async () => {
@@ -502,12 +535,12 @@ describe("S8 investigation renderer", () => {
       "aria-expanded",
       "false",
     );
-    await user.click(screen.getByRole("button", { name: "Hide Timers" }));
-    expect(setPanelVisible).toHaveBeenCalledWith("timers", false);
-    expect(screen.queryByRole("region", { name: "Timers" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show timers panel" }));
-    expect(setPanelVisible).toHaveBeenLastCalledWith("timers", true);
-    expect(screen.getByRole("region", { name: "Timers" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Hide Hunt timer" }));
+    expect(setPanelVisible).toHaveBeenCalledWith("timer-hunt", false);
+    expect(screen.queryByRole("region", { name: "Hunt timer" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show Hunt timer panel" }));
+    expect(setPanelVisible).toHaveBeenLastCalledWith("timer-hunt", true);
+    expect(screen.getByRole("region", { name: "Hunt timer" })).toBeVisible();
   });
 
   it("uses native panel controller calls for mode, focus, and drag", async () => {
@@ -584,16 +617,43 @@ describe("S8 investigation renderer", () => {
       layout: null,
       panels: {
         evidence: { bounds: finalBounds, visible: false, collapsed: false, alwaysOnTop: true },
-        timers: { bounds: { x: 1596, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
-        bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
-        controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
+        "timer-hunt": {
+          bounds: { x: 500, y: 24, width: 300, height: 240 },
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        "timer-incense": {
+          bounds: { x: 810, y: 24, width: 300, height: 240 },
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        "timer-cooldown": {
+          bounds: { x: 1120, y: 24, width: 300, height: 240 },
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        bpm: {
+          bounds: { x: 24, y: 836, width: 280, height: 180 },
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        controls: {
+          bounds: { x: 1576, y: 856, width: 320, height: 160 },
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
       },
     };
     publishState?.(finalState);
     await waitFor(() => {
       expect(applyState).toHaveBeenCalledWith(finalState);
-      expect(screen.getByRole("button", { name: "Show evidence panel" })).toBeVisible();
     });
+    expect(screen.getByRole("button", { name: "Show evidence panel" })).toBeVisible();
   });
 
   it("shows recoverable panel errors instead of claiming a hide succeeded", async () => {
@@ -636,10 +696,31 @@ describe("S8 investigation renderer", () => {
         services={{ ...(await services()), windowPort: { resizePanelVertically } }}
       />,
     );
-    const panel = await screen.findByRole("region", { name: "Timers" });
-    const resize = within(panel).getByRole("button", { name: "Resize Timers vertically" });
+    const panel = await screen.findByRole("region", { name: "Hunt timer" });
+    const resize = within(panel).getByRole("button", { name: "Resize Hunt timer vertically" });
     fireEvent.keyDown(resize, { key: "ArrowDown" });
-    await waitFor(() => expect(resizePanelVertically).toHaveBeenCalledWith("timers", 224));
+    await waitFor(() => expect(resizePanelVertically).toHaveBeenCalledWith("timer-hunt", 224));
+  });
+
+  it("resizes a panel while dragging its resize handle", async () => {
+    const resizePanelVertically = vi.fn(async () => ({ x: 0, y: 0, width: 360, height: 224 }));
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { resizePanelVertically } }}
+      />,
+    );
+    const panel = await screen.findByRole("region", { name: "Hunt timer" });
+    const resize = within(panel).getByRole("button", { name: "Resize Hunt timer vertically" });
+
+    fireEvent.click(resize);
+    expect(resizePanelVertically).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(resize, { button: 0, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientY: 140, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientY: 140, pointerId: 1 });
+
+    await waitFor(() => expect(resizePanelVertically).toHaveBeenLastCalledWith("timer-hunt", 240));
   });
 
   it("plays and stops a local ghost-speed preview from settings", async () => {

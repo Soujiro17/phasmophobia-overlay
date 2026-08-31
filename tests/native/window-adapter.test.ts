@@ -11,7 +11,7 @@ import {
   type PanelWindowAdapter,
 } from "../../apps/desktop/src/native/window";
 
-const rect: PhysicalRect = { x: 24, y: 24, width: 360, height: 420 };
+const rect: PhysicalRect = { x: 24, y: 24, width: 1400, height: 820 };
 const monitor: MonitorContext = {
   id: "DISPLAY\\PRIMARY",
   workArea: { x: 0, y: 0, width: 1920, height: 1040 },
@@ -64,18 +64,14 @@ describe("panel window IPC adapter", () => {
       expect(() => adapter.setBounds("evidence", invalid)).toThrow(WindowAdapterError);
     }
     expect(() => adapter.create("unknown" as never, rect)).toThrow(WindowAdapterError);
-    expect(() => adapter.setInteractive("evidence", "yes" as never)).toThrow(
-      WindowAdapterError,
-    );
-    expect(() => adapter.setAlwaysOnTop("evidence", "yes" as never)).toThrow(
-      WindowAdapterError,
-    );
+    expect(() => adapter.setInteractive("evidence", "yes" as never)).toThrow(WindowAdapterError);
+    expect(() => adapter.setAlwaysOnTop("evidence", "yes" as never)).toThrow(WindowAdapterError);
     expect(invokeMock).toHaveBeenCalledTimes(9);
   });
 
   it("parses monitor and layout JSON while preserving native errors", async () => {
     const document = createDefaultLayout(monitor);
-    const invokeMock = vi.fn(async (command) => {
+    const invokeMock = vi.fn(async (command: string, _args?: Readonly<Record<string, unknown>>) => {
       if (command === panelWindowCommands.getMonitors) return JSON.stringify([monitor]);
       if (command === panelWindowCommands.layoutRead) return JSON.stringify(document);
       return undefined;
@@ -94,6 +90,7 @@ describe("panel window IPC adapter", () => {
       panelWindowCommands.layoutWrite,
       panelWindowCommands.layoutReset,
     ]);
+    expect(invokeMock.mock.calls[2]?.[1]).toEqual({ document });
 
     const failing = new TauriPanelWindowAdapter(
       vi.fn(async () => {
@@ -121,7 +118,7 @@ describe("panel window IPC adapter", () => {
     expect(result.reason).toBe("future-schema");
     expect(result.recovered).toBe(true);
     expect(result.document).toEqual(createDefaultLayout(monitor));
-    expect(writes).toEqual([createDefaultLayout(monitor)]);
+    expect(writes).toEqual([{ document: createDefaultLayout(monitor) }]);
   });
 
   it("rejects malformed native monitor payloads instead of applying unchecked geometry", async () => {
@@ -166,7 +163,9 @@ describe("panel window controller", () => {
     expect(controller.getMode()).toBe("edit");
     expect(calls.filter((call) => call.startsWith("interactive:"))).toEqual([
       "interactive:evidence:true",
-      "interactive:timers:true",
+      "interactive:timer-hunt:true",
+      "interactive:timer-incense:true",
+      "interactive:timer-cooldown:true",
       "interactive:bpm:true",
       "interactive:controls:true",
     ]);
@@ -175,7 +174,9 @@ describe("panel window controller", () => {
     await controller.setMode("gameplay");
     expect(calls).toEqual([
       "interactive:evidence:false",
-      "interactive:timers:false",
+      "interactive:timer-hunt:false",
+      "interactive:timer-incense:false",
+      "interactive:timer-cooldown:false",
       "interactive:controls:false",
     ]);
     expect(controller.getMode()).toBe("gameplay");
@@ -188,7 +189,9 @@ describe("panel window controller", () => {
     expect(focused).toBe("evidence");
     expect(calls).toEqual([
       "interactive:evidence:true",
-      "interactive:timers:true",
+      "interactive:timer-hunt:true",
+      "interactive:timer-incense:true",
+      "interactive:timer-cooldown:true",
       "focus:evidence",
     ]);
     expect(controller.getMode()).toBe("edit");
@@ -215,13 +218,13 @@ describe("panel window controller", () => {
   it("bridges constrained vertical resize through its dedicated command", async () => {
     const invokeMock = vi.fn(async () => undefined);
     const adapter = new TauriPanelWindowAdapter(invokeMock as unknown as Invoke);
-    await adapter.setVerticalBounds("timers", { x: 100, y: 20, width: 300, height: 160 });
+    await adapter.setVerticalBounds("timer-hunt", { x: 100, y: 20, width: 300, height: 192 });
     expect(invokeMock).toHaveBeenCalledWith(panelWindowCommands.resizeVertical, {
-      id: "timers",
+      id: "timer-hunt",
       x: 100,
       y: 20,
       width: 300,
-      height: 160,
+      height: 192,
     });
   });
 
@@ -257,7 +260,7 @@ describe("panel window controller", () => {
     await controller.initialize(createDefaultLayout(monitor));
 
     const next = await controller.resizePanelVertically("evidence", 1);
-    expect(next).toEqual({ ...rect, height: 180 });
+    expect(next).toEqual({ ...rect, height: 820 });
     expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", next);
     expect(controller.getLayout()?.panels.evidence.bounds).toEqual(next);
   });

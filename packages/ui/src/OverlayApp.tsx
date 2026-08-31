@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   type BpmAudioSession,
   type AudioSessionSnapshot,
@@ -42,6 +42,22 @@ import {
   getOverlayDisplayCopy,
 } from "@phasmo/i18n";
 import { SettingsStore, type AccessibilitySettings, type SettingsDocument } from "@phasmo/settings";
+import { footstepAudioUrl, iconAssets } from "./assets.ts";
+import { DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS, FootstepLoopPlayer } from "./footstep-audio.ts";
+
+const evidenceGlyphs: Readonly<Record<string, string>> = {
+  "emf-level-5": "⚡",
+  "spirit-box": "▣",
+  "ghost-writing": "✎",
+  "freezing-temperatures": "❄",
+  ultraviolet: "UV",
+  "ghost-orbs": "◌",
+  "dots-projector": "✦",
+};
+
+function getEvidenceGlyph(id: string): string {
+  return evidenceGlyphs[id] ?? "◆";
+}
 
 export interface OverlayWindowPort {
   setAlwaysOnTop?(value: boolean): Promise<void>;
@@ -117,6 +133,7 @@ export interface OverlayServices {
   settings?: SettingsStore;
   /** Optional injectable player; production falls back to synthesized Web Audio. */
   ghostAudio?: GhostSpeedAudioPlayer;
+  footstepLoop?: Pick<FootstepLoopPlayer, "play" | "stop">;
   /** Injectable render scheduler; production uses one interval and tests use fake clocks. */
   timerRenderClock?: TimerRenderClock;
 }
@@ -194,10 +211,18 @@ type DistributedPanelState = Readonly<{ visible: boolean; collapsed: boolean }>;
 type DistributedPanelStates = Readonly<Record<PanelId, DistributedPanelState>>;
 const distributedPanelDefaults: DistributedPanelStates = {
   evidence: { visible: true, collapsed: false },
-  timers: { visible: true, collapsed: false },
+  "timer-hunt": { visible: true, collapsed: false },
+  "timer-incense": { visible: true, collapsed: false },
+  "timer-cooldown": { visible: true, collapsed: false },
   bpm: { visible: true, collapsed: false },
   controls: { visible: true, collapsed: false },
 };
+
+const timerPanelDefinitions = [
+  { id: "timer-hunt", kind: "hunt" },
+  { id: "timer-incense", kind: "incense" },
+  { id: "timer-cooldown", kind: "cooldown" },
+] as const satisfies ReadonlyArray<{ id: PanelId; kind: TimerKind }>;
 
 const DEFAULT_POSITION: LayoutPosition = { x: 0, y: 0 };
 const STORAGE_KEY = "phasmo-overlay.layout.v1";
@@ -518,8 +543,10 @@ function CompactInvestigationPane({
   selectedGhostId,
   onSearch,
   onCycle,
-  onToggle,
-  onSelect,
+  onPreviewFootsteps,
+  onToggleZeroEvidence,
+  zeroEvidencePanel,
+  showInfo = true,
 }: {
   evidences: Evidence[];
   ghosts: Ghost[];
@@ -532,34 +559,23 @@ function CompactInvestigationPane({
   selectedGhostId: string | null;
   onSearch: (value: string) => void;
   onCycle: (id: string) => void;
-  onToggle: (id: string) => void;
-  onSelect: (id: string) => void;
+  onPreviewFootsteps: (ghost: Ghost) => void;
+  onToggleZeroEvidence?: () => void;
+  zeroEvidencePanel?: React.ReactNode;
+  showInfo?: boolean;
 }) {
   const ghostsById = useMemo(() => new Map(ghosts.map((ghost) => [ghost.id, ghost])), [ghosts]);
+  const evidenceById = useMemo(
+    () => new Map(evidences.map((evidence) => [evidence.id, evidence])),
+    [evidences],
+  );
   const t = createTranslator(locale);
   return (
     <section className="compact-investigation" aria-label={t("panel.evidence")}>
-      <details open>
-        <summary>
-          <span className="compact-summary-label">{t("evidence.title")} / {t("journal.title")}</span>
-          <span>{candidateCount} {locale === "es" ? "restantes" : "remaining"}</span>
-        </summary>
-        <EvidencePanel
-          evidences={evidences}
-          state={candidateState}
-          onCycle={onCycle}
-          locale={locale}
-        />
-        <section className="compact-candidates" aria-labelledby="compact-candidates-title">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">{t("maps.localOnly")}</p>
-              <h3 id="compact-candidates-title">Candidates</h3>
-            </div>
-            <strong className="candidate-count" aria-live="polite">
-              {candidateCount} remaining
-            </strong>
-          </div>
+      <div
+        className={`compact-investigation-layout ${zeroEvidencePanel ? "zero-evidence-active" : ""}`}
+      >
+        <aside className="compact-investigation-filters">
           <label className="compact-search">
             {t("journal.search")}
             <input
@@ -570,6 +586,36 @@ function CompactInvestigationPane({
               onChange={(event) => onSearch(event.target.value)}
             />
           </label>
+          <EvidencePanel
+            evidences={evidences}
+            state={candidateState}
+            onCycle={onCycle}
+            locale={locale}
+          />
+          {onToggleZeroEvidence ? (
+            <button
+              type="button"
+              className={`zero-toggle ${candidateState.difficulty.zeroEvidence ? "active" : ""}`}
+              aria-pressed={candidateState.difficulty.zeroEvidence}
+              onClick={onToggleZeroEvidence}
+            >
+              {candidateState.difficulty.zeroEvidence ? t("zero.exit") : t("zero.enter")}
+            </button>
+          ) : null}
+        </aside>
+        <section
+          className="compact-candidates"
+          aria-label={locale === "es" ? "Candidatos" : "Candidates"}
+        >
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">{t("maps.localOnly")}</p>
+            </div>
+            <strong className="candidate-count" aria-live="polite">
+              {candidateCount} remaining
+            </strong>
+          </div>
+          {zeroEvidencePanel}
           <div className="ghost-list">
             {candidateResults.length ? (
               candidateResults.map((result) => (
@@ -577,14 +623,12 @@ function CompactInvestigationPane({
                   key={result.ghostId}
                   result={result}
                   localizedGhost={ghostsById.get(result.ghostId)}
-                  evidenceLabels={Object.fromEntries(
-                    evidences.map((evidence) => [evidence.id, getEvidenceDisplayModel(evidence, locale).label]),
-                  )}
+                  evidenceById={evidenceById}
                   expanded={expanded.has(result.ghostId)}
                   selected={selectedGhostId === result.ghostId}
+                  showInfo={showInfo}
                   locale={locale}
-                  onToggle={() => onToggle(result.ghostId)}
-                  onSelect={() => onSelect(result.ghostId)}
+                  onPreviewFootsteps={onPreviewFootsteps}
                 />
               ))
             ) : (
@@ -595,7 +639,7 @@ function CompactInvestigationPane({
             )}
           </div>
         </section>
-      </details>
+      </div>
     </section>
   );
 }
@@ -646,7 +690,12 @@ function EvidencePanel({
                 data-icon-asset={display.iconAssetId}
                 data-icon-fallback={display.iconFallback ? "true" : "false"}
               >
-                {current === "confirmed" ? "✓" : current === "rejected" ? "×" : "?"}
+                {iconAssets[evidence.id] ? (
+                  <img src={iconAssets[evidence.id]} alt="" loading="lazy" />
+                ) : null}
+                <span className="evidence-state-glyph">
+                  {current === "confirmed" ? "✓" : current === "rejected" ? "×" : "?"}
+                </span>
               </span>
               <span>
                 <strong>{display.label}</strong>
@@ -662,139 +711,270 @@ function EvidencePanel({
   );
 }
 
-function GhostCard({
-  result,
-  localizedGhost,
-  evidenceLabels,
-  expanded,
-  selected,
-  locale,
-  onToggle,
-  onSelect,
-}: {
-  result: CandidateResult;
-  localizedGhost: Ghost | undefined;
-  evidenceLabels: Readonly<Record<string, string>>;
-  expanded: boolean;
-  selected: boolean;
-  locale: Locale;
-  onToggle: () => void;
-  onSelect: () => void;
-}) {
-  const ghost = localizedGhost ?? result.ghost;
-  const display = getGhostDisplayModel(ghost, locale);
-  const t = createTranslator(locale);
-  const copy = getOverlayDisplayCopy(locale);
-  const actionLabel = (action: "select" | "deselect" | "expand" | "collapse") =>
-    locale === "es" ? copy.actions[action] : action.charAt(0).toUpperCase() + action.slice(1);
-  const actionA11yLabel = (action: "select" | "deselect" | "expand" | "collapse") =>
-    action.charAt(0).toUpperCase() + action.slice(1);
-  const ghostStatus = result.status === "confirmed" ? copy.ghostStatuses.selected : copy.ghostStatuses[result.status];
-  return (
-    <article
-      className={`ghost-card ghost-${result.status} ${selected ? "ghost-selected" : ""}`}
-      aria-label={`${display.label} ghost card`}
-    >
-      <header className="ghost-card__header">
-        <div>
-          <p className="ghost-status">{ghostStatus}</p>
-          <h3>{display.label}</h3>
-        </div>
-        <div className="ghost-actions">
-          <button
-            type="button"
-            onClick={onSelect}
-            aria-pressed={selected}
-            aria-selected={selected}
-            aria-label={`${selected ? actionA11yLabel("deselect") : actionA11yLabel("select")} ${display.label}`}
-          >
-            {selected ? (locale === "es" ? copy.ghostStatuses.selected : "Selected") : actionLabel("select")}
-          </button>
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-expanded={expanded}
-            aria-label={`${expanded ? actionA11yLabel("collapse") : actionA11yLabel("expand")} ${display.label}`}
-          >
-            {expanded ? actionLabel("collapse") : actionLabel("expand")}
-          </button>
-        </div>
-      </header>
-      <div className="ghost-evidence">
-        <span>{createTranslator(locale)("evidence.title")}</span>
-        {ghost.evidenceIds.map((id) => (
-          <span key={id} className="tag">
-            {evidenceLabels[id] ?? id}
-          </span>
-        ))}
-      </div>
-      {expanded && (
-        <div className="ghost-details">
-          <dl className="facts-grid">
+const GhostCard = memo(
+  function GhostCard({
+    result,
+    localizedGhost,
+    evidenceById,
+    expanded,
+    selected,
+    locale,
+    onPreviewFootsteps,
+    showInfo = false,
+  }: {
+    result: CandidateResult;
+    localizedGhost: Ghost | undefined;
+    evidenceById: ReadonlyMap<string, Evidence>;
+    expanded: boolean;
+    selected: boolean;
+    locale: Locale;
+    onPreviewFootsteps: (ghost: Ghost) => void;
+    showInfo?: boolean;
+  }) {
+    const ghost = localizedGhost ?? result.ghost;
+    const infoVisible = showInfo || expanded;
+    const display = getGhostDisplayModel(ghost, locale);
+    const t = createTranslator(locale);
+    return (
+      <article
+        className={`ghost-card ghost-${result.status} ${selected ? "ghost-selected" : ""} ${infoVisible ? "ghost-info-visible" : ""}`}
+        aria-label={`${display.label} ghost card`}
+      >
+        <div className="ghost-card__summary">
+          <header className="ghost-card__header">
             <div>
-                <dt>{t("common.speed")}</dt>
-              <dd>
-                {ghost.speed.base} m/s ({ghost.speed.min}–{ghost.speed.max})
-              </dd>
+              <h3>{display.label}</h3>
             </div>
-            <div>
-                <dt>{t("common.huntSanity")}</dt>
-              <dd>
-                {ghost.huntSanity.min}–{ghost.huntSanity.max}%
-              </dd>
+          </header>
+          <section className="ghost-section ghost-evidence" aria-label={t("evidence.title")}>
+            <h4 className="ghost-summary-label">{locale === "es" ? "Evidencias" : "Evidence"}</h4>
+            <div className="ghost-evidence-list">
+              {ghost.evidenceIds.map((id) => (
+                <span
+                  key={id}
+                  className="tag ghost-evidence-tag"
+                  title={
+                    evidenceById.has(id)
+                      ? getEvidenceDisplayModel(evidenceById.get(id)!, locale).label
+                      : id
+                  }
+                >
+                  <span className="ghost-evidence-icon" aria-hidden="true">
+                    {iconAssets[id] ? (
+                      <img src={iconAssets[id]} alt="" loading="lazy" />
+                    ) : (
+                      getEvidenceGlyph(id)
+                    )}
+                  </span>
+                  <span>
+                    {evidenceById.has(id)
+                      ? getEvidenceDisplayModel(evidenceById.get(id)!, locale).label
+                      : id}
+                  </span>
+                </span>
+              ))}
             </div>
-            {ghost.speed.alternate?.length ? (
-              <div>
-                <dt>Alternate speed</dt>
-                <dd>{ghost.speed.alternate.join(", ")} m/s</dd>
+          </section>
+          <div className="ghost-summary-divider" aria-hidden="true" />
+          <div className="ghost-card__bottom-row">
+            <section
+              className="ghost-speed-tools ghost-speed-tools--summary"
+              aria-label={locale === "es" ? "Variantes de velocidad" : "Speed variants"}
+            >
+              <h4 className="ghost-summary-label">{locale === "es" ? "Velocidad" : "Speed"}</h4>
+              <div className="ghost-speed-summary-row">
+                <img className="fact-icon" src={iconAssets.footsteps} alt="" />
+                <div className="speed-variant-list">
+                  {[
+                    { label: locale === "es" ? "mínima" : "minimum", value: ghost.speed.min },
+                    { label: locale === "es" ? "base" : "base", value: ghost.speed.base },
+                    { label: locale === "es" ? "máxima" : "maximum", value: ghost.speed.max },
+                    ...(ghost.speed.alternate ?? []).map((value) => ({
+                      label: locale === "es" ? "alternativa" : "alternate",
+                      value,
+                    })),
+                  ]
+                    .filter(
+                      (item, index, values) =>
+                        values.findIndex((candidate) => candidate.value === item.value) === index,
+                    )
+                    .map((item) => (
+                      <button
+                        key={`${item.label}-${item.value}`}
+                        type="button"
+                        title={`${item.value.toFixed(2)} m/s`}
+                        aria-label={
+                          item.value === ghost.speed.base
+                            ? t("audio.previewGhost", { ghost: display.label })
+                            : undefined
+                        }
+                        onClick={() =>
+                          onPreviewFootsteps({
+                            ...ghost,
+                            speed: { ...ghost.speed, base: item.value },
+                          })
+                        }
+                      >
+                        {item.value.toFixed(2)} m/s
+                      </button>
+                    ))}
+                </div>
               </div>
-            ) : null}
-            {ghost.speed.losAcceleration !== undefined ? (
-              <div>
-                <dt>LOS acceleration</dt>
-                <dd>+{ghost.speed.losAcceleration} m/s</dd>
+            </section>
+            <section className="ghost-section ghost-sanity" aria-label={t("common.huntSanity")}>
+              <h4 className="ghost-summary-label">{locale === "es" ? "Sanidad" : "Sanity"}</h4>
+              <div className="sanity-summary-row">
+                <img className="fact-icon" src={iconAssets.sanity} alt="" />
+                <p>
+                  {ghost.huntSanity.min}–{ghost.huntSanity.max}%
+                  {ghost.huntSanity.special
+                    ? ` · ${locale === "es" ? "especial" : "special"} ${ghost.huntSanity.special.min}–${ghost.huntSanity.special.max}%`
+                    : ""}
+                </p>
               </div>
-            ) : null}
-          </dl>
-          <DetailList
-            title={t("common.abilities")}
-            values={ghost.abilities.map((item) => text(item.description, locale))}
-          />
-          <DetailList
-            title={t("common.behaviors")}
-            values={ghost.behaviors.map((item) => text(item.description, locale))}
-          />
-          <DetailList
-            title={t("common.tells")}
-            values={ghost.tells.map((item) => text(item.description, locale))}
-          />
-          <DetailList
-            title={t("common.confirmationTests")}
-            values={ghost.confirmationTests.map((item) => text(item.description, locale))}
-          />
-          <DetailList
-            title={t("common.eliminationTests")}
-            values={ghost.eliminationTests.map((item) => text(item.description, locale))}
-          />
-          <DetailList title={t("common.tips")} values={ghost.tips.map((item) => text(item, locale))} />
+            </section>
+          </div>
         </div>
-      )}
-      <ul className="reason-list" aria-label="Candidate reasoning">
-        {result.reasons.slice(0, expanded ? undefined : 2).map((reason, index) => (
-          <li key={`${reason.kind}-${index}`} className={`reason-${reason.outcome}`}>
-            {reason.message}
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
-}
+        {infoVisible ? (
+          <div className="ghost-card__info" data-details-expanded={expanded ? "true" : "false"}>
+            <div className="ghost-info-heading">
+              <span className="ghost-info-heading__icon" aria-hidden="true">
+                👻
+              </span>
+              <h4>{locale === "es" ? "Comportamiento" : "Behavior"}</h4>
+            </div>
+            <div className="ghost-details">
+              <dl className="facts-grid">
+                <div>
+                  <dt data-label={t("common.speed")} aria-label={t("common.speed")}>
+                    <img className="fact-icon" src={iconAssets.footsteps} alt="" />
+                    {expanded ? t("common.speed") : null}
+                  </dt>
+                  <dd>
+                    {ghost.speed.base} m/s ({ghost.speed.min}–{ghost.speed.max})
+                  </dd>
+                </div>
+                <div>
+                  <dt data-label={t("common.huntSanity")} aria-label={t("common.huntSanity")}>
+                    <img className="fact-icon" src={iconAssets.sanity} alt="" />
+                    {expanded ? t("common.huntSanity") : null}
+                  </dt>
+                  <dd>
+                    {ghost.huntSanity.min}–{ghost.huntSanity.max}%
+                  </dd>
+                </div>
+                {ghost.huntSanity.special ? (
+                  <div>
+                    <dt>{locale === "es" ? "Umbral especial" : "Special threshold"}</dt>
+                    <dd>
+                      {ghost.huntSanity.special.min}–{ghost.huntSanity.special.max}%
+                    </dd>
+                  </div>
+                ) : null}
+                {ghost.speed.alternate?.length ? (
+                  <div>
+                    <dt>Alternate speed</dt>
+                    <dd>{ghost.speed.alternate.join(", ")} m/s</dd>
+                  </div>
+                ) : null}
+                {ghost.speed.losAcceleration !== undefined ? (
+                  <div>
+                    <dt>
+                      <img className="fact-icon" src={iconAssets.vision} alt="" />
+                      {locale === "es" ? "Aceleración en LDV" : "LOS acceleration"}
+                    </dt>
+                    <dd>+{ghost.speed.losAcceleration} m/s</dd>
+                  </div>
+                ) : null}
+              </dl>
+              <section
+                className="ghost-speed-tools"
+                aria-label={locale === "es" ? "Variantes de velocidad" : "Speed variants"}
+              >
+                <h4>{locale === "es" ? "Escuchar velocidades" : "Hear speed variants"}</h4>
+                <div className="speed-variant-list">
+                  {[
+                    ghost.speed.min,
+                    ghost.speed.base,
+                    ghost.speed.max,
+                    ...(ghost.speed.alternate ?? []),
+                  ]
+                    .filter((speed, index, values) => values.indexOf(speed) === index)
+                    .map((speed) => (
+                      <button
+                        key={speed}
+                        type="button"
+                        onClick={() =>
+                          onPreviewFootsteps({ ...ghost, speed: { ...ghost.speed, base: speed } })
+                        }
+                      >
+                        {speed.toFixed(2)} m/s
+                      </button>
+                    ))}
+                </div>
+              </section>
+              <DetailList
+                title={t("common.abilities")}
+                headingVisible={expanded}
+                values={ghost.abilities.map((item) => text(item.description, locale))}
+              />
+              <DetailList
+                title={t("common.behaviors")}
+                headingVisible={expanded}
+                values={ghost.behaviors.map((item) => text(item.description, locale))}
+              />
+              <DetailList
+                title={t("common.tells")}
+                headingVisible={expanded}
+                values={ghost.tells.map((item) => text(item.description, locale))}
+              />
+              <DetailList
+                title={t("common.confirmationTests")}
+                headingVisible={expanded}
+                values={ghost.confirmationTests.map((item) => text(item.description, locale))}
+              />
+              <DetailList
+                title={t("common.eliminationTests")}
+                headingVisible={expanded}
+                values={ghost.eliminationTests.map((item) => text(item.description, locale))}
+              />
+              <DetailList
+                title={t("common.tips")}
+                headingVisible={expanded}
+                values={ghost.tips.map((item) => text(item, locale))}
+              />
+            </div>
+          </div>
+        ) : null}
+      </article>
+    );
+  },
+  (previous, next) =>
+    previous.result === next.result &&
+    previous.localizedGhost === next.localizedGhost &&
+    previous.evidenceById === next.evidenceById &&
+    previous.expanded === next.expanded &&
+    previous.selected === next.selected &&
+    previous.locale === next.locale &&
+    previous.showInfo === next.showInfo &&
+    previous.onPreviewFootsteps === next.onPreviewFootsteps,
+);
 
-function DetailList({ title, values }: { title: string; values: string[] }) {
+function DetailList({
+  title,
+  values,
+  headingVisible = true,
+}: {
+  title: string;
+  values: string[];
+  headingVisible?: boolean;
+}) {
   if (!values.length) return null;
   return (
     <section className="detail-list">
-      <h4>{title}</h4>
+      <h4 data-label={title} aria-label={title}>
+        {headingVisible ? title : null}
+      </h4>
       <ul>
         {values.map((value, index) => (
           <li key={`${title}-${index}`}>{value}</li>
@@ -988,17 +1168,20 @@ function SettingsPanel({
   onChange,
   onReset,
   ghostAudio,
+  footstepLoop,
   previewSpeed,
 }: {
   document: SettingsDocument;
   onChange: (next: SettingsDocument) => void;
   onReset: () => void;
   ghostAudio?: GhostSpeedAudioPlayer;
+  footstepLoop?: Pick<FootstepLoopPlayer, "play" | "stop">;
   previewSpeed: number;
 }) {
   const locale = document.settings.locale;
   const t = createTranslator(locale);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [manualBpm, setManualBpm] = useState(() => Math.round((previewSpeed / 1.7) * 120));
   const hotkeyFields = [
     ["toggleOverlay", "settings.toggleOverlay"],
     ["toggleInteraction", "settings.toggleInteraction"],
@@ -1169,21 +1352,50 @@ function SettingsPanel({
             onChange={(event) => {
               const muted = event.target.checked;
               update({ audio: { ...document.settings.audio, muted } });
-              void ghostAudio?.setMuted(muted).catch((reason: unknown) =>
-                setAudioError(reason instanceof Error ? reason.message : String(reason)),
-              );
+              if (muted) footstepLoop?.stop();
+              void ghostAudio
+                ?.setMuted(muted)
+                .catch((reason: unknown) =>
+                  setAudioError(reason instanceof Error ? reason.message : String(reason)),
+                );
             }}
           />
           {t("audio.muted")}
         </label>
         <div className="audio-preview-controls" aria-label={t("bpm.title")}>
+          <label>
+            {locale === "es" ? "BPM de pasos" : "Footstep BPM"}
+            <input
+              type="number"
+              min="1"
+              max="400"
+              step="1"
+              value={manualBpm}
+              onChange={(event) => setManualBpm(Number(event.target.value) || 1)}
+            />
+          </label>
           <button
             type="button"
-            disabled={!ghostAudio}
+            disabled={!ghostAudio && !footstepLoop}
             onClick={() => {
               setAudioError(null);
+              if (footstepLoop) {
+                try {
+                  footstepLoop.play(
+                    manualBpm,
+                    DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS,
+                    document.settings.audio.volume,
+                  );
+                } catch (reason) {
+                  setAudioError(reason instanceof Error ? reason.message : String(reason));
+                }
+                return;
+              }
               void ghostAudio
-                ?.preview({ speedMetersPerSecond: previewSpeed, surface: document.settings.audio.footsteps })
+                ?.preview({
+                  speedMetersPerSecond: previewSpeed,
+                  surface: document.settings.audio.footsteps,
+                })
                 .catch((reason: unknown) =>
                   setAudioError(reason instanceof Error ? reason.message : String(reason)),
                 );
@@ -1193,16 +1405,23 @@ function SettingsPanel({
           </button>
           <button
             type="button"
-            disabled={!ghostAudio}
-            onClick={() =>
-              void ghostAudio?.stop().catch((reason: unknown) =>
-                setAudioError(reason instanceof Error ? reason.message : String(reason)),
-              )
-            }
+            disabled={!ghostAudio && !footstepLoop}
+            onClick={() => (
+              footstepLoop?.stop(),
+              void ghostAudio
+                ?.stop()
+                .catch((reason: unknown) =>
+                  setAudioError(reason instanceof Error ? reason.message : String(reason)),
+                )
+            )}
           >
             {t("audio.stop")}
           </button>
-          {audioError ? <span role="alert">{t("audio.previewFailed")} {audioError}</span> : null}
+          {audioError ? (
+            <span role="alert">
+              {t("audio.previewFailed")} {audioError}
+            </span>
+          ) : null}
         </div>
         <label className="checkbox-row">
           <input
@@ -1287,6 +1506,7 @@ function PanelFrame({
   onHide,
   onFocus,
   onDrag,
+  onResizeStart,
   onResize,
   children,
 }: {
@@ -1297,6 +1517,7 @@ function PanelFrame({
   onHide: (id: PanelId) => void;
   onFocus: (id: PanelId) => void;
   onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  onResizeStart: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
   onResize: (id: PanelId, delta: number) => void;
   children: React.ReactNode;
 }) {
@@ -1321,26 +1542,32 @@ function PanelFrame({
           >
             <span aria-hidden="true">{state.collapsed ? "＋" : "−"}</span>
           </button>
-          <button type="button" aria-label={`Hide ${title}`} title={`Hide ${title}`} onClick={() => onHide(id)}>
+          <button
+            type="button"
+            aria-label={`Hide ${title}`}
+            title={`Hide ${title}`}
+            onClick={() => onHide(id)}
+          >
             <span aria-hidden="true">×</span>
+          </button>
+          <button
+            type="button"
+            className="panel-drag-handle"
+            aria-label={`Move ${title} panel`}
+            title={`Move ${title} panel`}
+            onPointerDown={(event) => onDrag(id, event)}
+          >
+            <span aria-hidden="true">⋮⋮</span> Move panel
           </button>
         </div>
       </header>
-      <button
-        type="button"
-        className="panel-drag-handle"
-        aria-label={`Move ${title} panel`}
-        onPointerDown={(event) => onDrag(id, event)}
-      >
-        <span aria-hidden="true">⋮⋮</span> Move panel
-      </button>
       {!state.collapsed ? <div className="distributed-panel__body">{children}</div> : null}
       <button
         type="button"
         className="panel-resize-handle"
         aria-label={`Resize ${title} vertically`}
-        title={`Resize ${title} vertically (use arrow keys)`}
-        onClick={() => onResize(id, 24)}
+        title={`Resize ${title} vertically (drag or use arrow keys)`}
+        onPointerDown={(event) => onResizeStart(id, event)}
         onKeyDown={(event) => {
           if (event.key === "ArrowUp") {
             event.preventDefault();
@@ -1374,8 +1601,7 @@ function DistributedPanels({
   interactionMessage,
   onSearch,
   onCycle,
-  onToggleCandidate,
-  onSelectGhost,
+  onPreviewFootsteps,
   onObservation,
   onToggleZeroEvidence,
   onTimerStart,
@@ -1390,6 +1616,7 @@ function DistributedPanels({
   onShow,
   onFocus,
   onDrag,
+  onResizeStart,
   onResize,
   onReset,
   onResetSettings,
@@ -1411,8 +1638,7 @@ function DistributedPanels({
   interactionMessage: string;
   onSearch: (value: string) => void;
   onCycle: (id: string) => void;
-  onToggleCandidate: (id: string) => void;
-  onSelectGhost: (id: string) => void;
+  onPreviewFootsteps: (ghost: Ghost) => void;
   onObservation: (observation: CandidateObservation) => void;
   onToggleZeroEvidence: () => void;
   onTimerStart: (kind: TimerKind) => void;
@@ -1427,6 +1653,7 @@ function DistributedPanels({
   onShow: (id: PanelId) => void;
   onFocus: (id: PanelId) => void;
   onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
+  onResizeStart: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
   onResize: (id: PanelId, delta: number) => void;
   onReset: () => void;
   onResetSettings: () => void;
@@ -1434,8 +1661,18 @@ function DistributedPanels({
 }) {
   const t = createTranslator(locale);
   const copy = getOverlayDisplayCopy(locale);
-  const panelTitle = (id: "evidence" | "timers" | "bpm" | "controls", fallback: string) =>
-    locale === "es" ? copy.panels[id] : fallback;
+  const panelTitle = (id: PanelId, fallback: string) => {
+    if (id === "timer-hunt") return `${t("timer.hunt")} timer`;
+    if (id === "timer-incense") return `${t("timer.incense")} timer`;
+    if (id === "timer-cooldown") return `${t("timer.cooldown")} timer`;
+    return locale === "es" ? copy.panels[id] : fallback;
+  };
+  const panelDisplayName = (id: PanelId) => {
+    if (id === "timer-hunt") return panelTitle(id, "Hunt timer");
+    if (id === "timer-incense") return panelTitle(id, "Incense timer");
+    if (id === "timer-cooldown") return panelTitle(id, "Cooldown timer");
+    return locale === "es" ? copy.panels[id] : id;
+  };
   const timers = new Map(timerState.timers.map((timer) => [timer.kind, timer]));
   const renderPanel = (id: PanelId, title: string, children: React.ReactNode) => (
     <PanelFrame
@@ -1447,6 +1684,7 @@ function DistributedPanels({
       onHide={onHide}
       onFocus={onFocus}
       onDrag={onDrag}
+      onResizeStart={onResizeStart}
       onResize={onResize}
     >
       {children}
@@ -1474,59 +1712,38 @@ function DistributedPanels({
                 search={search}
                 expanded={expanded}
                 selectedGhostId={selectedGhostId}
+                showInfo
                 onSearch={onSearch}
                 onCycle={onCycle}
-                onToggle={onToggleCandidate}
-                onSelect={onSelectGhost}
+                onPreviewFootsteps={onPreviewFootsteps}
+                onToggleZeroEvidence={onToggleZeroEvidence}
+                zeroEvidencePanel={
+                  candidateState.difficulty.zeroEvidence ? (
+                    <ZeroEvidencePanel state={candidateState} onObservation={onObservation} />
+                  ) : null
+                }
               />
-              <button
-                type="button"
-                className={`zero-toggle ${candidateState.difficulty.zeroEvidence ? "active" : ""}`}
-                aria-pressed={candidateState.difficulty.zeroEvidence}
-                onClick={onToggleZeroEvidence}
-              >
-                {candidateState.difficulty.zeroEvidence
-                  ? t("zero.exit")
-                  : t("zero.enter")}
-              </button>
-              {candidateState.difficulty.zeroEvidence ? (
-                <ZeroEvidencePanel state={candidateState} onObservation={onObservation} />
-              ) : null}
             </>,
           )
         : null}
-      {shouldRender("timers")
-        ? renderPanel(
-            "timers",
-            panelTitle("timers", "Timers"),
-            <div className="timer-panel-content" aria-label={t("timer.hunt")}>
-              <TimerCard
-                kind="hunt"
-                locale={locale}
-                timer={timers.get("hunt")}
-                onStart={() => onTimerStart("hunt")}
-                onStop={() => onTimerStop("hunt")}
-                onReset={() => onTimerReset("hunt")}
-              />
-              <TimerCard
-                kind="incense"
-                locale={locale}
-                timer={timers.get("incense")}
-                onStart={() => onTimerStart("incense")}
-                onStop={() => onTimerStop("incense")}
-                onReset={() => onTimerReset("incense")}
-              />
-              <TimerCard
-                kind="cooldown"
-                locale={locale}
-                timer={timers.get("cooldown")}
-                onStart={() => onTimerStart("cooldown")}
-                onStop={() => onTimerStop("cooldown")}
-                onReset={() => onTimerReset("cooldown")}
-              />
-            </div>,
-          )
-        : null}
+      {timerPanelDefinitions.map(({ id, kind }) =>
+        shouldRender(id)
+          ? renderPanel(
+              id,
+              panelTitle(id, `${kind} timer`),
+              <div className="timer-panel-content">
+                <TimerCard
+                  kind={kind}
+                  locale={locale}
+                  timer={timers.get(kind)}
+                  onStart={() => onTimerStart(kind)}
+                  onStop={() => onTimerStop(kind)}
+                  onReset={() => onTimerReset(kind)}
+                />
+              </div>,
+            )
+          : null,
+      )}
       {shouldRender("bpm")
         ? renderPanel(
             "bpm",
@@ -1581,8 +1798,8 @@ function DistributedPanels({
                   .map((id) => (
                     <button type="button" key={id} onClick={() => onShow(id)}>
                       {locale === "es"
-                        ? t("controls.showPanel", { panel: copy.panels[id] })
-                        : `Show ${id} panel`}
+                        ? t("controls.showPanel", { panel: panelDisplayName(id) })
+                        : `Show ${panelDisplayName(id)} panel`}
                     </button>
                   ))}
                 <button type="button" onClick={onRescue}>
@@ -1642,6 +1859,12 @@ export function OverlayApp({
     if (services.ghostAudio) return services.ghostAudio;
     return new GhostSpeedAudioPlayer(createWebAudioOutputAdapter());
   }, [services.ghostAudio]);
+  const footstepLoop = useMemo(
+    () =>
+      services.footstepLoop ??
+      (services.ghostAudio ? undefined : new FootstepLoopPlayer(footstepAudioUrl)),
+    [services.footstepLoop, services.ghostAudio],
+  );
   useEffect(() => {
     if (!ghostAudio) return;
     ghostAudio.setVolume(settings.audio.volume);
@@ -1651,6 +1874,7 @@ export function OverlayApp({
     if (!ghostAudio || services.ghostAudio === ghostAudio) return;
     return () => void ghostAudio.dispose();
   }, [ghostAudio, services.ghostAudio]);
+  useEffect(() => () => footstepLoop?.stop(), [footstepLoop]);
   // Native panel bounds are persisted by the controller in physical
   // coordinates. Keep the legacy localStorage position seam only for the
   // single-window fallback; mixing both stores lets one renderer overwrite the
@@ -1677,6 +1901,12 @@ export function OverlayApp({
     pointerY: number;
     x: number;
     y: number;
+  } | null>(null);
+  const [resizeOrigin, setResizeOrigin] = useState<{
+    id: PanelId;
+    pointerId: number;
+    pointerY: number;
+    height: number;
   } | null>(null);
   const timerState = useTimerState(services.timers, services.timerRenderClock);
   const bpmState = useBpmState(services.bpm);
@@ -1907,6 +2137,58 @@ export function OverlayApp({
     const selected = results.find((result) => result.ghostId === selectedGhostId)?.ghost;
     return selected?.speed.base ?? 1.7;
   }, [results, selectedGhostId]);
+  const evidenceById = useMemo(
+    () =>
+      catalog.status === "ready"
+        ? new Map(catalog.evidences.map((evidence) => [evidence.id, evidence]))
+        : new Map<string, Evidence>(),
+    [catalog],
+  );
+  const ghostById = useMemo(
+    () =>
+      catalog.status === "ready"
+        ? new Map(catalog.ghosts.map((ghost) => [ghost.id, ghost]))
+        : new Map<string, Ghost>(),
+    [catalog],
+  );
+  const previewGhostFootsteps = useCallback(
+    (ghost: Ghost) => {
+      setError(null);
+      if (!settings.audio.muted && footstepLoop) {
+        try {
+          footstepLoop.play(
+            Math.max(1, Math.round((ghost.speed.base / 1.7) * 120)),
+            DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS,
+            settings.audio.volume,
+          );
+          return;
+        } catch (reason) {
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : createTranslator(locale)("audio.previewFailed"),
+          );
+        }
+      }
+      void ghostAudio
+        .preview({ speedMetersPerSecond: ghost.speed.base, surface: settings.audio.footsteps })
+        .catch((reason: unknown) =>
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : createTranslator(locale)("audio.previewFailed"),
+          ),
+        );
+    },
+    [
+      footstepLoop,
+      ghostAudio,
+      locale,
+      settings.audio.footsteps,
+      settings.audio.muted,
+      settings.audio.volume,
+    ],
+  );
 
   const reset = useCallback(() => {
     setCandidateState((state) => {
@@ -2127,6 +2409,39 @@ export function OverlayApp({
     },
     [panelError, panelMode, services.windowPort],
   );
+  const panelResizeToHeight = useCallback(
+    (id: PanelId, requestedHeight: number) => {
+      const port = services.windowPort;
+      if (!port?.resizePanelVertically) {
+        panelError(new Error("Native vertical resize is unavailable"), "Unable to resize panel");
+        return Promise.resolve();
+      }
+      return port
+        .resizePanelVertically(id, requestedHeight)
+        .then(() => persistPanelLayout())
+        .catch((reason: unknown) => panelError(reason, `Unable to resize ${id} panel`));
+    },
+    [panelError, persistPanelLayout, services.windowPort],
+  );
+  const panelResizeStart = useCallback(
+    (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0 || panelMode !== "edit") return;
+      event.preventDefault();
+      const port = services.windowPort;
+      if (!port?.resizePanelVertically) {
+        panelError(new Error("Native vertical resize is unavailable"), "Unable to resize panel");
+        return;
+      }
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      setResizeOrigin({
+        id,
+        pointerId: event.pointerId,
+        pointerY: event.clientY,
+        height: port.getLayout?.()?.panels[id].bounds.height ?? 200,
+      });
+    },
+    [panelError, panelMode, services.windowPort],
+  );
   const panelDrag = useCallback(
     (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => {
       if (event.button !== 0 || panelMode !== "edit") return;
@@ -2145,17 +2460,54 @@ export function OverlayApp({
     (id: PanelId, delta: number) => {
       const port = services.windowPort;
       const currentHeight = port?.getLayout?.()?.panels[id].bounds.height ?? 200;
-      if (!port?.resizePanelVertically) {
-        panelError(new Error("Native vertical resize is unavailable"), "Unable to resize panel");
-        return;
-      }
-      void port
-        .resizePanelVertically(id, currentHeight + delta)
-        .then(() => persistPanelLayout())
-        .catch((reason: unknown) => panelError(reason, `Unable to resize ${id} panel`));
+      void panelResizeToHeight(id, currentHeight + delta);
     },
-    [panelError, persistPanelLayout, services.windowPort],
+    [panelResizeToHeight, services.windowPort],
   );
+  useEffect(() => {
+    if (!resizeOrigin) return;
+    let pendingHeight: number | null = null;
+    let requestInFlight = false;
+    let ended = false;
+    let disposed = false;
+
+    const flushResize = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        while (!disposed && pendingHeight !== null) {
+          const nextHeight = pendingHeight;
+          pendingHeight = null;
+          await panelResizeToHeight(resizeOrigin.id, nextHeight);
+        }
+      } finally {
+        requestInFlight = false;
+        if (ended && pendingHeight === null) setResizeOrigin(null);
+        else if (!disposed && pendingHeight !== null) void flushResize();
+      }
+    };
+    const requestResize = (event: PointerEvent) => {
+      if (event.pointerId !== resizeOrigin.pointerId) return;
+      pendingHeight = resizeOrigin.height + event.clientY - resizeOrigin.pointerY;
+      void flushResize();
+    };
+    const finishResize = (event: PointerEvent) => {
+      if (event.pointerId !== resizeOrigin.pointerId) return;
+      requestResize(event);
+      ended = true;
+      if (!requestInFlight && pendingHeight === null) setResizeOrigin(null);
+    };
+
+    globalThis.addEventListener("pointermove", requestResize);
+    globalThis.addEventListener("pointerup", finishResize, { once: true });
+    globalThis.addEventListener("pointercancel", finishResize, { once: true });
+    return () => {
+      disposed = true;
+      globalThis.removeEventListener("pointermove", requestResize);
+      globalThis.removeEventListener("pointerup", finishResize);
+      globalThis.removeEventListener("pointercancel", finishResize);
+    };
+  }, [panelResizeToHeight, resizeOrigin]);
   const panelCollapse = useCallback(
     (id: PanelId) => {
       const collapsed = !panelStates[id].collapsed;
@@ -2344,15 +2696,7 @@ export function OverlayApp({
         selectedGhostId={selectedGhostId}
         onSearch={setSearch}
         onCycle={cycle}
-        onToggle={(id) =>
-          setExpanded((current) => {
-            const next = new Set(current);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-          })
-        }
-        onSelect={setSelectedGhostId}
+        onPreviewFootsteps={previewGhostFootsteps}
       />
     ) : undefined;
   const hud = (
@@ -2465,15 +2809,7 @@ export function OverlayApp({
               }
               onSearch={setSearch}
               onCycle={cycle}
-              onToggleCandidate={(id) =>
-                setExpanded((current) => {
-                  const next = new Set(current);
-                  if (next.has(id)) next.delete(id);
-                  else next.add(id);
-                  return next;
-                })
-              }
-              onSelectGhost={setSelectedGhostId}
+              onPreviewFootsteps={previewGhostFootsteps}
               onObservation={addObservation}
               onToggleZeroEvidence={toggleZeroEvidence}
               onTimerStart={startTimer}
@@ -2488,6 +2824,7 @@ export function OverlayApp({
               onShow={(id) => panelVisibility(id, true)}
               onFocus={panelFocus}
               onDrag={panelDrag}
+              onResizeStart={panelResizeStart}
               onResize={panelResize}
               onReset={reset}
               onResetSettings={() => {
@@ -2555,6 +2892,15 @@ export function OverlayApp({
           {viewMode === "full" && panel === "journal" ? (
             <div className="journal-layout">
               <aside>
+                <label className="search-field evidence-search">
+                  Search ghosts
+                  <input
+                    type="search"
+                    placeholder="Search by name or ID"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </label>
                 <EvidencePanel
                   evidences={catalog.evidences}
                   state={candidateState}
@@ -2567,9 +2913,7 @@ export function OverlayApp({
                   aria-pressed={candidateState.difficulty.zeroEvidence}
                   onClick={toggleZeroEvidence}
                 >
-                  {candidateState.difficulty.zeroEvidence
-                    ? t("zero.exit")
-                    : t("zero.enter")}
+                  {candidateState.difficulty.zeroEvidence ? t("zero.exit") : t("zero.enter")}
                 </button>
               </aside>
               <section className="journal-content" aria-labelledby="journal-title">
@@ -2583,15 +2927,6 @@ export function OverlayApp({
                   </strong>
                 </div>
                 <div className="journal-tools">
-                  <label className="search-field">
-                    Search ghosts
-                    <input
-                      type="search"
-                      placeholder="Search by name or ID"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                    />
-                  </label>
                   <div className="bulk-actions">
                     <button
                       type="button"
@@ -2616,25 +2951,13 @@ export function OverlayApp({
                       <GhostCard
                         key={result.ghostId}
                         result={result}
-                        localizedGhost={catalog.ghosts.find((ghost) => ghost.id === result.ghostId)}
-                        evidenceLabels={Object.fromEntries(
-                          catalog.evidences.map((evidence) => [
-                            evidence.id,
-                            getEvidenceDisplayModel(evidence, locale).label,
-                          ]),
-                        )}
+                        showInfo
+                        localizedGhost={ghostById.get(result.ghostId)}
+                        evidenceById={evidenceById}
                         expanded={expanded.has(result.ghostId)}
                         selected={selectedGhostId === result.ghostId}
                         locale={locale}
-                        onToggle={() =>
-                          setExpanded((current) => {
-                            const next = new Set(current);
-                            if (next.has(result.ghostId)) next.delete(result.ghostId);
-                            else next.add(result.ghostId);
-                            return next;
-                          })
-                        }
-                        onSelect={() => setSelectedGhostId(result.ghostId)}
+                        onPreviewFootsteps={previewGhostFootsteps}
                       />
                     ))
                   ) : (
@@ -2656,6 +2979,7 @@ export function OverlayApp({
               onChange={persistSettings}
               onReset={resetSettings}
               ghostAudio={ghostAudio}
+              {...(footstepLoop ? { footstepLoop } : {})}
               previewSpeed={selectedGhostSpeed}
             />
           ) : null}

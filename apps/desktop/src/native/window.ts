@@ -289,7 +289,7 @@ export class TauriPanelLayoutStore implements PanelLayoutStore {
     const parsed = layoutDocumentV2Schema.safeParse(document);
     if (!parsed.success) throw new WindowAdapterError("Cannot write an invalid panel layout");
     try {
-      await this.invoke<void>(panelWindowCommands.layoutWrite, parsed.data);
+      await this.invoke<void>(panelWindowCommands.layoutWrite, { document: parsed.data });
     } catch (error) {
       throw callError("Writing panel layout", error);
     }

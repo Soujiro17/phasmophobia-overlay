@@ -48,9 +48,119 @@
       "sizeBytes": 404,
       "observedSha256": "3e05403d0846751f54993b9c09082fd79196a35bfda596e7584c0ac5a2247f75",
       "observedMime": "image/svg+xml"
+    },
+    {
+      "id": "evidence-spirit-box-webp",
+      "localPath": "assets/icons/caja-espectral.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 23278,
+      "observedSha256": "e0819ffed38a1f7db89080730885b9e37bf380e760d953f38bb72a054aa9f146",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-sanity",
+      "localPath": "assets/icons/cordura.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 26154,
+      "observedSha256": "5e2b3f1dc03259c75202ffa46f38894ba34bcf2c50b473ad5c12aeff4d42d283",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-dots",
+      "localPath": "assets/icons/dots.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 18436,
+      "observedSha256": "864f280fdf55e8873c2fa44e20922da15ea1939e2ae743fb1805f6c5affd12f5",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-emf-webp",
+      "localPath": "assets/icons/emf-5.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 19106,
+      "observedSha256": "0572cc47cd7e7310be8a2ace01dab8fcf79084a7f92bf993fc0ee419821af849",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-writing",
+      "localPath": "assets/icons/escritura-fantasma.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 25628,
+      "observedSha256": "dce59e896b7e3859f4741820d9528f1cc401b9dccedeef1e46cb6f39fdcd5644",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-orbs",
+      "localPath": "assets/icons/orbes-espectrales.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 14554,
+      "observedSha256": "1443800e72d9ba6a21639a5ab3f27ada2c86fe33d125461c05b0face7049e64c",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-freezing",
+      "localPath": "assets/icons/temperaturas-heladas.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 24352,
+      "observedSha256": "8d5c9bd5f9ba17bbbecc465d7ef5aecaa9860cf4e3eca9c880c72349a3cdfbef",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "evidence-ultraviolet",
+      "localPath": "assets/icons/ultravioleta.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 18618,
+      "observedSha256": "04d2765da4b051c32d50c61cf1bbea440c1d7ff658c87c6a9bc8ad543e244320",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "status-footsteps",
+      "localPath": "assets/icons/pasos.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 20840,
+      "observedSha256": "ab68d847320bbcbdc13cbf230e97c1397d3a6ebedee33f9e07542074ee1ce0f6",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "status-vision",
+      "localPath": "assets/icons/vision.webp",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 24004,
+      "observedSha256": "39a3b871ed563bfa0fab7cf07fbcb70b309f766b034e55cbc5b96f9e909857c3",
+      "observedMime": "image/webp"
+    },
+    {
+      "id": "audio-footstep-mp3",
+      "localPath": "assets/audio/footstep.mp3",
+      "required": true,
+      "status": "PASS",
+      "issues": [],
+      "sizeBytes": 7747,
+      "observedSha256": "7e25fb83c59d0a2e7356abc688d69541d93fb36b43d77e8c8beb3787172a9346",
+      "observedMime": "audio/mpeg"
     }
   ],
   "sourceVersion": "tybayn/phasmo-cheat-sheet@ae543a7a5eae200e53b478e5068ed5f5c53f694b; Fantismal album iEI0tJo inspected 2026-08-30",
   "extractedAt": "2026-08-30T17:15:00+00:00",
-  "manifestSha256": "764a8eba3e8996857b6707fe19284024c6d0490153de01a419b3a66b8d236ec9"
+  "manifestSha256": "3c39f74e4f7196b4764695d5dc5d0b64f49c291bbf403ae051a3d43479bdedcc"
 }

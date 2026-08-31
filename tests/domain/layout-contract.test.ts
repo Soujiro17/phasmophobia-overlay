@@ -31,11 +31,30 @@ const monitor: MonitorContext = {
 };
 
 describe("full-screen panel layout contract", () => {
-  it("creates all four panels at deterministic DPI-aware corners", () => {
+  it("creates six panels with timers centered horizontally at the top", () => {
     const layout = createDefaultLayout(monitor);
-    expect(Object.keys(layout.panels)).toEqual(["evidence", "timers", "bpm", "controls"]);
-    expect(layout.panels.evidence.bounds).toEqual({ x: 24, y: 24, width: 360, height: 420 });
-    expect(layout.panels.timers.bounds).toEqual({ x: 1596, y: 24, width: 300, height: 240 });
+    expect(Object.keys(layout.panels)).toEqual([
+      "evidence",
+      "timer-hunt",
+      "timer-incense",
+      "timer-cooldown",
+      "bpm",
+      "controls",
+    ]);
+    expect(layout.panels.evidence.bounds).toEqual({ x: 24, y: 24, width: 1400, height: 820 });
+    expect(layout.panels["timer-hunt"].bounds).toEqual({ x: 500, y: 24, width: 300, height: 240 });
+    expect(layout.panels["timer-incense"].bounds).toEqual({
+      x: 810,
+      y: 24,
+      width: 300,
+      height: 240,
+    });
+    expect(layout.panels["timer-cooldown"].bounds).toEqual({
+      x: 1120,
+      y: 24,
+      width: 300,
+      height: 240,
+    });
     expect(layout.panels.bpm.bounds).toEqual({ x: 24, y: 836, width: 280, height: 180 });
     expect(layout.panels.controls.bounds).toEqual({ x: 1576, y: 856, width: 320, height: 160 });
     expect(layout.schemaVersion).toBe(LAYOUT_SCHEMA_VERSION);
@@ -105,7 +124,7 @@ describe("full-screen panel layout contract", () => {
       x: 4,
       y: 14,
       width: 160,
-      height: 100,
+      height: 52,
     });
     for (const panel of Object.values(result.document.panels)) {
       expect(panel.bounds.x).toBeGreaterThanOrEqual(tiny.workArea.x - panel.bounds.width + 1);
@@ -115,13 +134,21 @@ describe("full-screen panel layout contract", () => {
     }
   });
 
+  it("recreates the new minimum-size panel set for an older persisted layout version", () => {
+    const source = createDefaultLayout(monitor);
+    const result = readLayoutDocument({ ...source, schemaVersion: 2 }, monitor);
+    expect(result.reason).toBe("corrupt");
+    expect(result.recovered).toBe(true);
+    expect(result.document).toEqual(createDefaultLayout(monitor));
+  });
+
   it("strictly rejects wrong panel IDs, missing panels, and unknown fields", () => {
     const layout = createDefaultLayout(monitor);
     expect(layoutDocumentV2Schema.safeParse({ ...layout, unexpected: true }).success).toBe(false);
     expect(
       layoutDocumentV2Schema.safeParse({
         ...layout,
-        panels: { ...layout.panels, evidence: { ...layout.panels.evidence, id: "timers" } },
+        panels: { ...layout.panels, evidence: { ...layout.panels.evidence, id: "timer-hunt" } },
       }).success,
     ).toBe(false);
     expect(
@@ -160,7 +187,7 @@ describe("full-screen panel layout contract", () => {
     );
     expect(migrated.toggleEditModeShortcut).toBe("ALT+O");
 
-    expect(readLayoutDocument({ schemaVersion: 3, panels: {} }, monitor).reason).toBe(
+    expect(readLayoutDocument({ schemaVersion: 4, panels: {} }, monitor).reason).toBe(
       "future-schema",
     );
     const corrupt = readLayoutDocument(
@@ -175,7 +202,7 @@ describe("full-screen panel layout contract", () => {
   it("hit-tests only visible panels in edit mode and never blocks gameplay mode", () => {
     const layout = createDefaultLayout(monitor);
     expect(hitTestPanel({ x: 25, y: 25 }, layout, "edit")).toBe("evidence");
-    expect(hitTestPanel({ x: 1000, y: 500 }, layout, "edit")).toBeNull();
+    expect(hitTestPanel({ x: 1800, y: 500 }, layout, "edit")).toBeNull();
     expect(hitTestPanel({ x: 25, y: 25 }, layout, "gameplay")).toBeNull();
     const hidden = {
       ...layout,
@@ -187,19 +214,20 @@ describe("full-screen panel layout contract", () => {
 
   it("keeps vertical resize constrained while preserving horizontal geometry", () => {
     const bounds = { x: 180, y: 100, width: 300, height: 240 };
-    const limits = getPanelResizeConstraints("timers", monitor);
-    expect(limits.minHeight).toBe(160);
-    expect(limits.maxHeight).toBe(1040);
-    expect(clampPanelHeight("timers", 1, monitor)).toBe(160);
-    expect(clampPanelHeight("timers", 5000, monitor)).toBe(1040);
-    expect(clampPanelVerticalBounds("timers", bounds, 500, monitor)).toEqual({
+    const limits = getPanelResizeConstraints("timer-hunt", monitor);
+    expect(limits.minHeight).toBe(240);
+    expect(limits.maxHeight).toBe(992);
+    expect(clampPanelHeight("timer-hunt", 1, monitor)).toBe(240);
+    expect(clampPanelHeight("timer-hunt", 5000, monitor)).toBe(992);
+    expect(clampPanelVerticalBounds("timer-hunt", bounds, 500, monitor)).toEqual({
       ...bounds,
       height: 500,
     });
-    expect(clampPanelVerticalBounds("timers", bounds, 5000, monitor)).toMatchObject({
+    expect(clampPanelVerticalBounds("timer-hunt", bounds, 5000, monitor)).toMatchObject({
       x: 180,
       width: 300,
-      height: 1040,
+      height: 992,
+      y: 24,
     });
   });
 
@@ -220,7 +248,14 @@ describe("full-screen panel layout contract", () => {
     expect(first.document.panels.evidence.visible).toBe(false);
     const second = recoverHiddenPanels(hidden, 2);
     expect(second.action).toBe("show-all");
-    expect(second.shownPanelIds).toEqual(["evidence", "timers", "bpm", "controls"]);
+    expect(second.shownPanelIds).toEqual([
+      "evidence",
+      "timer-hunt",
+      "timer-incense",
+      "timer-cooldown",
+      "bpm",
+      "controls",
+    ]);
     expect(Object.values(second.document.panels).every((panel) => panel.visible)).toBe(true);
   });
 });
