@@ -1649,24 +1649,26 @@ function PanelFrame({
         </div>
       </header>
       {!state.collapsed ? <div className="distributed-panel__body">{children}</div> : null}
-      <button
-        type="button"
-        className="panel-resize-handle"
-        aria-label={`Resize ${title} vertically`}
-        title={`Resize ${title} vertically (drag or use arrow keys)`}
-        onPointerDown={(event) => onResizeStart(id, event)}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            onResize(id, -24);
-          } else if (event.key === "ArrowDown") {
-            event.preventDefault();
-            onResize(id, 24);
-          }
-        }}
-      >
-        <span aria-hidden="true">↕</span>
-      </button>
+      {!state.collapsed ? (
+        <button
+          type="button"
+          className="panel-resize-handle"
+          aria-label={`Resize ${title} vertically`}
+          title={`Resize ${title} vertically (drag or use arrow keys)`}
+          onPointerDown={(event) => onResizeStart(id, event)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              onResize(id, -24);
+            } else if (event.key === "ArrowDown") {
+              event.preventDefault();
+              onResize(id, 24);
+            }
+          }}
+        >
+          <span aria-hidden="true">↕</span>
+        </button>
+      ) : null}
     </section>
   );
 }

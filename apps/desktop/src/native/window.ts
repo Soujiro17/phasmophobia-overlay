@@ -1,8 +1,9 @@
 import {
   createDefaultLayout,
   clampPanelVerticalBounds,
+  COLLAPSED_PANEL_LOGICAL_HEIGHT,
   layoutDocumentV2Schema,
-  MIN_VISIBLE_HEIGHT,
+  logicalToPhysical,
   MIN_VISIBLE_WIDTH,
   monitorContextSchema,
   panelIds,
@@ -555,12 +556,16 @@ export class PanelWindowController {
         : bounds
       : current.expandedBounds;
     const expandedBounds = translatedExpanded;
+    const collapsedHeight = logicalToPhysical(
+      COLLAPSED_PANEL_LOGICAL_HEIGHT,
+      previousLayout.monitor.dpi,
+    );
     const nextBounds = collapsed
       ? {
           x: moved.x,
           y: moved.y,
           width: Math.max(MIN_VISIBLE_WIDTH, moved.width),
-          height: MIN_VISIBLE_HEIGHT,
+          height: collapsedHeight,
         }
       : expandedBounds;
     await this.operation(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, async () => {

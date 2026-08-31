@@ -7,6 +7,7 @@ export const DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT = "CTRL+SHIFT+P" as const;
 export const DPI_BASELINE = 96 as const;
 export const MIN_VISIBLE_WIDTH = 48 as const;
 export const MIN_VISIBLE_HEIGHT = 32 as const;
+export const COLLAPSED_PANEL_LOGICAL_HEIGHT = 64 as const;
 export const MAX_VIRTUAL_COORDINATE = 10_000_000 as const;
 export const MAX_RECT_DIMENSION = 10_000_000 as const;
 
@@ -466,7 +467,16 @@ function normalizePanel(panel: PanelLayout, monitor: MonitorContext): PanelLayou
     };
   }
   const bounds = panel.collapsed
-    ? clampPhysicalRect(panel.bounds, monitor.workArea)
+    ? clampPhysicalRect(
+        {
+          ...panel.bounds,
+          height: Math.max(
+            panel.bounds.height,
+            logicalToPhysical(COLLAPSED_PANEL_LOGICAL_HEIGHT, monitor.dpi),
+          ),
+        },
+        monitor.workArea,
+      )
     : fitLogicalMinimum(clampPhysicalRect(panel.bounds, monitor.workArea), panel.id, monitor);
   const expandedBounds = fitLogicalMinimum(
     clampPhysicalRect(panel.expandedBounds, monitor.workArea),

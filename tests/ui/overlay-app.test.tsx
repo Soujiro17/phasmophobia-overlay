@@ -535,6 +535,10 @@ describe("S8 investigation renderer", () => {
       "aria-expanded",
       "false",
     );
+    const collapsedPanel = screen.getByRole("region", { name: "Evidence and candidates" });
+    expect(collapsedPanel.querySelector(".distributed-panel__body")).toBeNull();
+    expect(collapsedPanel.querySelector("header")).toBeVisible();
+    expect(collapsedPanel.querySelector("header")?.querySelectorAll("button")).toHaveLength(3);
     await user.click(screen.getByRole("button", { name: "Hide Hunt timer" }));
     expect(setPanelVisible).toHaveBeenCalledWith("timer-hunt", false);
     expect(screen.queryByRole("region", { name: "Hunt timer" })).not.toBeInTheDocument();

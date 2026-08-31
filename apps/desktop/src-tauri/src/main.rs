@@ -26,6 +26,7 @@ const PANEL_IDS: [&str; 6] = [
 ];
 const MIN_VISIBLE_WIDTH: i32 = 48;
 const MIN_VISIBLE_HEIGHT: i32 = 32;
+const COLLAPSED_PANEL_LOGICAL_HEIGHT: i32 = 64;
 #[cfg(test)]
 const STABLE_PANEL_COMMANDS: [&str; 15] = [
     "panel_create",
@@ -684,7 +685,16 @@ fn normalize_bootstrap_layout(
                 }
             } else {
                 let bounds = if panel.collapsed {
-                    clamp_rect(panel.bounds, monitor.work_area)
+                    clamp_rect(
+                        PhysicalRect {
+                            height: panel
+                                .bounds
+                                .height
+                                .max(scale_logical(COLLAPSED_PANEL_LOGICAL_HEIGHT, monitor.dpi)),
+                            ..panel.bounds
+                        },
+                        monitor.work_area,
+                    )
                 } else {
                     fit_minimum_rect(clamp_rect(panel.bounds, monitor.work_area), id, monitor)
                 };

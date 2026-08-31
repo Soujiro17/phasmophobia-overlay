@@ -1373,6 +1373,7 @@ select {
 }
 .timer-elapsed {
   display: block;
+  margin-bottom: 8px;
   color: #8fa3ae;
   font-size: 0.68rem;
 }

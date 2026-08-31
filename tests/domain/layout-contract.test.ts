@@ -134,6 +134,19 @@ describe("full-screen panel layout contract", () => {
     }
   });
 
+  it("keeps persisted collapsed panels tall enough to show their header", () => {
+    const source = createDefaultLayout(monitor);
+    source.panels.evidence = {
+      ...source.panels.evidence,
+      collapsed: true,
+      bounds: { ...source.panels.evidence.bounds, height: 32 },
+    };
+
+    const result = readLayoutDocument(source, monitor);
+
+    expect(result.document.panels.evidence.bounds.height).toBe(64);
+  });
+
   it("recreates the new minimum-size panel set for an older persisted layout version", () => {
     const source = createDefaultLayout(monitor);
     const result = readLayoutDocument({ ...source, schemaVersion: 2 }, monitor);

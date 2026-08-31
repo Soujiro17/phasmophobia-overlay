@@ -233,11 +233,11 @@ describe("multi-panel native window seam", () => {
       x: 24,
       y: 24,
       width: 1400,
-      height: 32,
+      height: 64,
     });
     expect(controller.getLayout()?.panels.evidence).toMatchObject({
       collapsed: true,
-      bounds: { x: 24, y: 24, width: 1400, height: 32 },
+      bounds: { x: 24, y: 24, width: 1400, height: 64 },
       expandedBounds: { x: 24, y: 24, width: 1400, height: 820 },
     });
 
@@ -416,11 +416,11 @@ describe("multi-panel native window seam", () => {
       x: 100,
       y: 200,
       width: 300,
-      height: 32,
+      height: 64,
     });
     expect(controller.getLayout()?.panels.evidence).toMatchObject({
       collapsed: true,
-      bounds: { x: 100, y: 200, width: 300, height: 32 },
+      bounds: { x: 100, y: 200, width: 300, height: 64 },
       expandedBounds: { x: 100, y: 200, width: 300, height: 350 },
     });
   });
