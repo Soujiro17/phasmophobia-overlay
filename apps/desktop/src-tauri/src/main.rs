@@ -544,7 +544,7 @@ fn vertical_resize_rect(
     let minimum_height = match id {
         PanelId::Evidence => 820,
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => 240,
-        PanelId::Bpm => 180,
+        PanelId::Bpm => 360,
         PanelId::Controls => 160,
     };
     let height = rect
@@ -565,7 +565,7 @@ fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) ->
     let (minimum_width, minimum_height) = match id {
         PanelId::Evidence => (1400, 820),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
-        PanelId::Bpm => (280, 180),
+        PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
     };
     let width = rect
@@ -597,7 +597,7 @@ fn default_panel_rect(id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
     let (logical_width, logical_height) = match id {
         PanelId::Evidence => (1400, 820),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
-        PanelId::Bpm => (280, 180),
+        PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
     };
     let width = scale_logical(logical_width, monitor.dpi).min(monitor.work_area.width);

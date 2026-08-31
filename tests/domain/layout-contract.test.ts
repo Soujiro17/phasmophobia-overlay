@@ -55,7 +55,7 @@ describe("full-screen panel layout contract", () => {
       width: 300,
       height: 240,
     });
-    expect(layout.panels.bpm.bounds).toEqual({ x: 24, y: 836, width: 280, height: 180 });
+    expect(layout.panels.bpm.bounds).toEqual({ x: 24, y: 656, width: 500, height: 360 });
     expect(layout.panels.controls.bounds).toEqual({ x: 1576, y: 856, width: 320, height: 160 });
     expect(layout.schemaVersion).toBe(LAYOUT_SCHEMA_VERSION);
   });

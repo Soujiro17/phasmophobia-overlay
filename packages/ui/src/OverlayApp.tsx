@@ -23,6 +23,7 @@ import {
   type Ghost,
   type Map as DomainMap,
   type Locale,
+  type BpmMeasurement,
 } from "@phasmo/domain";
 import { type PhasmoDataProvider } from "@phasmo/data";
 import { type OfflineMapService } from "@phasmo/maps";
@@ -298,6 +299,92 @@ function useBpmState(session: BpmAudioSession): AudioSessionSnapshot {
     };
   }, [session]);
   return state;
+}
+
+const BPM_CHART_WIDTH = 420;
+const BPM_CHART_HEIGHT = 150;
+const BPM_CHART_PADDING = { top: 12, right: 12, bottom: 18, left: 34 };
+
+function BpmLineChart({ measurement, locale }: { measurement: BpmMeasurement; locale: Locale }) {
+  const plot = useMemo(() => {
+    const values: number[] = [];
+    for (let index = 1; index < measurement.timestamps.length; index += 1) {
+      const interval = measurement.timestamps[index]! - measurement.timestamps[index - 1]!;
+      if (interval > 0 && Number.isFinite(interval)) {
+        const bpm = 60_000 / interval;
+        if (Number.isFinite(bpm) && bpm >= 0) values.push(bpm);
+      }
+    }
+
+    if (values.length === 0)
+      return { values, points: "", coordinates: [] as Array<[number, number]>, min: 0, max: 0 };
+
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values);
+    const valueRange = Math.max(10, maxValue - minValue);
+    const min = Math.max(0, minValue - valueRange * 0.15);
+    const max = maxValue + valueRange * 0.15;
+    const plotWidth = BPM_CHART_WIDTH - BPM_CHART_PADDING.left - BPM_CHART_PADDING.right;
+    const plotHeight = BPM_CHART_HEIGHT - BPM_CHART_PADDING.top - BPM_CHART_PADDING.bottom;
+    const coordinates = values.map((value, index) => {
+      const x =
+        BPM_CHART_PADDING.left +
+        (values.length === 1 ? plotWidth / 2 : (index / (values.length - 1)) * plotWidth);
+      const y = BPM_CHART_PADDING.top + ((max - value) / (max - min)) * plotHeight;
+      return [x, y] as [number, number];
+    });
+
+    return {
+      values,
+      points: coordinates.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" "),
+      coordinates,
+      min,
+      max,
+    };
+  }, [measurement.timestamps]);
+
+  const chartLabel = locale === "es" ? "Variación de BPM" : "BPM variation";
+  const plotHeight = BPM_CHART_HEIGHT - BPM_CHART_PADDING.top - BPM_CHART_PADDING.bottom;
+  const plotWidth = BPM_CHART_WIDTH - BPM_CHART_PADDING.left - BPM_CHART_PADDING.right;
+
+  return (
+    <figure className="bpm-chart" aria-label={chartLabel}>
+      <svg viewBox={`0 0 ${BPM_CHART_WIDTH} ${BPM_CHART_HEIGHT}`} role="img">
+        <title>{chartLabel}</title>
+        {[0, 0.5, 1].map((ratio) => {
+          const y = BPM_CHART_PADDING.top + ratio * plotHeight;
+          return (
+            <line
+              key={ratio}
+              className="bpm-chart-grid"
+              x1={BPM_CHART_PADDING.left}
+              x2={BPM_CHART_PADDING.left + plotWidth}
+              y1={y}
+              y2={y}
+            />
+          );
+        })}
+        <line
+          className="bpm-chart-axis"
+          x1={BPM_CHART_PADDING.left}
+          x2={BPM_CHART_PADDING.left}
+          y1={BPM_CHART_PADDING.top}
+          y2={BPM_CHART_PADDING.top + plotHeight}
+        />
+        <line
+          className="bpm-chart-axis"
+          x1={BPM_CHART_PADDING.left}
+          x2={BPM_CHART_PADDING.left + plotWidth}
+          y1={BPM_CHART_PADDING.top + plotHeight}
+          y2={BPM_CHART_PADDING.top + plotHeight}
+        />
+        {plot.points ? <polyline className="bpm-chart-line" points={plot.points} /> : null}
+        {plot.coordinates.map(([x, y], index) => (
+          <circle key={`${x}-${y}-${index}`} className="bpm-chart-point" cx={x} cy={y} r="3" />
+        ))}
+      </svg>
+    </figure>
+  );
 }
 
 function TimerCard({
@@ -1749,18 +1836,25 @@ function DistributedPanels({
             "bpm",
             panelTitle("bpm", "BPM and movement"),
             <div className="bpm-panel-content" aria-live="polite" aria-label={t("bpm.title")}>
-              <span>{t("bpm.title")}</span>
-              <strong className="bpm-value">
-                {bpmState.measurement.bpm === null
-                  ? "—"
-                  : formatDecimal(bpmState.measurement.bpm, locale)}
-              </strong>
-              <span>m/s</span>
-              <strong className="bpm-value">
-                {bpmState.measurement.metersPerSecond === null
-                  ? "—"
-                  : formatDecimal(bpmState.measurement.metersPerSecond, locale)}
-              </strong>
+              <div className="bpm-panel-metrics">
+                <div className="bpm-panel-metric">
+                  <span>{t("bpm.title")}</span>
+                  <strong className="bpm-value">
+                    {bpmState.measurement.bpm === null
+                      ? "—"
+                      : formatDecimal(bpmState.measurement.bpm, locale)}
+                  </strong>
+                </div>
+                <div className="bpm-panel-metric">
+                  <span>m/s</span>
+                  <strong className="bpm-value">
+                    {bpmState.measurement.metersPerSecond === null
+                      ? "—"
+                      : formatDecimal(bpmState.measurement.metersPerSecond, locale)}
+                  </strong>
+                </div>
+              </div>
+              <BpmLineChart measurement={bpmState.measurement} locale={locale} />
               <div className="bpm-panel-actions">
                 <button type="button" onClick={onBpmStart} disabled={bpmState.state === "running"}>
                   {t("bpm.start")}

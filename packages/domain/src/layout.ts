@@ -141,7 +141,7 @@ export const DEFAULT_PANEL_LOGICAL_SIZES: Readonly<
   "timer-hunt": { width: 300, height: 240 },
   "timer-incense": { width: 300, height: 240 },
   "timer-cooldown": { width: 300, height: 240 },
-  bpm: { width: 280, height: 180 },
+  bpm: { width: 500, height: 360 },
   controls: { width: 320, height: 160 },
 };
 
@@ -152,7 +152,7 @@ export const MIN_EXPANDED_LOGICAL_SIZES: Readonly<
   "timer-hunt": { width: 300, height: 240 },
   "timer-incense": { width: 300, height: 240 },
   "timer-cooldown": { width: 300, height: 240 },
-  bpm: { width: 280, height: 180 },
+  bpm: { width: 500, height: 360 },
   controls: { width: 320, height: 160 },
 };
 

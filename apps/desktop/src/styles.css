@@ -290,8 +290,57 @@ html[data-theme="light"] .empty-state {
   min-width: 0;
 }
 .bpm-panel-content {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bpm-panel-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.bpm-panel-metric {
+  display: flex;
+  min-width: 0;
   align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bpm-chart {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid #2b3942;
+  border-radius: 8px;
+  background: #10191e;
+}
+.bpm-chart svg {
+  display: block;
+  width: 100%;
+  height: 150px;
+}
+.bpm-chart-grid {
+  stroke: #2b3942;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.bpm-chart-axis {
+  stroke: #4b626c;
+  stroke-width: 1;
+}
+.bpm-chart-line {
+  fill: none;
+  stroke: #72e6ba;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+.bpm-chart-point {
+  fill: #72e6ba;
+  stroke: #0d1519;
+  stroke-width: 1.5;
 }
 .bpm-value {
   max-width: 100%;
@@ -299,7 +348,15 @@ html[data-theme="light"] .empty-state {
   font-variant-numeric: tabular-nums;
 }
 .bpm-panel-actions {
-  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  gap: 8px;
+}
+.bpm-panel-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
 }
 .controls-panel-content [role="status"] {
   overflow-wrap: anywhere;
