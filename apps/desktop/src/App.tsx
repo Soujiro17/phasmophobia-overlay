@@ -87,6 +87,10 @@ export function App() {
     () => (isTauriRuntime() ? createInteractionRescueSubscription() : undefined),
     [],
   );
+  const runtimeShortcutSubscription = useMemo(
+    () => (isTauriRuntime() ? createRuntimeShortcutSubscription() : undefined),
+    [],
+  );
   // Register configurable keys once from the hidden controller window; panel
   // renderers must not compete for the same native registration.
   const runtimeShortcuts = useMemo(() => {
@@ -110,33 +114,33 @@ export function App() {
     let active = true;
     let unsubscribe: (() => void) | undefined;
     const settings = new SettingsStore().load().settings.settings.hotkeys;
-    const handlers: Readonly<Record<ShortcutAction, () => void>> = {
+    const handlers = {
+      ...Object.fromEntries(shortcutActions.map((action) => [action, () => undefined])),
       "toggle-overlay": () => void windowController?.toggleOverlay(),
       "toggle-edit-mode": () =>
         void windowController?.setMode(windowController.getMode() === "edit" ? "gameplay" : "edit"),
-      "start-stop-hunt": () => {
-        const timer = services.timers.getTimer("hunt");
-        if (timer?.status === "running" || timer?.status === "paused") services.timers.stopHunt();
-        else services.timers.startHunt();
-      },
-      "start-incense": () => void services.timers.startIncense(),
-      "start-cooldown": () => void services.timers.startCooldown(),
-      "bpm-tap": () => {
-        try {
-          services.bpm.tap();
-        } catch {
-          // BPM panel presents source/session errors; a global key never crashes the shell.
-        }
-      },
-      "reset-bpm": () => void services.bpm.reset(),
-    };
+    } as Readonly<Record<ShortcutAction, () => void>>;
     const configured: Readonly<Record<ShortcutAction, string>> = {
       "toggle-overlay": settings.toggleOverlay,
       "toggle-edit-mode": settings.toggleInteraction,
-      "start-stop-hunt": settings.startStopHunt,
+      "hide-evidence": settings.hideEvidence,
+      "hide-timer-hunt": settings.hideTimerHunt,
+      "hide-timer-incense": settings.hideTimerIncense,
+      "hide-timer-cooldown": settings.hideTimerCooldown,
+      "hide-bpm": settings.hideBpm,
+      "hide-controls": settings.hideControls,
+      "start-hunt": settings.startHunt,
+      "stop-hunt": settings.stopHunt,
+      "reset-hunt": settings.resetHunt,
       "start-incense": settings.startIncense,
+      "stop-incense": settings.stopIncense,
+      "reset-incense": settings.resetIncense,
       "start-cooldown": settings.startCooldown,
+      "stop-cooldown": settings.stopCooldown,
+      "reset-cooldown": settings.resetCooldown,
+      "start-bpm": settings.startBpm,
       "bpm-tap": settings.bpmTap,
+      "stop-bpm": settings.stopBpm,
       "reset-bpm": settings.resetBpm,
     };
     void (async () => {
@@ -178,6 +182,7 @@ export function App() {
         candidateEngine,
         ...(windowController ? { windowPort: windowController } : {}),
         ...(interactionRescue ? { interactionRescue } : {}),
+        ...(runtimeShortcutSubscription ? { runtimeShortcut: runtimeShortcutSubscription } : {}),
         ...(isTauriRuntime()
           ? {
               interactionRescueStatus: () =>

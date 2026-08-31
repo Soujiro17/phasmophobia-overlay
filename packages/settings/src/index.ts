@@ -28,10 +28,24 @@ export type ReservedShortcut = (typeof RESERVED_SHORTCUTS)[number];
 const HOTKEY_ACTION_FIELDS = [
   "toggleOverlay",
   "toggleInteraction",
-  "startStopHunt",
+  "hideEvidence",
+  "hideTimerHunt",
+  "hideTimerIncense",
+  "hideTimerCooldown",
+  "hideBpm",
+  "hideControls",
+  "startHunt",
+  "stopHunt",
+  "resetHunt",
   "startIncense",
+  "stopIncense",
+  "resetIncense",
   "startCooldown",
+  "stopCooldown",
+  "resetCooldown",
+  "startBpm",
   "bpmTap",
+  "stopBpm",
   "resetBpm",
 ] as const satisfies readonly (keyof HotkeySettings)[];
 const objectRecord = (value: unknown): Record<string, unknown> | null =>
@@ -113,10 +127,24 @@ export const DEFAULT_SETTINGS: SettingsDocument = {
       toggleOverlay: "CTRL+SHIFT+O",
       // Ctrl+Shift+I is reserved for native interaction rescue.
       toggleInteraction: "CTRL+SHIFT+P",
-      startStopHunt: "F6",
+      hideEvidence: "CTRL+ALT+1",
+      hideTimerHunt: "CTRL+ALT+2",
+      hideTimerIncense: "CTRL+ALT+3",
+      hideTimerCooldown: "CTRL+ALT+4",
+      hideBpm: "CTRL+ALT+5",
+      hideControls: "CTRL+ALT+6",
+      startHunt: "F6",
+      stopHunt: "SHIFT+F6",
+      resetHunt: "CTRL+F6",
       startIncense: "F7",
+      stopIncense: "SHIFT+F7",
+      resetIncense: "CTRL+F7",
       startCooldown: "F8",
+      stopCooldown: "SHIFT+F8",
+      resetCooldown: "CTRL+F8",
+      startBpm: "F10",
       bpmTap: "F9",
+      stopBpm: "SHIFT+F9",
       resetBpm: "CTRL+F9",
     },
     audio: { volume: 1, footsteps: "wood", muted: false, timerAudio: true },
@@ -180,7 +208,8 @@ function repairHotkeySettings(
   // Keep every explicit, unique, non-reserved binding first. This prevents a
   // repaired field from stealing a valid binding owned by another action.
   for (const action of HOTKEY_ACTION_FIELDS) {
-    const explicit = normalizeShortcut(source[action]);
+    const legacyValue = action === "startHunt" ? source.startStopHunt : undefined;
+    const explicit = normalizeShortcut(source[action] ?? legacyValue);
     if (explicit && !occupied.has(explicit)) {
       occupied.add(explicit);
       hotkeys[action] = explicit;

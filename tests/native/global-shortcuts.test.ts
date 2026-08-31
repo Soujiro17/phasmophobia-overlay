@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  DEFAULT_SHORTCUTS,
   GlobalShortcutService,
   INTERACTION_RESCUE_EVENT,
   INTERACTION_RESCUE_SHORTCUT,
   migrateShortcutBindings,
   ShortcutNotRegisteredError,
   ShortcutValidationError,
+  shortcutActions,
   type ShortcutBackend,
   type ShortcutBindingStore,
 } from "../../apps/desktop/src/native/shortcuts";
@@ -30,6 +32,17 @@ function mockBackend() {
 }
 
 describe("global shortcut service seam", () => {
+  it("defines a unique configurable action for every panel and control operation", () => {
+    expect(shortcutActions).toHaveLength(21);
+    expect(new Set(shortcutActions).size).toBe(shortcutActions.length);
+    expect(new Set(Object.values(DEFAULT_SHORTCUTS)).size).toBe(shortcutActions.length);
+    expect(shortcutActions).toContain("hide-evidence");
+    expect(shortcutActions).toContain("start-hunt");
+    expect(shortcutActions).toContain("reset-cooldown");
+    expect(shortcutActions).toContain("start-bpm");
+    expect(shortcutActions).toContain("stop-bpm");
+  });
+
   it("keeps the native rescue binding scoped and discoverable", () => {
     expect(INTERACTION_RESCUE_SHORTCUT).toBe("CTRL+SHIFT+I");
     expect(INTERACTION_RESCUE_EVENT).toBe("overlay-interaction-rescue");

@@ -1,14 +1,10 @@
-export const shortcutActions = [
-  "toggle-overlay",
-  "toggle-edit-mode",
-  "start-stop-hunt",
-  "start-incense",
-  "start-cooldown",
-  "bpm-tap",
-  "reset-bpm",
-] as const;
+import { hotkeyActions, type HotkeyAction } from "@phasmo/domain";
+
+export const shortcutActions = hotkeyActions;
+export type ShortcutAction = HotkeyAction;
 
 export const LEGACY_TOGGLE_INTERACTION_ACTION = "toggle-interaction" as const;
+export const LEGACY_START_STOP_HUNT_ACTION = "start-stop-hunt" as const;
 export const INTERACTION_RESCUE_SHORTCUT = "CTRL+SHIFT+I" as const;
 export const DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT = "CTRL+SHIFT+P" as const;
 export const INTERACTION_RESCUE_EVENT = "overlay-interaction-rescue" as const;
@@ -18,8 +14,9 @@ export const runtimeShortcutCommands = {
   unregister: "shortcut_unregister",
 } as const;
 
-export type ShortcutAction = (typeof shortcutActions)[number];
-export type LegacyShortcutAction = typeof LEGACY_TOGGLE_INTERACTION_ACTION;
+export type LegacyShortcutAction =
+  | typeof LEGACY_TOGGLE_INTERACTION_ACTION
+  | typeof LEGACY_START_STOP_HUNT_ACTION;
 export type ShortcutActionInput = ShortcutAction | LegacyShortcutAction;
 export type ShortcutHandler = () => void | Promise<void>;
 export type ShortcutBinding = Readonly<{
@@ -30,10 +27,24 @@ export type ShortcutBinding = Readonly<{
 export const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutAction, string>> = {
   "toggle-overlay": "CTRL+SHIFT+O",
   "toggle-edit-mode": DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT,
-  "start-stop-hunt": "F6",
+  "hide-evidence": "CTRL+ALT+1",
+  "hide-timer-hunt": "CTRL+ALT+2",
+  "hide-timer-incense": "CTRL+ALT+3",
+  "hide-timer-cooldown": "CTRL+ALT+4",
+  "hide-bpm": "CTRL+ALT+5",
+  "hide-controls": "CTRL+ALT+6",
+  "start-hunt": "F6",
+  "stop-hunt": "SHIFT+F6",
+  "reset-hunt": "CTRL+F6",
   "start-incense": "F7",
+  "stop-incense": "SHIFT+F7",
+  "reset-incense": "CTRL+F7",
   "start-cooldown": "F8",
+  "stop-cooldown": "SHIFT+F8",
+  "reset-cooldown": "CTRL+F8",
+  "start-bpm": "F10",
   "bpm-tap": "F9",
+  "stop-bpm": "SHIFT+F9",
   "reset-bpm": "CTRL+F9",
 };
 
@@ -129,6 +140,7 @@ export function normalizeShortcut(shortcut: string): string {
 
 export function normalizeShortcutAction(action: ShortcutActionInput): ShortcutAction {
   if (action === LEGACY_TOGGLE_INTERACTION_ACTION) return "toggle-edit-mode";
+  if (action === LEGACY_START_STOP_HUNT_ACTION) return "start-hunt";
   if ((shortcutActions as readonly string[]).includes(action)) return action;
   throw new ShortcutValidationError(`Unknown shortcut action: ${String(action)}`);
 }

@@ -19,6 +19,7 @@ import {
   type MonitorContext,
   type OverlayMode,
   type PanelId,
+  type HotkeyAction,
   type Evidence,
   type Ghost,
   type Map as DomainMap,
@@ -109,6 +110,9 @@ export type OverlayPanelState = Readonly<{
 
 export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
 export type InteractionRescueStatusCheck = () => Promise<void>;
+export type RuntimeShortcutSubscription = (
+  handler: (action: HotkeyAction) => void,
+) => Promise<() => void>;
 
 export interface LayoutPosition {
   x: number;
@@ -130,6 +134,7 @@ export interface OverlayServices {
   windowPort?: OverlayWindowPort;
   interactionRescue?: InteractionRescueSubscription;
   interactionRescueStatus?: InteractionRescueStatusCheck;
+  runtimeShortcut?: RuntimeShortcutSubscription;
   layout?: LayoutPersistence;
   settings?: SettingsStore;
   /** Optional injectable player; production falls back to synthesized Web Audio. */
@@ -217,6 +222,15 @@ const distributedPanelDefaults: DistributedPanelStates = {
   "timer-cooldown": { visible: true, collapsed: false },
   bpm: { visible: true, collapsed: false },
   controls: { visible: true, collapsed: false },
+};
+
+const panelHideShortcutActions: Readonly<Record<PanelId, HotkeyAction>> = {
+  evidence: "hide-evidence",
+  "timer-hunt": "hide-timer-hunt",
+  "timer-incense": "hide-timer-incense",
+  "timer-cooldown": "hide-timer-cooldown",
+  bpm: "hide-bpm",
+  controls: "hide-controls",
 };
 
 const timerPanelDefinitions = [
@@ -1250,6 +1264,102 @@ function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
   );
 }
 
+const shortcutKeyAliases: Readonly<Record<string, string>> = {
+  " ": "SPACE",
+  Escape: "ESC",
+  ArrowUp: "UP",
+  ArrowDown: "DOWN",
+  ArrowLeft: "LEFT",
+  ArrowRight: "RIGHT",
+  PageUp: "PAGEUP",
+  PageDown: "PAGEDOWN",
+  Backspace: "BACKSPACE",
+  Delete: "DELETE",
+  Insert: "INSERT",
+  Home: "HOME",
+  End: "END",
+  Tab: "TAB",
+  Enter: "ENTER",
+};
+
+function shortcutKey(event: React.KeyboardEvent<HTMLInputElement>): string | null {
+  const key = shortcutKeyAliases[event.key] ?? event.key.toUpperCase();
+  if (["CONTROL", "SHIFT", "ALT", "META"].includes(key)) return null;
+  const modifiers = [
+    event.ctrlKey ? "CTRL" : null,
+    event.altKey ? "ALT" : null,
+    event.shiftKey ? "SHIFT" : null,
+    event.metaKey ? "SUPER" : null,
+  ].filter((modifier): modifier is string => modifier !== null);
+  return [...modifiers, key].join("+");
+}
+
+const hotkeyFields = [
+  ["toggleOverlay", "settings.toggleOverlay"],
+  ["toggleInteraction", "settings.toggleInteraction"],
+  ["hideEvidence", "settings.hideEvidence"],
+  ["hideTimerHunt", "settings.hideTimerHunt"],
+  ["hideTimerIncense", "settings.hideTimerIncense"],
+  ["hideTimerCooldown", "settings.hideTimerCooldown"],
+  ["hideBpm", "settings.hideBpm"],
+  ["hideControls", "settings.hideControls"],
+  ["startHunt", "settings.startHunt"],
+  ["stopHunt", "settings.stopHunt"],
+  ["resetHunt", "settings.resetHunt"],
+  ["startIncense", "settings.startIncense"],
+  ["stopIncense", "settings.stopIncense"],
+  ["resetIncense", "settings.resetIncense"],
+  ["startCooldown", "settings.startCooldown"],
+  ["stopCooldown", "settings.stopCooldown"],
+  ["resetCooldown", "settings.resetCooldown"],
+  ["startBpm", "settings.startBpm"],
+  ["bpmTap", "settings.bpmTap"],
+  ["stopBpm", "settings.stopBpm"],
+  ["resetBpm", "settings.resetBpm"],
+] as const;
+
+function HotkeyFields({
+  document,
+  onChange,
+}: {
+  document: SettingsDocument;
+  onChange: (next: SettingsDocument) => void;
+}) {
+  const t = createTranslator(document.settings.locale);
+  return (
+    <fieldset className="hotkey-fields">
+      <legend>{t("settings.hotkeys")}</legend>
+      {hotkeyFields.map(([key, translationKey]) => (
+        <label key={key}>
+          {t(translationKey)}
+          <input
+            value={document.settings.hotkeys[key]}
+            aria-label={t(translationKey)}
+            onKeyDown={(event) => {
+              const shortcut = shortcutKey(event);
+              if (!shortcut) return;
+              event.preventDefault();
+              onChange({
+                ...document,
+                settings: { ...document.settings, hotkeys: { ...document.settings.hotkeys, [key]: shortcut } },
+              });
+            }}
+            onChange={(event) =>
+              onChange({
+                ...document,
+                settings: {
+                  ...document.settings,
+                  hotkeys: { ...document.settings.hotkeys, [key]: event.target.value },
+                },
+              })
+            }
+          />
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function SettingsPanel({
   document,
   onChange,
@@ -1269,15 +1379,6 @@ function SettingsPanel({
   const t = createTranslator(locale);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [manualBpm, setManualBpm] = useState(() => Math.round((previewSpeed / 1.7) * 120));
-  const hotkeyFields = [
-    ["toggleOverlay", "settings.toggleOverlay"],
-    ["toggleInteraction", "settings.toggleInteraction"],
-    ["startStopHunt", "settings.startStopHunt"],
-    ["startIncense", "settings.startIncense"],
-    ["startCooldown", "settings.startCooldown"],
-    ["bpmTap", "settings.bpmTap"],
-    ["resetBpm", "settings.resetBpm"],
-  ] as const;
   const update = (patch: Partial<SettingsDocument["settings"]>) =>
     onChange({ ...document, settings: { ...document.settings, ...patch } });
   const updateAccessibility = (patch: Partial<AccessibilitySettings>) =>
@@ -1559,21 +1660,7 @@ function SettingsPanel({
             <option value="borderless">{t("settings.borderless")}</option>
           </select>
         </label>
-        <fieldset className="hotkey-fields">
-          <legend>{t("settings.hotkeys")}</legend>
-          {hotkeyFields.map(([key, translationKey]) => (
-            <label key={key}>
-              {t(translationKey)}
-              <input
-                value={document.settings.hotkeys[key]}
-                aria-label={t(translationKey)}
-                onChange={(event) =>
-                  update({ hotkeys: { ...document.settings.hotkeys, [key]: event.target.value } })
-                }
-              />
-            </label>
-          ))}
-        </fieldset>
+        <HotkeyFields document={document} onChange={onChange} />
       </div>
       <div className="settings-danger-zone">
         <p>{t("settings.resetDescription")}</p>
@@ -1685,6 +1772,7 @@ function DistributedPanels({
   selectedGhostId,
   timerState,
   bpmState,
+  settingsDocument,
   panelStates,
   mode,
   interactionMessage,
@@ -1709,6 +1797,7 @@ function DistributedPanels({
   onResize,
   onReset,
   onResetSettings,
+  onSettingsChange,
   onRescue,
 }: {
   activePanel?: PanelId | undefined;
@@ -1722,6 +1811,7 @@ function DistributedPanels({
   selectedGhostId: string | null;
   timerState: TimerEngineSnapshot;
   bpmState: AudioSessionSnapshot;
+  settingsDocument: SettingsDocument;
   panelStates: DistributedPanelStates;
   mode: OverlayMode;
   interactionMessage: string;
@@ -1746,6 +1836,7 @@ function DistributedPanels({
   onResize: (id: PanelId, delta: number) => void;
   onReset: () => void;
   onResetSettings: () => void;
+  onSettingsChange: (next: SettingsDocument) => void;
   onRescue: () => void;
 }) {
   const t = createTranslator(locale);
@@ -1910,6 +2001,10 @@ function DistributedPanels({
                   {t("controls.resetLayout")}
                 </button>
               </div>
+              <details className="controls-hotkeys">
+                <summary>{t("settings.hotkeys")}</summary>
+                <HotkeyFields document={settingsDocument} onChange={onSettingsChange} />
+              </details>
             </div>,
           )
         : null}
@@ -2377,6 +2472,9 @@ export function OverlayApp({
         setError(reason instanceof Error ? reason.message : "BPM could not stop"),
       );
   }, [services.bpm]);
+  const resetBpm = useCallback(() => {
+    services.bpm.reset();
+  }, [services.bpm]);
   const dragStart = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
@@ -2635,6 +2733,77 @@ export function OverlayApp({
     },
     [panelError, persistPanelLayout, services.windowPort],
   );
+  useEffect(() => {
+    const subscribe = services.runtimeShortcut;
+    if (!panelId || !subscribe) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const onShortcut = (action: HotkeyAction) => {
+      if (!active) return;
+      if (action === panelHideShortcutActions[panelId]) {
+        panelVisibility(panelId, false);
+        return;
+      }
+      if (panelId === "bpm") {
+        if (action === "start-bpm") startBpm();
+        else if (action === "bpm-tap") tapBpm();
+        else if (action === "stop-bpm") stopBpm();
+        else if (action === "reset-bpm") resetBpm();
+        return;
+      }
+      const timerKind =
+        panelId === "timer-hunt"
+          ? "hunt"
+          : panelId === "timer-incense"
+            ? "incense"
+            : panelId === "timer-cooldown"
+              ? "cooldown"
+              : null;
+      if (!timerKind) return;
+      if (
+        (timerKind === "hunt" && action === "start-hunt") ||
+        (timerKind === "incense" && action === "start-incense") ||
+        (timerKind === "cooldown" && action === "start-cooldown")
+      ) {
+        startTimer(timerKind);
+      } else if (
+        (timerKind === "hunt" && action === "stop-hunt") ||
+        (timerKind === "incense" && action === "stop-incense") ||
+        (timerKind === "cooldown" && action === "stop-cooldown")
+      ) {
+        stopTimer(timerKind);
+      } else if (
+        (timerKind === "hunt" && action === "reset-hunt") ||
+        (timerKind === "incense" && action === "reset-incense") ||
+        (timerKind === "cooldown" && action === "reset-cooldown")
+      ) {
+        resetTimer(timerKind);
+      }
+    };
+    void subscribe(onShortcut)
+      .then((cleanup) => {
+        if (active) unsubscribe = cleanup;
+        else cleanup();
+      })
+      .catch((reason: unknown) => {
+        if (active) setPanelActionError(`Runtime hotkeys unavailable: ${String(reason)}`);
+      });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [
+    panelId,
+    panelVisibility,
+    resetBpm,
+    resetTimer,
+    services.runtimeShortcut,
+    startBpm,
+    startTimer,
+    stopBpm,
+    stopTimer,
+    tapBpm,
+  ]);
   const panelRescue = useCallback(() => {
     void (async () => {
       try {
@@ -2895,6 +3064,7 @@ export function OverlayApp({
               selectedGhostId={selectedGhostId}
               timerState={timerState}
               bpmState={bpmState}
+              settingsDocument={settingsDocument}
               panelStates={panelStates}
               mode={panelMode}
               interactionMessage={
@@ -2923,6 +3093,7 @@ export function OverlayApp({
               onResizeStart={panelResizeStart}
               onResize={panelResize}
               onReset={reset}
+              onSettingsChange={persistSettings}
               onResetSettings={() => {
                 void (async () => {
                   try {

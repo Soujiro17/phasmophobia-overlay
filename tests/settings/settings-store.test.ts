@@ -133,11 +133,11 @@ describe("S10 versioned settings store", () => {
         hotkeys: {
           ...DEFAULT_SETTINGS.settings.hotkeys,
           toggleInteraction: "ctrl+shift+i",
-          startStopHunt: "CTRL+SHIFT+P",
+          startHunt: "CTRL+SHIFT+P",
         },
       },
     });
-    expect(migrated.settings.settings.hotkeys.startStopHunt).toBe("CTRL+SHIFT+P");
+    expect(migrated.settings.settings.hotkeys.startHunt).toBe("CTRL+SHIFT+P");
     expect(migrated.settings.settings.hotkeys.toggleInteraction).not.toBe("CTRL+SHIFT+I");
     expect(migrated.settings.settings.hotkeys.toggleInteraction).not.toBe("CTRL+SHIFT+P");
   });

@@ -34,6 +34,7 @@ export {
   timerSchema,
   timerStatusSchema,
   hotkeyActionSchema,
+  hotkeyActions,
   hotkeySettingsSchema,
 } from "./schemas.ts";
 

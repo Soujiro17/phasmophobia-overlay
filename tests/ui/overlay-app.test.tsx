@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -15,6 +15,7 @@ import { OfflineMapService } from "@phasmo/maps";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
+import type { HotkeyAction } from "@phasmo/domain";
 import {
   OverlayApp,
   resolveEscapeAction,
@@ -471,6 +472,18 @@ describe("S8 investigation renderer", () => {
     expect(screen.getByText("Espíritu")).toBeVisible();
   });
 
+  it("exposes configurable global hotkeys and captures combinations from the keyboard", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp services={await services()} />);
+    await screen.findByRole("heading", { name: "Candidates" });
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+
+    const startHunt = screen.getByRole("textbox", { name: "Start hunt timer" });
+    expect(startHunt).toHaveValue("F6");
+    fireEvent.keyDown(startHunt, { key: "F1", ctrlKey: true, altKey: true });
+    expect(startHunt).toHaveValue("CTRL+ALT+F1");
+  });
+
   it("keeps interactive seams keyboard and screen-reader discoverable", async () => {
     const user = userEvent.setup();
     render(<OverlayApp services={await services()} />);
@@ -545,6 +558,41 @@ describe("S8 investigation renderer", () => {
     await user.click(screen.getByRole("button", { name: "Show Hunt timer panel" }));
     expect(setPanelVisible).toHaveBeenLastCalledWith("timer-hunt", true);
     expect(screen.getByRole("region", { name: "Hunt timer" })).toBeVisible();
+  });
+
+  it("exposes hotkey settings from the controls panel", async () => {
+    const user = userEvent.setup();
+    render(<OverlayApp initialViewMode="panels" services={await services()} />);
+    const controls = await screen.findByRole("region", { name: "Controls" });
+    await user.click(within(controls).getByText("Hotkeys", { selector: "summary" }));
+    const huntShortcut = within(controls).getByRole("textbox", { name: "Start hunt timer" });
+    expect(huntShortcut).toHaveValue("F6");
+    fireEvent.keyDown(huntShortcut, { key: "F1", ctrlKey: true, altKey: true });
+    expect(huntShortcut).toHaveValue("CTRL+ALT+F1");
+  });
+
+  it("routes runtime shortcuts to the active timer panel", async () => {
+    let shortcutHandler: ((action: HotkeyAction) => void) | undefined;
+    const runtimeShortcut = vi.fn(async (handler: (action: HotkeyAction) => void) => {
+      shortcutHandler = handler;
+      return () => undefined;
+    });
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        panelId="timer-hunt"
+        services={{ ...(await services()), runtimeShortcut }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Hunt timer" });
+    await waitFor(() => expect(runtimeShortcut).toHaveBeenCalledOnce());
+
+    await act(async () => shortcutHandler?.("start-hunt"));
+    expect(screen.getByText("running")).toBeVisible();
+    await act(async () => shortcutHandler?.("stop-hunt"));
+    expect(screen.getByText("idle")).toBeVisible();
+    await act(async () => shortcutHandler?.("reset-hunt"));
+    expect(screen.getByText("idle")).toBeVisible();
   });
 
   it("uses native panel controller calls for mode, focus, and drag", async () => {

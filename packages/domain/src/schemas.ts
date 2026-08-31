@@ -247,24 +247,53 @@ export const overlaySettingsSchema = z
   .strict();
 export type OverlaySettings = z.infer<typeof overlaySettingsSchema>;
 
-export const hotkeyActionSchema = z.enum([
+export const hotkeyActions = [
   "toggle-overlay",
-  "toggle-interaction",
-  "start-stop-hunt",
+  "toggle-edit-mode",
+  "hide-evidence",
+  "hide-timer-hunt",
+  "hide-timer-incense",
+  "hide-timer-cooldown",
+  "hide-bpm",
+  "hide-controls",
+  "start-hunt",
+  "stop-hunt",
+  "reset-hunt",
   "start-incense",
+  "stop-incense",
+  "reset-incense",
   "start-cooldown",
+  "stop-cooldown",
+  "reset-cooldown",
+  "start-bpm",
   "bpm-tap",
+  "stop-bpm",
   "reset-bpm",
-]);
+] as const;
+export const hotkeyActionSchema = z.enum(hotkeyActions);
 export type HotkeyAction = z.infer<typeof hotkeyActionSchema>;
 export const hotkeySettingsSchema = z
   .object({
     toggleOverlay: id,
     toggleInteraction: id,
-    startStopHunt: id,
+    hideEvidence: id,
+    hideTimerHunt: id,
+    hideTimerIncense: id,
+    hideTimerCooldown: id,
+    hideBpm: id,
+    hideControls: id,
+    startHunt: id,
+    stopHunt: id,
+    resetHunt: id,
     startIncense: id,
+    stopIncense: id,
+    resetIncense: id,
     startCooldown: id,
+    stopCooldown: id,
+    resetCooldown: id,
+    startBpm: id,
     bpmTap: id,
+    stopBpm: id,
     resetBpm: id,
   })
   .strict()
