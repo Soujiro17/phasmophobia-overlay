@@ -903,6 +903,7 @@ const GhostCard = memo(
                       <button
                         key={`${item.label}-${item.value}`}
                         type="button"
+                        className="ghost-footstep-button"
                         title={`${item.value.toFixed(2)} m/s`}
                         aria-label={
                           item.value === ghost.speed.base
@@ -916,6 +917,13 @@ const GhostCard = memo(
                           })
                         }
                       >
+                        <img
+                          className="audio-icon"
+                          src={iconAssets.audio}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                        />
                         {item.value.toFixed(2)} m/s
                       </button>
                     ))}
@@ -939,9 +947,12 @@ const GhostCard = memo(
         {infoVisible ? (
           <div className="ghost-card__info" data-details-expanded={expanded ? "true" : "false"}>
             <div className="ghost-info-heading">
-              <span className="ghost-info-heading__icon" aria-hidden="true">
-                👻
-              </span>
+              <img
+                className="ghost-info-heading__icon"
+                src={iconAssets.ghost}
+                alt=""
+                aria-hidden="true"
+              />
               <h4>{locale === "es" ? "Comportamiento" : "Behavior"}</h4>
             </div>
             <div className="ghost-details">
@@ -1005,10 +1016,18 @@ const GhostCard = memo(
                       <button
                         key={speed}
                         type="button"
+                        className="ghost-footstep-button"
                         onClick={() =>
                           onPreviewFootsteps({ ...ghost, speed: { ...ghost.speed, base: speed } })
                         }
                       >
+                        <img
+                          className="audio-icon"
+                          src={iconAssets.audio}
+                          alt=""
+                          aria-hidden="true"
+                          loading="lazy"
+                        />
                         {speed.toFixed(2)} m/s
                       </button>
                     ))}

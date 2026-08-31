@@ -420,6 +420,14 @@ describe("S8 investigation renderer", () => {
 
     const spiritCard = screen.getByRole("article", { name: "Spirit ghost card" });
     expect(spiritCard.querySelectorAll(".ghost-evidence-icon")).toHaveLength(3);
+    expect(spiritCard.querySelector(".ghost-info-heading__icon")).toHaveAttribute(
+      "src",
+      expect.stringContaining("fantasma.png"),
+    );
+    expect(spiritCard.querySelector(".ghost-footstep-button .audio-icon")).toHaveAttribute(
+      "src",
+      expect.stringContaining("audio.png"),
+    );
 
     await user.click(screen.getByRole("button", { name: "Hear Spirit footsteps" }));
     await waitFor(() => expect(output.playCount).toBe(1));

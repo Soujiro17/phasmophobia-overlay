@@ -673,14 +673,21 @@ h4 {
   text-align: left;
   width: 100%;
   padding: 11px;
+  background: #19242bcc;
+  border-color: #344852;
+}
+.evidence-button:hover:not(:disabled) {
+  background: #263842;
+  border-color: #72e6ba;
+  transform: translateY(-1px);
 }
 .evidence-button.evidence-confirmed {
-  border-color: #72e6ba;
-  background: #153c34;
+  border-color: #72e6ba99;
+  background: #153c34cc;
 }
 .evidence-button.evidence-rejected {
-  border-color: #ec7b83;
-  background: #3a1d25;
+  border-color: #ec7b8399;
+  background: #3a1d25cc;
 }
 .evidence-icon {
   display: grid;
@@ -692,7 +699,7 @@ h4 {
   height: 29px;
   flex: 0 0 29px;
   overflow: hidden;
-  background: #2a3941;
+  background: transparent;
   font-weight: 900;
 }
 .evidence-icon img,
@@ -941,6 +948,8 @@ select {
   place-items: center;
   width: 42px;
   height: 42px;
+  object-fit: contain;
+  padding: 4px;
   border: 2px solid #a99ad1;
   border-radius: 50%;
   color: #a99ad1;
@@ -998,6 +1007,12 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+.audio-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  object-fit: contain;
 }
 .ghost-evidence {
   display: block;
