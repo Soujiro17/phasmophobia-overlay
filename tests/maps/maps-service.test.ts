@@ -1,7 +1,4 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LocalDataProvider, type ContentSnapshot } from "@phasmo/data";
 import { mapMarkerSchema, type Map as DomainMap, type MapMarker } from "@phasmo/domain";
 import {
   DEFAULT_ZOOM,
@@ -15,18 +12,12 @@ import {
   serializeMapState,
   type MapDataProvider,
 } from "@phasmo/maps";
+import mapsCatalog from "../../content/source/maps.json";
+import assetManifest from "../../assets-manifest.json";
 
-const snapshotJson = readFileSync(
-  resolve(process.cwd(), "content/snapshots/normalized-content.json"),
-  "utf8",
-);
-const manifest = JSON.parse(
-  readFileSync(resolve(process.cwd(), "assets-manifest.json"), "utf8"),
-) as unknown;
-
-function fixtureSnapshot(): ContentSnapshot {
-  const snapshot = JSON.parse(snapshotJson) as ContentSnapshot;
-  const map = snapshot.maps[0]!;
+function fixtureMaps(): DomainMap[] {
+  const maps = structuredClone(mapsCatalog) as DomainMap[];
+  const map = maps[0]!;
   map.floors.push({
     id: "upper",
     name: { en: "Upper floor", es: "Planta superior" },
@@ -42,11 +33,12 @@ function fixtureSnapshot(): ContentSnapshot {
     y: 0.75,
     floorId: "upper",
   });
-  return snapshot;
+  return maps;
 }
 
-function service(snapshot: ContentSnapshot = fixtureSnapshot()): OfflineMapService {
-  return new OfflineMapService(new LocalDataProvider(snapshot), { assetManifest: manifest });
+function service(mapCatalog: DomainMap[] = fixtureMaps()): OfflineMapService {
+  const provider: MapDataProvider = { getMaps: async () => structuredClone(mapCatalog) };
+  return new OfflineMapService(provider, { assetManifest });
 }
 
 describe("S7 offline maps domain/service", () => {
@@ -190,23 +182,23 @@ describe("S7 offline maps domain/service", () => {
 
   it("[TR-400] reports malformed, missing, and invalid local assets", async () => {
     expect(
-      () => new OfflineMapService(LocalDataProvider.fromJson(snapshotJson), { assetManifest: {} }),
+      () => new OfflineMapService({ getMaps: async () => [] }, { assetManifest: {} }),
     ).toThrowError(expect.objectContaining({ code: "manifest-invalid" }));
-    const noAssets = new OfflineMapService(LocalDataProvider.fromJson(snapshotJson));
+    const noAssets = new OfflineMapService({ getMaps: async () => fixtureMaps() });
     await expect(noAssets.listMaps()).rejects.toMatchObject({ code: "asset-missing" });
-    const missing = structuredClone(manifest) as { assets: Array<Record<string, unknown>> };
+    const missing = structuredClone(assetManifest) as { assets: Array<Record<string, unknown>> };
     missing.assets = missing.assets.filter((asset) => asset.id !== "map-training-ground");
     await expect(
-      new OfflineMapService(LocalDataProvider.fromJson(snapshotJson), {
+      new OfflineMapService({ getMaps: async () => fixtureMaps() }, {
         assetManifest: missing,
       }).listMaps(),
     ).rejects.toMatchObject({
       code: "asset-missing",
     });
-    const wrongType = structuredClone(manifest) as { assets: Array<Record<string, unknown>> };
+    const wrongType = structuredClone(assetManifest) as { assets: Array<Record<string, unknown>> };
     wrongType.assets.find((asset) => asset.id === "map-training-ground")!.type = "icon";
     await expect(
-      new OfflineMapService(LocalDataProvider.fromJson(snapshotJson), {
+      new OfflineMapService({ getMaps: async () => fixtureMaps() }, {
         assetManifest: wrongType,
       }).listMaps(),
     ).rejects.toMatchObject({
@@ -228,11 +220,11 @@ describe("S7 offline maps domain/service", () => {
         },
       };
       await expect(
-        new OfflineMapService(unavailable, { assetManifest: manifest }).listMaps(),
+        new OfflineMapService(unavailable, { assetManifest }).listMaps(),
       ).rejects.toMatchObject({ code: "data-unavailable" });
       const corrupt: MapDataProvider = { getMaps: async () => [null as unknown as DomainMap] };
       await expect(
-        new OfflineMapService(corrupt, { assetManifest: manifest }).listMaps(),
+        new OfflineMapService(corrupt, { assetManifest }).listMaps(),
       ).rejects.toMatchObject({ code: "map-invalid" });
       expect(networkCalls).toBe(0);
     } finally {

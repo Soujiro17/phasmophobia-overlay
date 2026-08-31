@@ -1,0 +1,438 @@
+{
+  "schemaVersion": 1,
+  "source": "content/source/ghosts.json",
+  "references": 42,
+  "assets": [
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/aswang-test-1.webp",
+      "localPath": "../../assets/ghosts/aswang/tests/aswang-test-1.webp",
+      "ghostIds": [
+        "aswang"
+      ],
+      "references": [
+        "$.ghosts[0].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "f68227882260e887170f83cfd0f95743b8989da1215a1c6a4529f8c8677ea768",
+      "sizeBytes": 1354914
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/aswang-test-2.webp",
+      "localPath": "../../assets/ghosts/aswang/tests/aswang-test-2.webp",
+      "ghostIds": [
+        "aswang"
+      ],
+      "references": [
+        "$.ghosts[0].wiki.confirmation_tests[1].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "f854aef81b574b80b22283f4c6973038ff62d7266e013ad9163a66705b5b58a3",
+      "sizeBytes": 4936958
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/banshee_scream_new_1.mp3",
+      "localPath": "../../assets/ghosts/banshee/audio/banshee_scream_new_1.mp3",
+      "ghostIds": [
+        "banshee"
+      ],
+      "references": [
+        "$.ghosts[1].wiki.tells[1].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "cf439a7f412b8bfeecdf9a03542f761ca0b3e95b71bbf242dc049fd285b3b1aa",
+      "sizeBytes": 21690
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/banshee_scream_new_2.mp3",
+      "localPath": "../../assets/ghosts/banshee/audio/banshee_scream_new_2.mp3",
+      "ghostIds": [
+        "banshee"
+      ],
+      "references": [
+        "$.ghosts[1].wiki.tells[1].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "6f6eff9c74b3701048af36b9b92c79edeb7cd44ce392bacb341303a65b6632e3",
+      "sizeBytes": 37722
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/banshee_scream_new_3.mp3",
+      "localPath": "../../assets/ghosts/banshee/audio/banshee_scream_new_3.mp3",
+      "ghostIds": [
+        "banshee"
+      ],
+      "references": [
+        "$.ghosts[1].wiki.tells[1].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "f47c87cf470939072589879c7036921ea0f95a4679f353228bb715df8cb1a39a",
+      "sizeBytes": 43290
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/banshee_scream_new_4.mp3",
+      "localPath": "../../assets/ghosts/banshee/audio/banshee_scream_new_4.mp3",
+      "ghostIds": [
+        "banshee"
+      ],
+      "references": [
+        "$.ghosts[1].wiki.tells[1].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "6051e935a601260cbf121cd56d22090a47dc40c43c634137c908f0eb07a8dfdc",
+      "sizeBytes": 12090
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/deogen_breathing.mp3",
+      "localPath": "../../assets/ghosts/deogen/audio/deogen_breathing.mp3",
+      "ghostIds": [
+        "deogen"
+      ],
+      "references": [
+        "$.ghosts[5].wiki.tells[0].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "d6a1fb1a03fd8c0c94ad911ce3e431ca43ea33eb48ab51075ea83293b2ada5d7",
+      "sizeBytes": 81615
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/gallu-test-1.webp",
+      "localPath": "../../assets/ghosts/gallu/tests/gallu-test-1.webp",
+      "ghostIds": [
+        "gallu"
+      ],
+      "references": [
+        "$.ghosts[6].wiki.confirmation_tests[2].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "2f7cc0c4a0dec34a182d7a4637a4b710b988b6f874fe052cae686dd8d7e5711d",
+      "sizeBytes": 4457388
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/hantu-test-1.webp",
+      "localPath": "../../assets/ghosts/hantu/tests/hantu-test-1.webp",
+      "ghostIds": [
+        "hantu"
+      ],
+      "references": [
+        "$.ghosts[8].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "d86e93ffeee04f3e9ef4abe5ff22b7b594fbe5eafdcf6c24f2496d91e5a82c89",
+      "sizeBytes": 1653744
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/obake-test-1.webp",
+      "localPath": "../../assets/ghosts/obake/tests/obake-test-1.webp",
+      "ghostIds": [
+        "obake"
+      ],
+      "references": [
+        "$.ghosts[14].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "9d51a512607f6b0455f494c76e8d3741802456731f9812f7f23f6589ef5feb29",
+      "sizeBytes": 2927422
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/oni-anti-test-1.webp",
+      "localPath": "../../assets/ghosts/oni/tests/oni-anti-test-1.webp",
+      "ghostIds": [
+        "oni"
+      ],
+      "references": [
+        "$.ghosts[16].wiki.elimination_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "88773b07fe489630f9edbcee0c7c18152dbbea75a36e471a9e7ee09b1b16162b",
+      "sizeBytes": 1963178
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/oni-test-1.webp",
+      "localPath": "../../assets/ghosts/oni/tests/oni-test-1.webp",
+      "ghostIds": [
+        "oni"
+      ],
+      "references": [
+        "$.ghosts[16].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "70b45f7429da78074a758931430b50f8df597a9dad8112eb055d7121eafc4ca1",
+      "sizeBytes": 4429548
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/onryo-anti-test-1.webp",
+      "localPath": "../../assets/ghosts/onryo/tests/onryo-anti-test-1.webp",
+      "ghostIds": [
+        "onryo"
+      ],
+      "references": [
+        "$.ghosts[17].wiki.elimination_tests[1].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "1eb4803f2dc8fed9c3c83ac61c39816c9e38cedbc39e69cdb8453ed3dc81e112",
+      "sizeBytes": 10828132
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/onryo-test-1.webp",
+      "localPath": "../../assets/ghosts/onryo/tests/onryo-test-1.webp",
+      "ghostIds": [
+        "onryo"
+      ],
+      "references": [
+        "$.ghosts[17].wiki.confirmation_tests[1].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "c22e4d8f8b22835a1dd4aa1020625dda1ac3a5fe971513aa04d0783517eb7be5",
+      "sizeBytes": 8621004
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/phantom-picture-test-1.webp",
+      "localPath": "../../assets/ghosts/phantom/tests/phantom-picture-test-1.webp",
+      "ghostIds": [
+        "phantom"
+      ],
+      "references": [
+        "$.ghosts[18].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "7d9bc0dda1ababe0ec9b18baad36a27a9ab30ca2f3c381f9da9820093cb37f4d",
+      "sizeBytes": 3857418
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/phantom-test-2.webp",
+      "localPath": "../../assets/ghosts/phantom/tests/phantom-test-2.webp",
+      "ghostIds": [
+        "phantom"
+      ],
+      "references": [
+        "$.ghosts[18].wiki.confirmation_tests[2].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "4cc3615d223a7c330c47f063a86af6cfcebf5570599ed76314129eef487998b4",
+      "sizeBytes": 4224552
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/phantom-video-test-1.webp",
+      "localPath": "../../assets/ghosts/phantom/tests/phantom-video-test-1.webp",
+      "ghostIds": [
+        "phantom"
+      ],
+      "references": [
+        "$.ghosts[18].wiki.confirmation_tests[1].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "7095f7606ad21d79659cb45975a9914c2628931f7f78294e423442a3279dfc12",
+      "sizeBytes": 4975012
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/poltergeist-test-2.webp",
+      "localPath": "../../assets/ghosts/poltergeist/tests/poltergeist-test-2.webp",
+      "ghostIds": [
+        "poltergeist"
+      ],
+      "references": [
+        "$.ghosts[19].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "f0c8c35e96d42598272a9bd8736d058740c2f84d7dda73d5b1a1767137d33479",
+      "sizeBytes": 5254916
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/poltergeist-throw-1.webp",
+      "localPath": "../../assets/ghosts/poltergeist/tests/poltergeist-throw-1.webp",
+      "ghostIds": [
+        "poltergeist"
+      ],
+      "references": [
+        "$.ghosts[19].wiki.confirmation_tests[1].image[0]"
+      ],
+      "mime": "image/webp",
+      "sha256": "5831f8a3fc5cb862e4cac5745b9a253e2cbc87b3b919059fe1a6d9dfd047ad46",
+      "sizeBytes": 2565812
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/poltergeist-throw-2.webp",
+      "localPath": "../../assets/ghosts/poltergeist/tests/poltergeist-throw-2.webp",
+      "ghostIds": [
+        "poltergeist"
+      ],
+      "references": [
+        "$.ghosts[19].wiki.confirmation_tests[1].image[1]"
+      ],
+      "mime": "image/webp",
+      "sha256": "a8617920fa8fff82902dc75f9c71f3b5a25c73bd38a69fb15579b76e4f2871c5",
+      "sizeBytes": 3811064
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/poltergeist-throw-3.webp",
+      "localPath": "../../assets/ghosts/poltergeist/tests/poltergeist-throw-3.webp",
+      "ghostIds": [
+        "poltergeist"
+      ],
+      "references": [
+        "$.ghosts[19].wiki.confirmation_tests[1].image[2]"
+      ],
+      "mime": "image/webp",
+      "sha256": "5fbb66edbf6146381979839d130e83ff004775441ff3e8a47dede5974ffbdef5",
+      "sizeBytes": 4816862
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/poltergeist-throw-4.webp",
+      "localPath": "../../assets/ghosts/poltergeist/tests/poltergeist-throw-4.webp",
+      "ghostIds": [
+        "poltergeist"
+      ],
+      "references": [
+        "$.ghosts[19].wiki.confirmation_tests[1].image[3]"
+      ],
+      "mime": "image/webp",
+      "sha256": "d4554f35917992c41da404ba2b35646578151b91539e65bc167970673e092b40",
+      "sizeBytes": 3112224
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/normal_heartbeat.mp3",
+      "localPath": "../../assets/ghosts/raiju/audio/normal_heartbeat.mp3",
+      "ghostIds": [
+        "raiju"
+      ],
+      "references": [
+        "$.ghosts[20].wiki.tells[3].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "c6a1c64a53b1d2f1d4b06eec862cff1a6f7931222e06796b8d4af1c6445ff760",
+      "sizeBytes": 41880
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/assets/raiju_heartbeat.mp3",
+      "localPath": "../../assets/ghosts/raiju/audio/raiju_heartbeat.mp3",
+      "ghostIds": [
+        "raiju"
+      ],
+      "references": [
+        "$.ghosts[20].wiki.tells[3].data"
+      ],
+      "mime": "audio/mpeg",
+      "sha256": "b775daf32abc3c72cf02feeeb95744d776dc5aaf60204b4c6ed51067fcfe0874",
+      "sizeBytes": 51576
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/shade-anti-test-1.webp",
+      "localPath": "../../assets/ghosts/shade/tests/shade-anti-test-1.webp",
+      "ghostIds": [
+        "shade"
+      ],
+      "references": [
+        "$.ghosts[22].wiki.elimination_tests[5].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "b12e6751f6cec5da5c2bbb0cc47321afb90c087d6714b1a62902cfd4d9f7a68e",
+      "sizeBytes": 8463170
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/shade-test-1.webp",
+      "localPath": "../../assets/ghosts/shade/tests/shade-test-1.webp",
+      "ghostIds": [
+        "shade"
+      ],
+      "references": [
+        "$.ghosts[22].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "6cca1eb16cb43f0c0d32a830286089da8fa78ac14f39f765bcbc5853e883b979",
+      "sizeBytes": 7084654
+    },
+    {
+      "remoteUrl": "https://zero-network.net/phasmophobia/static/imgs/warn.png",
+      "localPath": "../../assets/ghosts/shared/warn.png",
+      "ghostIds": [
+        "kormos",
+        "moroi",
+        "obake",
+        "raiju",
+        "shade",
+        "the-twins"
+      ],
+      "references": [
+        "$.ghosts[10].wiki.behaviors[1].data",
+        "$.ghosts[12].wiki.tells[2].data",
+        "$.ghosts[14].wiki.confirmation_tests[1].data",
+        "$.ghosts[20].wiki.tells[3].data",
+        "$.ghosts[22].wiki.tells[1].data",
+        "$.ghosts[22].wiki.tells[2].data",
+        "$.ghosts[22].wiki.behaviors[6].data",
+        "$.ghosts[22].wiki.confirmation_tests[2].data",
+        "$.ghosts[22].wiki.elimination_tests[0].data",
+        "$.ghosts[22].wiki.elimination_tests[5].data",
+        "$.ghosts[26].wiki.tells[0].data"
+      ],
+      "mime": "image/png",
+      "sha256": "71793547703a0ebd3b4066573524ec884d56d19ed3d1324c4a3933b822dd77d3",
+      "sizeBytes": 1946
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/thaye-test-1.webp",
+      "localPath": "../../assets/ghosts/thaye/tests/thaye-test-1.webp",
+      "ghostIds": [
+        "thaye"
+      ],
+      "references": [
+        "$.ghosts[24].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "a73394706bb2cb1ef2fdc83a0c308d643fcfc5422877f9761f8e5338de1a804e",
+      "sizeBytes": 5305828
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/wraith-test-1.webp",
+      "localPath": "../../assets/ghosts/wraith/tests/wraith-test-1.webp",
+      "ghostIds": [
+        "wraith"
+      ],
+      "references": [
+        "$.ghosts[27].wiki.confirmation_tests[1].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "690ad09731afaf2cbf45b48963ae540be8c74d8ce8e0da666c95cb4b13677ef6",
+      "sizeBytes": 6017962
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/wraith-test-2.webp",
+      "localPath": "../../assets/ghosts/wraith/tests/wraith-test-2.webp",
+      "ghostIds": [
+        "wraith"
+      ],
+      "references": [
+        "$.ghosts[27].wiki.confirmation_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "d8f54ff2d48fa44723c676a833d2d3a915cebff8006bedade856c99c564fc82a",
+      "sizeBytes": 2690226
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/yurei-anti-test-1.webp",
+      "localPath": "../../assets/ghosts/yurei/tests/yurei-anti-test-1.webp",
+      "ghostIds": [
+        "yurei"
+      ],
+      "references": [
+        "$.ghosts[29].wiki.elimination_tests[1].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "430f9db46fa71c1c0740ecacc8218f1e65a4adb2fc0f90b98255b42a543bf691",
+      "sizeBytes": 7231866
+    },
+    {
+      "remoteUrl": "https://file.garden/Z-9fual_RynAMoLc/wiki/0-evidence/yurei-door-test.webp",
+      "localPath": "../../assets/ghosts/yurei/tests/yurei-door-test.webp",
+      "ghostIds": [
+        "yurei"
+      ],
+      "references": [
+        "$.ghosts[29].wiki.elimination_tests[0].image"
+      ],
+      "mime": "image/webp",
+      "sha256": "0d65f1516087f8fb8a3148fbaa9d41e69d338c0a02701e4a7df3e59fc18b322d",
+      "sizeBytes": 1936228
+    }
+  ]
+}

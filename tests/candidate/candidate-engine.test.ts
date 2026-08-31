@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CandidateEngine,
@@ -15,13 +13,12 @@ import {
   type CandidateEngineState,
   type CandidateObservation,
 } from "@phasmo/candidate-engine";
-import { type ContentSnapshot } from "@phasmo/data";
-import { LocalDataProvider } from "@phasmo/data";
+import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
-const snapshot = JSON.parse(
-  readFileSync(resolve(process.cwd(), "content/snapshots/normalized-content.json"), "utf8"),
-) as ContentSnapshot;
-const spirit = snapshot.ghosts[0]!;
+const catalogProvider = createGhostsJsonProvider();
+const ghosts = await catalogProvider.getGhosts("en");
+const evidences = await catalogProvider.getEvidences("en");
+const spirit = ghosts.find((ghost) => ghost.id === "spirit")!;
 const shade = structuredClone(spirit);
 shade.id = "shade";
 shade.name = { en: "Shade", es: "Sombra" };
@@ -33,7 +30,7 @@ shade.huntSanity = { min: 20, max: 30 };
 shade.behaviors = [];
 shade.tells = [];
 shade.abilities = [];
-const engine = new CandidateEngine([spirit, shade], snapshot.evidences);
+const engine = new CandidateEngine([spirit, shade], evidences);
 
 const resultFor = (state: CandidateEngineState, id: string) =>
   engine.evaluate(state).find((result) => result.ghostId === id)!;
@@ -81,8 +78,8 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
       difficulty: {
         mode: "nightmare",
         evidenceCount: 2,
-        forcedEvidenceIds: ["spirit-box"],
-        specialEvidenceIds: ["emf-level-5"],
+        forcedEvidenceIds: ["emf-level-5"],
+        specialEvidenceIds: [],
         zeroEvidence: false,
       },
     });
@@ -91,7 +88,7 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     const forcedMissing = engine.initialState({
       difficulty: {
         ...nightmare.difficulty,
-        forcedEvidenceIds: ["emf-level-5"],
+        forcedEvidenceIds: ["ghost-writing"],
         specialEvidenceIds: [],
       },
     });
@@ -138,15 +135,15 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
 
   it("[TR-203][TR-204][TR-205][TR-206][TR-207][TR-208][TR-209] filters speed, sanity, LOS, no-LOS, behaviors and tests with explainable reasons", () => {
     const observations: CandidateObservation[] = [
-      { kind: "speed", metersPerSecond: 1.4 },
-      { kind: "hunt-sanity", sanity: 40 },
+      { kind: "speed", metersPerSecond: 1.7 },
+      { kind: "hunt-sanity", sanity: 50 },
       { kind: "los", accelerates: true },
-      { kind: "no-los", accelerates: true },
-      { kind: "behavior", behaviorId: "spirit-incense-duration", observed: true },
-      { kind: "behavior", behaviorId: "spirit-tell", observed: true },
-      { kind: "behavior", behaviorId: "spirit-ability", observed: true },
-      { kind: "confirmation-test", testId: "spirit-box-response", observed: true },
-      { kind: "elimination-test", testId: "no-freezing-temperatures", observed: false },
+      { kind: "no-los", accelerates: false },
+      { kind: "behavior", behaviorId: spirit.tells[0]!.id, observed: true },
+      { kind: "behavior", behaviorId: spirit.tells[0]!.id, observed: true },
+      { kind: "behavior", behaviorId: spirit.tells[0]!.id, observed: true },
+      { kind: "confirmation-test", testId: spirit.confirmationTests[0]!.id, observed: true },
+      { kind: "elimination-test", testId: spirit.eliminationTests[0]!.id, observed: false },
     ];
     let state = engine.initialState();
     for (const observation of observations) state = engine.addObservation(state, observation);
@@ -184,12 +181,12 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     expect(resultFor(sanityOut, "spirit").status).toBe("eliminated");
     const noLosMismatch = engine.addObservation(engine.initialState(), {
       kind: "no-los",
-      accelerates: false,
+      accelerates: true,
     });
     expect(resultFor(noLosMismatch, "spirit").status).toBe("eliminated");
     const behaviorMismatch = engine.addObservation(engine.initialState(), {
       kind: "behavior",
-      behaviorId: "spirit-incense-duration",
+      behaviorId: spirit.tells[0]!.id,
       observed: false,
     });
     expect(resultFor(behaviorMismatch, "spirit").status).toBe("eliminated");
@@ -201,13 +198,13 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     expect(resultFor(missingBehavior, "spirit").status).toBe("candidate");
     const confirmationMismatch = engine.addObservation(engine.initialState(), {
       kind: "confirmation-test",
-      testId: "spirit-box-response",
+      testId: spirit.confirmationTests[0]!.id,
       observed: false,
     });
     expect(resultFor(confirmationMismatch, "spirit").status).toBe("eliminated");
     const eliminationObserved = engine.addObservation(engine.initialState(), {
       kind: "elimination-test",
-      testId: "no-freezing-temperatures",
+      testId: spirit.eliminationTests[0]!.id,
       observed: true,
     });
     expect(resultFor(eliminationObserved, "spirit").status).toBe("eliminated");
@@ -270,8 +267,8 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
 
     const badCatalog = structuredClone(spirit);
     badCatalog.evidenceIds = ["missing"];
-    expect(() => new CandidateEngine([badCatalog], snapshot.evidences)).toThrow("unknown evidence");
-    expect(() => new CandidateEngine([{ id: "invalid" } as never], snapshot.evidences)).toThrow(
+    expect(() => new CandidateEngine([badCatalog], evidences)).toThrow("unknown evidence");
+    expect(() => new CandidateEngine([{ id: "invalid" } as never], evidences)).toThrow(
       "failed domain validation",
     );
     expect(() =>
@@ -292,10 +289,10 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     expect(() => evaluateObservation(spirit, "invalid" as never)).toThrow(
       "Unhandled candidate observation",
     );
-    expect(() => new CandidateEngine([], [snapshot.evidences[0]!, snapshot.evidences[0]!])).toThrow(
+    expect(() => new CandidateEngine([], [evidences[0]!, evidences[0]!])).toThrow(
       "Duplicate evidence ID",
     );
-    expect(() => new CandidateEngine([spirit, spirit], snapshot.evidences)).toThrow(
+    expect(() => new CandidateEngine([spirit, spirit], evidences)).toThrow(
       "Duplicate ghost ID",
     );
     expect(() => new CandidateEngine([spirit], [{ id: "bad" } as never])).toThrow(
@@ -313,9 +310,7 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
   });
 
   it("[TR-177][TR-178][TR-179] accepts the provider contract without coupling to its data origin", async () => {
-    const provider = LocalDataProvider.fromJson(
-      readFileSync(resolve(process.cwd(), "content/snapshots/normalized-content.json"), "utf8"),
-    );
+    const provider = createGhostsJsonProvider();
     const fromProvider = await CandidateEngine.fromProvider(provider, "es");
     expect(fromProvider.evaluate(fromProvider.initialState())).toHaveLength(30);
   });

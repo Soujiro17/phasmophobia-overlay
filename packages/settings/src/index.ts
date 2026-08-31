@@ -114,7 +114,7 @@ export const DEFAULT_SETTINGS: SettingsDocument = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
   settings: {
     schemaVersion: 1,
-    locale: "en",
+    locale: "es",
     theme: "dark",
     overlay: {
       opacity: 1,

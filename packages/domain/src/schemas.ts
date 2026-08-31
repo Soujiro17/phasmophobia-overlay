@@ -45,6 +45,7 @@ export const ghostSpeedSchema = z
     max: z.number().finite().positive(),
     alternate: z.array(z.number().finite().positive()).optional(),
     losAcceleration: z.number().finite().nonnegative().optional(),
+    hasLos: z.boolean().optional(),
   })
   .strict()
   .refine((speed) => speed.min <= speed.max, {

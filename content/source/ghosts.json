@@ -1,0 +1,2261 @@
+{
+    "ghosts": [
+        {
+            "ghost": "Aswang",
+            "name": "Aswang",
+            "min_speed": 1.53,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Freezing",
+                "Writing",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Will immediately end a hunt if the ghost enters an official hiding spot that a detected player is currently in",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "If a hunt ends when the ghost enters the same official hiding spot as a player, the ghost will walk toward that player's current location at the start of the following hunt, even during the grace period",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Reaches max LOS speed in 8.667s instead of the standard 13s",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "If the ghost has LOS of you, enter a hiding spot. If the hunt immediately ends (early) upon the ghost reaching the hiding spot, it is an Aswang",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/aswang/tests/aswang-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Place salt/motion sensors near the ghost room. If the ghost walks through the sensors/salt during the grace period of a hunt, it is an Aswang<br><br><i>Note: Using a cursed possession to start a hunt will reduce the grace period to 1s for that hunt.</i>",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/aswang/tests/aswang-test-2.webp"
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Banshee",
+            "name": "Banshee",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "12%",
+            "hunt_sanity_high": "87%",
+            "evidence": [
+                "Ultraviolet",
+                "Ghost Orbs",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Solo puede ser mujer, el modelo y el nombre del fantasma reflejarán esto",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Hay un 33% de probabilidad de que haga 1 de sus 20 gritos a través del Micrófono Parabólico o Grabadora de Audio.<zcut> <i>Ejemplos:</i><br>(<span class=\"sound\" onClick=\"playSound('../../assets/ghosts/banshee/audio/banshee_scream_new_1.mp3')\"> 1 :🔊</span> | <span class=\"sound\" onClick=\"playSound('../../assets/ghosts/banshee/audio/banshee_scream_new_2.mp3')\"> 2 :🔊</span> | <span class=\"sound\" onClick=\"playSound('../../assets/ghosts/banshee/audio/banshee_scream_new_3.mp3')\"> 3: 🔊</span> | <span class=\"sound\" onClick=\"playSound('../../assets/ghosts/banshee/audio/banshee_scream_new_4.mp3')\"> 4 :🔊</span>)</zcut>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Caza en relación con la cordura de su objetivo, no la media",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Solamente persigue a su objetivo durante una cacería (si se encuentra dentro del mapa)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "El objetivo pierde un 15% de cordura si toca al fantasma durante un evento de canción (el drenaje estándar es del 10%)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Prefiere los eventos de canciones",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Deambula hacia su objetivo en el estado DOTS",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Hay un 66% de posibilidad de que deambule hacia su objetivo sin dejar evidencia EMF si se encuentra dentro del mapa",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [
+                    {
+                        "data": "Inicia cacería cuando la cordura de su objetivo es igual o menor al 50% (incluso si se encuentra fuera del mapa), lo que significa que puede cazar tan pronto como al 87% de cordura (o tan tarde como un 12%) media en condiciones muy concretas",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Escucha al fantasma utilizando el Micrófono Parabólico, si escuchas su grito único, es una Banshee",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "En multijugador, ten a todo el mundo dentro del mapa cuando inicie cacería. Si el fantasma no persigue a los jugadores no objetivo o pueden tocar al fantasma sin morir, es una Banshee",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Coloca sensores de movimiento alrededor del mapa. Utilízalos para determinar si el fantasma deambula a menudo hacia uno de los jugadores. Si lo hace, podría ser una Banshee",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma tiene un modelo o nombre masculino, <i>NO</i> es un Banshee",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Dayan",
+            "name": "Dayan",
+            "min_speed": 1.2,
+            "max_speed": 2.25,
+            "alt_speed": 1.7,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "45%",
+            "hunt_sanity_high": "65%",
+            "evidence": [
+                "EMF 5",
+                "Ghost Orbs",
+                "Spirit Box"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Solo puede ser mujer, el modelo y el nombre del fantasma reflejarán esto",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "La velocidad de caza y la cordura están determinadas por el movimiento del jugador cerca del fantasma",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "65% cuando estás cerca del fantasma y caminando, 45 % cuando estás cerca del fantasma y parado, 50 % cuando estás lejos del fantasma",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "2,25 m/s si el jugador camina a menos de 10m del fantasma, 1,2 m/s si el jugador no se mueve a menos de 10m del fantasma, 1,7 m/s si el jugador está a más de 10m del fantasma",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Acelera la velocidad en LDV cuando se encuentra a más de 10m de cualquier jugador. Una vez dentro de los 10m, la aceleración en LDV ya no se aplica, pero sigue acumulándose en segundo plano",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una caza, cuando el jugador se encuentra a menos de 10m del fantasma, si este acelera cuando el jugador se mueve y reduce la velocidad cuando el jugador se detiene, se trata de un Dayan",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Durante una caza, si el fantasma reduce repentinamente la velocidad al acercarse (incluso sin LDV), podría tratarse de un Dayan",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Deildegast",
+            "name": "Deildegast",
+            "min_speed": 0.4,
+            "max_speed": 3.0,
+            "alt_speed": null,
+            "speed_is_range": true,
+            "has_los": false,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Writing",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Speed decreases by 0.1 m/s for each unique non-equipment item picked up or interacted with by players (alive or dead) since the end of the last hunt or hunt attempt  <zcut>(<span class=\"wiki-link\" onclick='openWikiPath(\"ghost-data.extra-deildegast.deildegast-speed\")'>See Details</span>)</zcut>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Base speed returns to 3.0m/s after each hunt attempt, can reach a minimum speed of 0.4m/s if 26+ items are moved",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [
+                    {
+                        "data": "3.0m/s if no items have been moved since the end of the previous hunt attempt, 0.4m/s at its slowest. <b>Speed cannot be changed during hunts</b>",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "<b>Does not speed up in line-of-sight</b>",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Move 26+ unique items. If during the next hunt the ghost is 0.4m/s without being near you, it is a Deildegast",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "During a hunt, if a ghost does speed up with LOS, it is <i>not</i> a Deildegast",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Demon",
+            "name": "Demonio",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "70%",
+            "hunt_sanity_low": "70%",
+            "hunt_sanity_high": "100%",
+            "evidence": [
+                "Ultraviolet",
+                "Writing",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Puede cazar 60s después de que se haya utilizado el incienso en lugar de los 90s estándares",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Puede iniciar cacería 20s después de que haya terminado la anterior caza o haya quemado el crucifijo, en lugar de los 25s estándares",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "El rango del crucifijo es aumentado un 50% cada nivel (4,5m, 6m, 7,5m respectivamente)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Puede cazar con cualquier cordura",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [
+                    {
+                        "data": "Tiene la habilidad de iniciar cacería en cualquier cordura, aunque normalmente caza al 70%",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Inicia un temporizador después de que utilices el incienso. Si vuelve a iniciar cacería antes de 90s, es un Demonio",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Inicia un temporizador después de que termine una cacería o se haya quemado el crucifijo. Si caza de nuevo antes de los 25s, es un Demonio",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Si el fantasma caza por encima del 80% de cordura, la cordura de ningún jugador está por debajo del 50% y no se ha encendido ninguna vela, es un Demonio (si estás en Sunny Meadows, es posible que un Onryo inicie cacería pronto ya que las velas de la capilla están encendidas desde un inicio)",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Deogen",
+            "name": "Deogen",
+            "min_speed": 0.4,
+            "max_speed": 3.0,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": false,
+            "hunt_sanity": "40%",
+            "hunt_sanity_low": "40%",
+            "hunt_sanity_high": "40%",
+            "evidence": [
+                "Spirit Box",
+                "Writing",
+                "DOTs"
+            ],
+            "nightmare_evidence": "Spirit Box",
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Hay un 33% de probabilidad de escuchar una respiración pesada en la Caja Espectral cuando se está a 1m del fantasma  <zcut><span class=\"sound\" onClick=\"playSound('../../assets/ghosts/deogen/audio/deogen_breathing.mp3')\">🔊</span><zcut>",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Velocidad de cacería muy elevada, pero se ralentizará a medida que se acerque al jugador",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Es más visible durante las cacerías",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Siempre tiene LDV con el jugador durante las cacerías, lo que significa que no te puedes esconder de un Deogen",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "No caza hasta el 40% de cordura media",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "3,0 m/s cuando está lejos, pero se reduce a 0,4m/s cuando está cerca del jugador",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [
+                    {
+                        "data": "Caja Espectral garantizada en dificultades con 2 o menos evidencias (Pesadilla, Demencia, etc.)",
+                        "include_on_card": true
+                    }
+                ],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si durante una cacería escuchas al fantasma acelerar hacia ti, pero frenar drásticamente cuando está cerca de ti, es un Deogen",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma intenta cazar por encima del 40% de cordura media, <i>NO</i> es un Deogen",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Gallu",
+            "name": "Gallu",
+            "min_speed": 1.36,
+            "max_speed": 1.955,
+            "alt_speed": 1.7,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "40%",
+            "hunt_sanity_high": "60%",
+            "evidence": [
+                "EMF 5",
+                "Ultraviolet",
+                "Spirit Box"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Pasa por 3 estados que cambian la velocidad y otros comportamientos [Normal > Enfurecido > Debilitado > ...]  <zcut>(<span class=\"wiki-link\" onclick='openWikiPath(\"ghost-data.gallu-states\")'>Ver detalles</span>)</zcut>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "El umbral medio de cordura de la caza es del 50% en Estado Normal, del 60% en Estado Enfurecido y del 40% en Estado Debilitado",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "La velocidad fantasma es de 1,7 m/s en estado normal, 1,96 m/s en estado enfurecido y 1,36 m/s en estado debilitado",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "50% en Estado Normal, 60% en Estado Enfurecido, 40% en Estado Debilitado",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "1,7 m/s en Estado Normal, 1,96 m/s en Estado Enfurecido, 1,36 m/s en Estado Debilitado",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si ves a un fantasma de alta velocidad atravesar un montón de sal durante una cacería sin alterarlo, se trata de un Gallu",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, si un fantasma de velocidad normal o lenta aumenta su velocidad después de 2-3 segundos al golpear una pila de sal NVL 1 o NVL 2, se trata de un Gallu",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Coloca sal de Nivel 2/3 en una fila, dejando 1-2 metros entre ellas. Inicia o espera una cacería, luego atrae al fantasma hacia ti de modo que cruce todas las 3 líneas de sal. Una vez que el fantasma altere la primera pila de sal, quema incienso al fantasma, ya que esto lo forzará inmediatamente al siguiente estado. Debería continuar caminando a través de las 2da/3ra líneas de sal. Si la primera línea se altera, pero la 2da/3ra no, se trata de un Gallu.<br><br><i>Nota 1: Esta prueba es más exitosa si el Gallu está en su estado normal.</i><br><br><i>Nota 2: Esta prueba se puede realizar solo con sal de Nivel 3 gracias a su efecto de desaceleración en el fantasma. Asegúrate de espaciar las pilas de sal lo suficiente para que le tome al fantasma más de 3 segundos cruzar la siguiente pila.</i>",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/gallu/tests/gallu-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si un fantasma alterna entre pisar la sal y no pisarla, podría tratarse de un Gallu",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Goryo",
+            "name": "Goryo",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Ultraviolet",
+                "DOTs"
+            ],
+            "nightmare_evidence": "DOTs",
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "El estado del DOTS solo aparece en videocámara y no se muestra si el jugador está en la misma habitación (el estado del DOTS puede empezar fuera de la sala y entrar en la que se encuentra el jugador)",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "No puede cambiar de habitación favorita",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No sale de su habitación a menudo",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Entra en el estado DOTS con mayor frecuencia que otros fantasmas",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [
+                    {
+                        "data": "Proyector DOTS garantizado en dificultades con 2 o menos evidencias (Pesadilla, Demencia, etc.)",
+                        "include_on_card": true
+                    }
+                ],
+                "confirmation_tests": [],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma cambia de habitación favorita, <i>NO</i> es un Goryo",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Hantu",
+            "name": "Hantu",
+            "min_speed": 1.4,
+            "max_speed": 2.7,
+            "alt_speed": null,
+            "speed_is_range": true,
+            "has_los": false,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Ultraviolet",
+                "Ghost Orbs",
+                "Freezing"
+            ],
+            "nightmare_evidence": "Freezing",
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Tiene respiración helada visible durante las cacerías cuando el generador está apagado o roto",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No puede encender el generador",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Es más probable que apague el generador",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Es más rápido en las habitaciones frías durante las cacerías",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [
+                    {
+                        "data": "Es más rápido en temperaturas más frías",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "<b>No acelera en Línea De Visión</b>",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [
+                    {
+                        "data": "Temperaturas Heladas garantizadas en dificultades con 2 o menos evidencias (Pesadilla, Demencia, etc.)",
+                        "include_on_card": true
+                    }
+                ],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Asegúrate de que el generador está apagado o roto, entonces, observa al fantasma mientras caza. Si ves la respiración helada del fantasma, es un Hantu",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/hantu/tests/hantu-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, si el fantasma parece cambiar de velocidad de manera aleatoria sin ser influenciado por equipamiento o el jugador, es un Hantu",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si no ves la respiración helada del fantasma mientras el generador está apagado o roto, <i>NO</i> es un Hantu",
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma enciende el generador, <i>NO</i> es un Hantu",
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma acelera en LDV, <i>NO</i> es un Hantu",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Jinn",
+            "name": "Jinn",
+            "min_speed": 1.7,
+            "max_speed": 2.5,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Ultraviolet",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Con el generador encendido, el Jinn acelerará durante las cacerías si el jugador está en LDV y a más de 3m de distancia",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "El Jinn no puede apagar directamente el generador",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Con el generador activado, puede reducir la cordura de un jugador cercano (a menos de 3 m o en la misma habitación) en un 25%, con EMF 2 o EMF 5 en el generador.",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Con el interruptor activado, puede reducir la cordura de un jugador cercano (a menos de 3 m o en la misma habitación) en un 25%, con EMF 2 en el generador.",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    }
+                ],
+                "hunt_sanity": [],
+                "hunt_speed": [
+                    {
+                        "data": "2,5 m/s cuando el generador está encendido, tiene LDV y está a más de 3m del jugador; de lo contrario, 1,7 m/s",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "La aceleración en LDV no se aplica cuando se cumplen las condiciones para que el fantasma persiga a una velocidad fija de 2,5 m/s, pero se sigue acumulando en segundo plano. El resto del tiempo se aplica la aceleración en LDV normal.",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería (con el generador encendido), mantente a más de 3m de distancia del fantasma. Si pasa de 1,7 m/s a 2,5 m/s cuando te ve y después vuelve a ralentizarse cuando está a 3m de ti, es un Jinn (te en cuenta el equipamiento electrónico encendido para no confundirlo con la aceleración de un Raiju)",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Behavior",
+                        "data": "Si el generador es apagado directamente por el fantasma, <i>NO</i> es un Jinn",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Kormos",
+            "name": "Kormos",
+            "min_speed": 1.7,
+            "max_speed": 2.21,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "70%",
+            "evidence": [
+                "Ghost Orbs",
+                "Spirit Box",
+                "Ultraviolet"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Cannot see the player unless they are moving within 5m of the ghost",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Has additional detection ranges during hunts based on player movement (normal detection for voice and electronics) <zcut>(<span class=\"wiki-link\" onclick='openWikiPath(\"ghost-data.extra-kormos.kormos-detection\")'>See Details</span>)</zcut>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "LOS speed-up while travelling to the player's last detected location within 5m (detection based on movement)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Will <i>not</i> do \"Ghost Mist\" nor \"Chasing\" ghost events <img class='wiki-link ghost_warn_icon' src='../../assets/ghosts/shared/warn.png' onclick='showSideMenu(\"wiki\",true)'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "Can hunt up to 70% sanity when player is sprinting in the same room as it, hunts normally at 50%",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "2.21m/s if a player has been detected more than 5m away, 1.7m/s otherwise",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Accumulated LOS speed transfers between 1.7m/s base speed and 2.21m/s increased speed",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Mare",
+            "name": "Pesadilla",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "60%",
+            "hunt_sanity_low": "40%",
+            "hunt_sanity_high": "60%",
+            "evidence": [
+                "Spirit Box",
+                "Ghost Orbs",
+                "Writing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "No inicia cacería hasta el 40% de cordura media, cuando el interruptor de la luz está en la posición de encendido (independientemente del estado del generador). Si el interruptor está en la posición de apagado o la luz está rota (independientemente del estado de la posición del interruptor), caza a partir del 60% de cordura media",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Merodeará más si las luces de su habitación actual están encendidas",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Prefiere apagar las luces y los eventos en los que rompe luces",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No puede encender luces (incluyendo televisores y computadoras, excluyendo luces activadas por movimiento).",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Puede apagar inmediatamente el interruptor (o lámpara) que el jugador acaba de encender a menos de 4m del fantasma",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [
+                    {
+                        "data": "Caza a partir del 60% cuando las luces están apagadas en la habitación actual del fantasma; de lo contrario, 40%",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Ability",
+                        "data": "Cada 10s, cada jugador puede intentar activar la habilidad de la Pesadilla encendiendo un interruptor o una lámpara y observando si el fantasma la apaga inmediatamente después (una vez por jugador e interruptor), Si lo hace, podría ser una Pesadilla. Para una prueba más rápida, intenta colocar sensores de movimiento debajo de los interruptores para averiguar dónde está el fantasma en relación con ellos. Como nota, una Pesadilla no puede utilizar su habilidad en una habitación con la luz rota (ten en cuenta que los otros fantasmas pueden hacer esto por casualidad, es mejor captar esta habilidad múltiples veces)",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma enciende un interruptor, <i>NO</i> es una Pesadilla",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Moroi",
+            "name": "Moroi",
+            "min_speed": 1.5,
+            "max_speed": 2.25,
+            "alt_speed": null,
+            "speed_is_range": true,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Spirit Box",
+                "Writing",
+                "Freezing"
+            ],
+            "nightmare_evidence": "Spirit Box",
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Lanza una maldición sobre el jugador cuando se le escucha a través de la caja espectral, el micrófono parabólico o la grabadora de sonido, lo que duplica la velocidad del drenaje pasivo de cordura (incluso en una habitación iluminada)",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Maldice al jugador cuando lo escucha a través del Micrófono Parabólico, esta hace que la cordura disminuya 2 veces más rápido",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "La duración de la ceguera por incienso durante las cacerías aumenta de 5 segundos a 7 segundos <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='showWiki()'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Más rápido cuanto más baja sea la cordura, pudiendo alcanzar la velocidad de 3,71 m/s en LDV",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [
+                    {
+                        "data": "Más rápido cuanto más baja sea la cordura, pudiendo alcanzar la velocidad de 3,71 m/s en LDV",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [
+                    {
+                        "data": "Caja Espectral garantizada en dificultades con 2 o menos evidencias (Pesadilla, Demencia, etc.)",
+                        "include_on_card": true
+                    }
+                ],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si la velocidad aumenta cada cacería con LDV, es un Moroi",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si después de usar incienso en el fantasma durante una cacería, tarda más de 5s en volver a perseguirte (asumiendo que puede detectarte), es un Moroi",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si después de escuchar un sonido paranormal a través del micrófono parabólico / grabadora de sonido no puedes detener la pérdida pasiva de cordura permaneciendo en una habitación iluminada (véanse los mapas de cordura), se trata de un Moroi",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Una vez que tu cordura media esté por debajo del 40%, toma Pastillas de Cordura durante una cacería. Si la velocidad del fantasma disminuye justo después, es un Moroi",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Si, tras escuchar un susurro en el micrófono parabólico o la grabadora de sonido, la cordura de un jugador parece disminuir más rápido de lo normal, podría ser un Moroi",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Myling",
+            "name": "Myling",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Ultraviolet",
+                "Writing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Sus pisadas y voz no pueden escucharse a una distancia superior de 12m durante las cacerías (lo normal son 20m)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Emite sonidos a través del micrófono parabólico o la grabadora de sonido más frecuentemente que otros fantasmas",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, si no puedes escuchar al fantasma entre los 12-20m de distancia, es un Myling",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma produce dos sonidos paranormales a través del micrófono parabólico o la grabadora de sonido en un intervalo de 80 segundos entre sí, es un Myling",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si puedes escuchar al fantasma entre los 12-20m de distancia durante una cacería, <i>NO</i> es un Myling",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Obake",
+            "name": "Obake",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Ultraviolet",
+                "Ghost Orbs"
+            ],
+            "nightmare_evidence": "Ultraviolet",
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Huella especial de 6 dedos (<span class=\"wiki-link\" onclick='openWikiPath(\"ghost-data.obake-fingerprints\")'>Abrir la pestaña 'Guías'</span>)",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Tiene un 25% de posibilidades de no dejar Huellas Ultravioletas (incluyendo pisadas)",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Cambia el modelo durante un único parpadeo durante cacerías al menos una vez por cacería de duración estándar (<span class=\"wiki-link\" onclick='openWikiPath(\"ghost-data.obake-blinking\")'>Ver una explicación más detallada</span>)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [
+                    {
+                        "data": "Puede hacer que las huellas desaparezcan el doble de rápido",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [
+                    {
+                        "data": "Huellas Ultravioleta garantizadas en dificultades con 2 o menos evidencias (Pesadilla, Demencia, etc.)",
+                        "include_on_card": true
+                    }
+                ],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Encuentra un lugar en el que puedas loopear al fantasma mientras ves el modelo en todo momento. Si ves que durante una cacería ves cómo el modelo cambia cambia durante un único parpadeo, es un Obake",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/obake/tests/obake-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Coloca un único montón de sal cerca del fantasma. Si después de que lo pise, durante la secuencia de sonido de pisadas, escuchas que falta una (ej. <i>paso... [  ]... paso...</i> en lugar de <i>paso... paso... paso...</i>), es un Obake <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;'>",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Obambo",
+            "name": "Obambo",
+            "min_speed": 1.445,
+            "max_speed": 1.955,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "65%",
+            "hunt_sanity_low": "10%",
+            "hunt_sanity_high": "65%",
+            "evidence": [
+                "Writing",
+                "Ultraviolet",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Cambiará entre un estado 'tranquilo' y un estado 'agresivo' cada 2 minutos (el temporizador se inicia a mitad del estado 'tranquilo' al abrir la puerta principal)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "65% cuando es agresivo, 10% cuando está tranquilo",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "Más rápido cuando es agresivo (1,96 m/s), más lento cuando está tranquilo (1,45 m/s)",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "Puede cambiar de estado durante una cacería",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "La duración de la caza se reduce en un 20 % cuando se inicia en estado agresivo",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "65% cuando es agresivo,  10% cuando está tranquilo",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "Más rápido cuando es agresivo (1,96 m/s), más lento cuando está tranquilo (1,45 m/s)",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Puede cambiar de estado durante una cacería",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si durante una cacería el fantasma su velocidad cae de 1,96 m/s a 1,45 m/s o sube de 1,45 m/s a 1,96 m/s, es un Obambo",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma alterna entre una velocidad de 1,45 m/s y 1,96 m/s entre cacerías, podría tratarse de un Obambo.<br><br><i>Nota: Los Gemelos tienen una velocidades similares.</i>",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Oni",
+            "name": "Oni",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Freezing",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Drena un 20% de cordura durante los eventos (en lugar del 10% estándar)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "<i>NO</i> hace el \"Evento Bola\"",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Parpadea más frecuentemente durante las cacerías, haciendo que sea más visible",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Más activo alrededor de muchas personas",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Es más probable que aparezca con el modelo de fantasma completo durante los eventos",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Observa al fantasma durante una cacería, si es más visible durante la caza, es un Oni",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/oni/tests/oni-test-1.webp"
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Si el monitor de cordura está activado, vigila la cordura después de un evento. Si ha bajado un 20% en lugar de un 10%, es un Oni",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si tienes en algún momento el \"Evento Bola\", <i>NO</i> es un Oni",
+                        "image": "../../assets/ghosts/oni/tests/oni-anti-test-1.webp"
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Onryo",
+            "name": "Onryo",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "60%",
+            "hunt_sanity_low": "40%",
+            "hunt_sanity_high": "100%",
+            "evidence": [
+                "Spirit Box",
+                "Ghost Orbs",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Intenta iniciar una cacería con cualquier cordura media después de apagar la tercera llama",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "El único fantasma que puede extinguir la misma fuente de fuego dos veces en 20s",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No puede encender fuentes de luz de fuego",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Las llamas actúan como crucifijos, apagará una si intenta cazar (en un rango de 4m). El fantasma prioriza las llamas por encima de los crucifijos cuando se trata de evitar una cacería",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Cuantos más jugadores muertos haya, más probable es que apague una llama",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "Puede cazar con cualquier cordura usando su habilidad, caza normalmente al 60%, no puede cazar hasta el 40% cuando está cerca de luces encendidas",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma apaga la misma llama dos veces en 20s, es un Onryo",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si la cordura está por encima del 75%: coloca una vela (o 3) encima de un crucifijo de nivel 1 o 2. Si después de que apague la vela 3 veces (o las 3 sean apagadas), el crucifijo se quema en los próximos 1-6 segundos, podría ser un Onryo.<br><br><i>Nota: Si está activo el tiempo de preparación o el del incienso, se cancelará el intento de cacería. Si una llama se utiliza para cancelar una cacería, se reseteará el contador y será considera la primera apagada. Asegúrate de esperar 6 segundos después de que la vela sea apagada para dejarle tiempo al fantasma de usar su habilidad antes de encender la siguiente(s)</i>",
+                        "definitive": false,
+                        "image": "../../assets/ghosts/onryo/tests/onryo-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si la cordura está por debajo del 35%: coloca una vela o muchas en la habitación del fantasma y mantenlas constantemente encendidas. Si el fantasma no ha iniciado cacería o utilizado un candelabro después de un extendido periodo de tiempo, podría ser un Onryo",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma enciende una fuente de fuego, <i>no</i> es un Onryo",
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Coloca una vela encima de un crucifijo (ten en cuenta que el rango del crucifijo de Nivel 3 es mayor que el de la vela, entonces, a la hora de evitar una cacería, tal vez necesites múltiples velas para cubrirlo). Si el crucifijo se quema mientras la vela sigue encendida, <i>NO</i> es un Onryo",
+                        "image": "../../assets/ghosts/onryo/tests/onryo-anti-test-1.webp"
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Phantom",
+            "name": "Ente",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Spirit Box",
+                "Ultraviolet",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "No aparecerá en fotos ni vídeos clasificados como «Fantasma» (pero sí aparecerá en vídeos clasificados como «Fantasma Translúcido», «Fantasma Sombra», «Fantasma DOTS» o «Fantasma Cazando»)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Tomar una foto o grabar un vídeo del fantasma hará que desaparezca (incluyendo el estado DOTS)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Es menos visible durante las cacerías",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "El jugador pierde un 0,5% de cordura por segundo mientras esté en el rango de latidos del fantasma durante eventos y cacerías",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [
+                    {
+                        "data": "Puede deambular hacia un jugador aleatorio, dejando EMF 2 en la localización hacia la que se dirigió (a la altura de la cabeza)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Toma una foto del fantasma durante un evento o mientras es visible en DOTS. Si el fantasma desaparece (pero los sonidos del evento continúan) y no aparece en la foto «Fantasma» en el diario, es un Ente",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/phantom/tests/phantom-picture-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Graba un vídeo del fantasma durante un evento o mientras es visible en DOTS. Si el fantasma desaparece (pero los sonidos del evento continúan) y el vídeo es de tipo «Fantasma», es un Ente<br><br>Nota: El Ente solo no aparecerá en la grabación si está en su forma completa (vídeo «Fantasma»). Seguirá visible en vídeos de tipo «Fantasma Translúcido», «Fantasma Sombra» y «Fantasma DOTS».",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/phantom/tests/phantom-video-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Observa al fantasma durante una cacería. Si el fantasma parece casi invisible durante ella, es un Ente",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/phantom/tests/phantom-test-2.webp"
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Si mientras estás investigando obtienes EMF 2 sin ninguna interacción cerca de ti, puede ser que un Ente acabe de utilizar su habilidad para deambular",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma aparece en la fotografía del \"fantasma\", <i>NO</i> es un Ente",
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma tiene una velocidad de parpadeo normal o elevada durante una cacería, <i>NO</i> es un Ente",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Poltergeist",
+            "name": "Poltergeist",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Spirit Box",
+                "Ultraviolet",
+                "Writing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Durante las cacerías, los Poltergeist lanzarán objetos cada 0,5s con bastante fuerza",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Tiene una posibilidad más alta de lanzar e interactuar con objetos",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Puede lanzar objetos más rápido y lejos",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Explosión de Poltergeist: lanzará varios objetos al mismo tiempo, reduciendo la cordura de los jugadores cercanos en un 2% por cada objeto lanzado. Hay 4 tipos de lanzamiento de Poltergeist (<span class=\"wiki-link\" onclick=\"openWikiPath('0-evidence.0-evidence-poltergeist')\">Ver ejemplos</span>)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Coloca múltiples objetos en fila en el suelo donde es posible que el fantasma camina durante una cacería. Si todos los objetos son lanzados y a mucha distancia, es un Poltergeist",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/poltergeist/tests/poltergeist-test-2.webp"
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Coloca múltiples objetos cerca los unos de los otros (no encima) en una \"pila\" dentro de la habitación del fantasma. Si lanza todos o muchos de los elementos a la vez, es un Poltergeist",
+                        "definitive": true,
+                        "image": [
+                            "../../assets/ghosts/poltergeist/tests/poltergeist-throw-1.webp",
+                            "../../assets/ghosts/poltergeist/tests/poltergeist-throw-2.webp",
+                            "../../assets/ghosts/poltergeist/tests/poltergeist-throw-3.webp",
+                            "../../assets/ghosts/poltergeist/tests/poltergeist-throw-4.webp"
+                        ]
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Raiju",
+            "name": "Raiju",
+            "min_speed": 1.7,
+            "max_speed": 2.5,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "65%",
+            "evidence": [
+                "EMF 5",
+                "Ghost Orbs",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Durante los eventos y las cacerías causa perturbaciones electrónicas en un rango de 15m en lugar de 10m",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Tiene un aumento de velocidad cerca de equipamiento electrónico encendido durante las cacerías",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Puede cazar al 65% cerca de equipamiento electrónico encendido",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "Tiene un latido más fuerte que otros fantasmas<zcut><br>(<span class=\"sound\" onClick=\"playSound('../../assets/ghosts/raiju/audio/normal_heartbeat.mp3')\"> Normal :🔊</span> | <span class=\"sound\" onClick=\"playSound('../../assets/ghosts/raiju/audio/raiju_heartbeat.mp3')\"> Raiju :🔊</span>)</zcut> <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='showWiki()'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "Puede cazar al 65% de cordura cerca del equipamiento electrónico encendido del jugador",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "2,5m/s cerca del equipamiento electrónico encendido; de lo contrario, 1,7m/s",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Tiene aceleración en LDV cuando no se encuentra dentro del alcance de equipos electrónicos activos. Una vez dentro del alcance, la aceleración en LDV ya no se aplica, pero sigue acumulándose en segundo plano",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Coloca equipamiento electrónico cerca de la habitación del fantasma. Entonces, durante una cacería, escóndete y escucha cuando el fantasma pase cerca del electrónico. Si el fantasma es rápido mientras pasa cerca de él, pero se ralentiza a medida que se aleja, es un Raiju",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Mientras el fantasma está cazando y se encuentra cerca, enciende y apaga una pieza de equipamiento electrónico (en la mano o en el suelo, no delatarás tu posición si está en el suelo). Si la velocidad del fantasma aumenta y disminuye en relación con el electrónico, es un Raiju",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma inicia una cacería pronto, entre un 50-60%, podría ser un Raiju",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma no acelera cerca de equipamiento electrónico encendido durante una cacería, <i>NO</i> es un Raiju",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Revenant",
+            "name": "Revenant",
+            "min_speed": 1.0,
+            "max_speed": 3.0,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": false,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Ghost Orbs",
+                "Writing",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Durante una cacería, el Revenant va a ser lento (1,0m/s) hasta que detecte a un jugador (voz, equipamiento electrónico activo o LDV). Entonces, acelerará inmediatamente hasta los 3,0m/s y mantenerse en esa velocidad hasta que alcance la última localización conocida del jugador, lugar en el que se irá ralentizando gradualmente",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [
+                    {
+                        "data": "3,0m/s cuando el jugador es detectado; de lo contrario, 1,0m/s",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, presta atención a la velocidad del fantasma. Si es lenta, pero acelera rápidamente cuando dejas que te detecte y luego vuelve a ralentizarse, es un Revenant (será más rápido que un Jinn o un Raiju, mira las cartas de los fantasmas para ver los ejemplos de las diferentes velocidades)",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, escucha la velocidad del fantasma. Si no es 1,0m/s o 3,0m/s, <i>NO</i> es un Revenant",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Shade",
+            "name": "Sombra",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "35%",
+            "hunt_sanity_low": "35%",
+            "hunt_sanity_high": "35%",
+            "evidence": [
+                "EMF 5",
+                "Writing",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Es el único fantasma que puede aparecer con el modelo de sombra en un evento de Círculo de Invocación, la Caja de Música o la Mano de Mono",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No puede realizar eventos de canto <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='showWiki()'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No puede realizar la interacción «levantar y lanzar al jugador» con el objeto <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='showWiki()'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Prefiere el modelo de sombra durante los eventos",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No caza si está en la misma habitación que un jugador",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No hace eventos en la misma habitación que el jugador (pero puede iniciarlos fuera y teletransportarse al jugador)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No hace interacciones que resulten en EMF 2, EMF 3 o EMF 5 mientras esté en la misma habitación que el fantasma, incluyendo Escritura Fantasmal o apagar una vela (puede salir de la sala e interactuar con cosas dentro)",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No hace interacciones que resulten en EMF 2 o EMF 3 mientras esté en la misma habitación que el fantasma, incluyendo Escritura Fantasmal o apagar una vela (puede salir de la sala e interactuar con cosas dentro)",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    },
+                    {
+                        "data": "Hace más eventos fantasmales cuanto más baja sea la cordura (no puede hacer eventos con un 100% de cordura)",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No apaga fuentes de fuego durante la cacería si está en la misma sala que el jugador (ten cuidado con los límites reales o buggeados de la habitación) <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='showWiki()'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "No inicia cacería hasta el 35% de cordura media",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si tienes el Círculo de Invocación, enciéndelo, si el fantasma tiene el modelo de sombra, es una Sombra (también funciona con los eventos de la Caja de Música y la Mano de Mono) ",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/shade/tests/shade-test-1.webp"
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Una vez descubras la habitación del fantasma, coloca un crucifijo para que cubra toda la sala y sensores de movimiento en todas las entradas. Presta atención a la localización del fantasma utilizando los sensores. Si el fantasma no hace nada mientras está en la habitación (y tú también te encuentras en ella), podría ser una Sombra",
+                        "definitive": false,
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Coloca múltiples fuentes de fuego encendidas en una sala lejos de cualquier borde de la habitación. Atrapa al fantasma en un loop o mantenlo en la misma posición, asegurándote de que está en la misma sala que tú mientras caza (ten cuidado con los límites buggeados de la habitación). Si después de múltiples cacerías no ha apagado ninguna fuente de fuego mientras caza en la misma sala que tú, podría ser una Sombra <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;'>",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma hace un evento de canto, <i>NO</i> es una Sombra. <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='showWiki()'>",
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma hace cualquier interacción que resulte en EMF 2, EMF 3 o EMF 4 en la misma habitación que el jugador, <i>NO</i> es una Sombra",
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma intenta o inicia una cacería estando en la misma habitación que el jugador, <i>NO</i> es una Sombra",
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma intenta cazar con una cordura media superior al 35%, <i>NO</i> es una Sombra",
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma hace cualquier evento mientras la cordura media está al 100%, <i>NO</i> es una Sombra",
+                        "image": null
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Si el fantasma apaga una fuente de fuego en plena cacería mientras se encuentra en la misma sala que el jugador (ten cuidado con los límites reales o buggeados de la habitación), <i>NO</i> es una Sombra <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;'>",
+                        "image": "../../assets/ghosts/shade/tests/shade-anti-test-1.webp"
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Spirit",
+            "name": "Espíritu",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Spirit Box",
+                "Writing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Tarda 180s en intentar iniciar cacería después de haber usado el incienso, en lugar de los 90s estándares",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Después de haber utilizado el incienso en el fantasma, espera 150-170s y úsalo nuevamente (empieza un temporizador). Si el fantasma caza a los 60s del segundo uso (lo menos que tarda un Demonio), es un Espíritu. Nota: esta prueba puede fallar si el fantasma no recibe la dosis de incienso la segunda ocasión",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Ability",
+                        "data": "Inicia un temporizador tan pronto como hayas utilizado el incienso en el fantasma. Si caza antes de los 180s, <i>NO</i> es un Espíritu",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Thaye",
+            "name": "Thaye",
+            "min_speed": 1.0,
+            "max_speed": 2.75,
+            "alt_speed": null,
+            "speed_is_range": true,
+            "has_los": false,
+            "hunt_sanity": "75%",
+            "hunt_sanity_low": "15%",
+            "hunt_sanity_high": "75%",
+            "evidence": [
+                "Ghost Orbs",
+                "Writing",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "La respuesta a su edad en el Tablero Ouija aumenta a medida que el Thaye envejece",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "El fantasma trata de envejecer cada 1-2 minutos. Si el jugador está en la misma habitación cuando lo intenta, envejece; de lo contrario, espera 30s y lo reintentará",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Más activo cuando es joven",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [
+                    {
+                        "data": "Caza al 75% cuando es joven y al 15% cuando es mayor",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "2,75m/s cuando es joven y 1,0m/s cuando es mayor",
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "<b>No acelera en Línea De Visión</b>",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si tienes el Tablero de Ouija, pregunta por la edad del fantasma. Después de un tiempo, pregunta nuevamente. Si el número ha aumentado, es un Thaye",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/thaye/tests/thaye-test-1.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si la velocidad disminuye cada cacería y el fantasma no tiene LDV, es un Thaye",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, si la velocidad del fantasma no acelera en LDV, podría ser un Thaye",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, si el fantasma acelera en LDV, <i>NO</i> es un Thaye",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "The Mimic",
+            "name": "Mímico",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "10%",
+            "hunt_sanity_high": "100%",
+            "evidence": [
+                "Spirit Box",
+                "Ultraviolet",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Siempre muestra Orbes Espectrales como evidencia adicional, incluso cuando se juegue con 0 evidencias",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [
+                    {
+                        "data": "El comportamiento del fantasma cambia cada 30s-2 minutos, llevando a un comportamiento inconsistente dependiendo del tipo de fantasma que esté imitando",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [
+                    {
+                        "data": "Copia el comportamiento del fantasma que imita en el momento",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [
+                    {
+                        "data": "Copia la velocidad del fantasma que imita en el momento",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Con 0 evidencias, comprueba si la habitación favorita del fantasma tiene Orbes Espectrales. Si los hay, es un Mímico",
+                        "definitive": true,
+                        "image": null
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Presta atención al comportamiento del fantasma cada cacería. Si este cambia drásticamente entre cacerías (parece que es un fantasma diferente en cada una), es un Mimico",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Comprueba la habitación favorita del fantasma en busca de Orbes Espectrales. Si <i>NO</i> hay, <i>NO</i> es un Mímico",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "The Twins",
+            "name": "Gemelos",
+            "min_speed": 1.5,
+            "max_speed": 1.9,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Spirit Box",
+                "Freezing"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Puede hacer 2 interacciones al mismo tiempo, una en su radio estándar (2,12m, 4,24m en mapas grandes) y el otro en su rango extendido (8,48m, 16,97m en mapas grandes) <img class='wiki-link' src='../../assets/ghosts/shared/warn.png' height='15' style='margin-bottom: -3px; width: 15px !important;' onclick='openWikiPath(\"ghost-data.interaction-range\")'>",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "La velocidad del fantasma durante una cacería puede ser de 1,5m/s o 1,9m/s",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Activa los sensores de movimiento, pisa la sal y responde a la Caja Espectral solo en su localización física",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [],
+                "hunt_sanity": [],
+                "hunt_speed": [
+                    {
+                        "data": "1,5m/s cuando caza a partir de su rango estándar, 1,9m/s cuando inicia cacería en su rango extendido",
+                        "include_on_card": true
+                    }
+                ],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si la velocidad del fantasma entre cacerías varía entre 1,5m/s y 1,9m/s, pueden ser Los Gemelos<br><br><i>Nota: Obambo tiene velocidades similares.</i>",
+                        "definitive": false,
+                        "image": null
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Si hay interacciones lejos de la habitación del fantasma constantemente, pueden ser los Gemelos",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": []
+            }
+        },
+        {
+            "ghost": "Wraith",
+            "name": "Espectro",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "EMF 5",
+                "Spirit Box",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "No toca ni interactúa de ninguna manera con la sal",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "No se ralentiza con la sal de nivel 3 durante una cacería",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [],
+                "abilities": [
+                    {
+                        "data": "Puede teletransportarse a cualquier jugador de manera aleatoria, dejando EMF 2 o EMF 5 en su nueva localización (a la altura de los pies). Vuelve a su habitación favorita después de teletransportarse.",
+                        "is_0_evi": false,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Puede teletransportarse a cualquier jugador de manera aleatoria, dejando EMF 2 en su nueva localización",
+                        "note": "El Espectro es el único fantasma que puede teletransportarse a un jugador fuera de un evento",
+                        "is_0_evi": true,
+                        "include_on_card": false
+                    }
+                ],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si ves que el fantasma camina sobre la sal durante un evento o una cacería sin interactuar con ella, es un Espectro",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/wraith/tests/wraith-test-2.webp"
+                    },
+                    {
+                        "type": "Tell",
+                        "data": "Coloca una pila de sal debajo de un sensor de movimiento de Nivel 1 o 2, asegurándote de que la sal cubre la línea del láser por completo. Si se activa pero la sal sigue intacta, es un Espectro",
+                        "definitive": true,
+                        "image": "../../assets/ghosts/wraith/tests/wraith-test-1.webp"
+                    },
+                    {
+                        "type": "Ability",
+                        "data": "Si mientras estás investigando obtienes EMF 2 sin ninguna interacción cerca de ti, puede que un Espectro acabe de utilizar su habilidad para teletransportarse",
+                        "definitive": false,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si el fantasma interactúa con la sal de cualquier forma, <i>NO</i> es un Espectro",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Yokai",
+            "name": "Yokai",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "80%",
+            "evidence": [
+                "Spirit Box",
+                "Ghost Orbs",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Su rango de detección y escucha es de 2,5m y menos durante cacerías",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Es más activo cuando se habla cerca de él",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Hablar en la misma habitacion que el Yokai puede resultar en el inicio de una cacería a partir del 80% de cordura media",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [
+                    {
+                        "data": "Puede cazar a partir del 80% de cordura cuando se habla en la misma habitación que él, de normal inicia cacería al 50%",
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, habla (o presiona el chat global) estando a una distancia en la que un fantasma normal pueda oírte pero un Yokai no y espera a ver si el fantasma se dirige hacia ti. Si no te detecta, es un Yokai",
+                        "definitive": true,
+                        "image": null
+                    }
+                ],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Durante una cacería, habla (o presiona el chat global) estando a una distancia en la que un fantasma normal pueda oírte pero un Yokai no y espera a ver si el fantasma se dirige hacia ti. Si te detecta, <i>NO</i> es un Yokai",
+                        "image": null
+                    }
+                ]
+            }
+        },
+        {
+            "ghost": "Yurei",
+            "name": "Yurei",
+            "min_speed": 1.7,
+            "max_speed": null,
+            "alt_speed": null,
+            "speed_is_range": false,
+            "has_los": true,
+            "hunt_sanity": "50%",
+            "hunt_sanity_low": "50%",
+            "hunt_sanity_high": "50%",
+            "evidence": [
+                "Ghost Orbs",
+                "Freezing",
+                "DOTs"
+            ],
+            "nightmare_evidence": null,
+            "wiki": {
+                "tells": [
+                    {
+                        "data": "Es el único fantasma que puede interactuar o cerrar la puerta de salida fuera de un evento o cacería",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    },
+                    {
+                        "data": "Debe abrir o cerrar completamente una puerta cuando realiza interacciones con puertas.",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "behaviors": [
+                    {
+                        "data": "Quemar incienso cerca del fantasma lo obligará a entrar en el «estado de habitación favorita» durante los 90 segundos que dura el efecto del incienso",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "abilities": [
+                    {
+                        "data": "Puede cerrar una puerta por completo y drenar la cordura de los jugadores un 15% si están en la habitación",
+                        "is_0_evi": true,
+                        "include_on_card": true
+                    }
+                ],
+                "hunt_sanity": [],
+                "hunt_speed": [],
+                "evidence": [],
+                "confirmation_tests": [],
+                "elimination_tests": [
+                    {
+                        "type": "Tell",
+                        "data": "Si en algún momento el fantasma interactúa con la puerta y esta no se abre o cierra completamente, <i>NO</i> es un Yurei",
+                        "image": "../../assets/ghosts/yurei/tests/yurei-door-test.webp"
+                    },
+                    {
+                        "type": "Behavior",
+                        "data": "Coloca sensores de movimiento (o sal) en las entradas de la habitación y ahuyenta al fantasma. Si el fantasma abandona la habitación antes de 90 segundos, <i>NO</i> es un Yurei",
+                        "image": "../../assets/ghosts/yurei/tests/yurei-anti-test-1.webp"
+                    }
+                ]
+            }
+        }
+    ],
+    "version": "v0.19.0.0",
+    "journal_type": "v2",
+    "evidence": {
+        "EMF 5": "EMF 5",
+        "Ultraviolet": "Ultravioleta",
+        "Writing": "Escritura",
+        "Freezing": "Temperaturas Heladas",
+        "DOTs": "DOTS",
+        "Ghost Orbs": "Orbes",
+        "Spirit Box": "Caja Espectral"
+    }
+}

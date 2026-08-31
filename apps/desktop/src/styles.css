@@ -829,7 +829,7 @@ select {
 }
 .ghost-card__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
@@ -1191,6 +1191,105 @@ select {
   color: #bccbd0;
   font-size: 0.82rem;
   line-height: 1.55;
+}
+.raw-ghost-details {
+  display: grid;
+  gap: 14px;
+}
+.raw-facts {
+  border-bottom: 1px solid #33464f;
+  padding-bottom: 12px;
+}
+.raw-wiki-section {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid #273940;
+  padding-top: 10px;
+}
+.raw-wiki-section h4 {
+  margin: 0;
+  color: #f2cb7f;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.raw-wiki-section ul,
+.raw-wiki-section ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  color: #bccbd0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+.raw-wiki-section li {
+  padding-left: 2px;
+}
+.raw-data {
+  white-space: normal;
+}
+.raw-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+.raw-badge {
+  border: 1px solid #46616a;
+  border-radius: 4px;
+  padding: 1px 4px;
+  color: #f2cb7f;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.raw-note {
+  display: block;
+  margin-top: 3px;
+  color: #8fa3ae;
+  font-size: 0.72rem;
+}
+.raw-test-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 3px;
+  color: #dbe6e8;
+}
+.raw-image-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.raw-image-list img {
+  width: min(170px, 100%);
+  max-height: 130px;
+  border: 1px solid #46616a;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.raw-data > img {
+  width: 15px;
+  height: 15px;
+  margin: 0 3px;
+  vertical-align: text-bottom;
+}
+.ghost-audio-button {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  margin: 0 3px;
+  padding: 3px;
+  place-items: center;
+  vertical-align: middle;
+}
+.ghost-audio-button img {
+  width: 14px;
+  height: 14px;
 }
 .reason-list {
   list-style: none;

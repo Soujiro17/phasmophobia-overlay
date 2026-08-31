@@ -1,9 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { BpmCalculator } from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { LocalDataProvider, type ContentSnapshot } from "@phasmo/data";
+import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 import { FakeClock, TimerEngine, type TimerScheduler } from "@phasmo/timers";
 import {
   PERFORMANCE_BUDGETS,
@@ -13,9 +13,9 @@ import {
   percentile,
 } from "../../apps/desktop/src/security/performance.ts";
 
-const snapshot = JSON.parse(
-  readFileSync("content/snapshots/normalized-content.json", "utf8"),
-) as ContentSnapshot;
+const dataProvider = createGhostsJsonProvider();
+const ghosts = await dataProvider.getGhosts("en");
+const evidences = await dataProvider.getEvidences("en");
 const reportMeasurements: Array<{
   label: string;
   iterations: number;
@@ -78,7 +78,7 @@ describe("S11 performance instrumentation and budgets", () => {
   });
 
   it("[TR-596][TR-597][TR-599][TR-601] keeps candidate/filter operations within their local budgets", () => {
-    const engine = new CandidateEngine(snapshot.ghosts, snapshot.evidences);
+    const engine = new CandidateEngine(ghosts, evidences);
     const state = engine.initialState();
     const candidate = benchmark("candidate-recalculation", 1_000, () => {
       engine.evaluate(state);
@@ -118,8 +118,7 @@ describe("S11 performance instrumentation and budgets", () => {
   });
 
   it("[TR-598][TR-603][TR-604] records external-only limits instead of claiming them", () => {
-    const provider = new LocalDataProvider(snapshot);
-    expect(provider).toBeDefined();
+    expect(dataProvider).toBeDefined();
     expect(PERFORMANCE_BUDGETS.startupMs).toBe(3_000);
     expect("Windows/Tauri/game machine").toContain("Windows");
   });

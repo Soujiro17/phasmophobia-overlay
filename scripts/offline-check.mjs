@@ -33,10 +33,10 @@ const checks = [
   {
     id: "OFF-003-local-bundles",
     status:
-      /normalized-content\.json/u.test(text) && /assets-manifest\.json/u.test(text)
+      /source\/ghosts\.json/u.test(text) && /assets-manifest\.json/u.test(text)
         ? "PASS"
         : "FAIL",
-    details: "Desktop wiring references bundled content and asset manifests",
+    details: "Desktop wiring references the raw ghost catalog and bundled asset manifest",
   },
 ];
 const config = JSON.parse(

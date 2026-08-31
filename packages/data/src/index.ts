@@ -427,3 +427,16 @@ export {
   type LocalSnapshotLoader,
   type PhasmoDataProvider,
 } from "./local-provider.ts";
+
+export {
+  GhostsJsonDataError,
+  GhostsJsonDataProvider,
+  ghostsJsonSchema,
+  slugify,
+  toDomainGhost,
+  type GhostsJsonPayload,
+  type GhostsJsonProviderOptions,
+  type RawGhostRecord,
+  type RawGhostTest,
+  type RawGhostWikiItem,
+} from "./ghosts-json.ts";

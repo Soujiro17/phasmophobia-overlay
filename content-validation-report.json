@@ -1,9 +1,8 @@
 {
   "status": "PASS",
-  "snapshotPath": "content/snapshots/normalized-content.json",
+  "sourcePath": "content/source/ghosts.json",
+  "remoteAssetUrls": 0,
   "issues": [],
-  "networkRequests": 0,
-  "sourceVersion": "spanish-investigation-2026.08.29",
-  "extractedAt": "2026-08-29T12:00:00+00:00",
-  "payloadSha256": "45d00abd84555e09b569ccf919d55fd671d9b665e119b9955a29c10386845a7d"
+  "ghostCount": 30,
+  "evidenceCount": 7
 }

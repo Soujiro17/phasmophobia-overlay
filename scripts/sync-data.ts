@@ -1,78 +1,47 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
-import { normalizeContent, type ContentSnapshot } from "../packages/data/src/index.ts";
-import {
-  isDirectScript,
-  jsonReport,
-  outputPath,
-  parseArgs,
-  readJson,
-  repositoryRoot,
-  sha256,
-  stableJson,
-} from "./shared.ts";
-
-export interface ContentSyncOptions {
-  root?: string;
-  input?: string;
-  output?: string;
-  report?: string;
-}
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { ghostsJsonSchema } from "../packages/data/src/index.ts";
+import { isDirectScript, jsonReport, outputPath, parseArgs, repositoryRoot } from "./shared.ts";
 
 export interface ContentSyncReport {
   status: "PASS" | "FAIL";
-  sourceVersion?: string;
-  extractedAt?: string;
-  payloadSha256?: string;
-  snapshotPath: string;
+  sourcePath: string;
+  ghostCount?: number;
+  evidenceCount?: number;
+  remoteAssetUrls: number;
   issues: string[];
-  networkRequests: number;
 }
 
-export function syncData(options: ContentSyncOptions = {}): ContentSnapshot {
-  const root = resolve(options.root ?? repositoryRoot);
-  const inputPath = outputPath(root, options.input, "content/source/fixture-content.json");
-  const outputPathValue = outputPath(
-    root,
-    options.output,
-    "content/snapshots/normalized-content.json",
-  );
-  const reportPath = outputPath(root, options.report, "content-validation-report.json");
-  const source = readJson(inputPath);
-  const payloadSha256 = sha256(stableJson(source));
+export function validateGhostSource(root = repositoryRoot): ContentSyncReport {
+  const sourcePath = outputPath(root, undefined, "content/source/ghosts.json");
+  const reportPath = outputPath(root, undefined, "content-validation-report.json");
   const report: ContentSyncReport = {
     status: "FAIL",
-    snapshotPath: relative(root, outputPathValue).replaceAll("\\", "/"),
+    sourcePath: "content/source/ghosts.json",
+    remoteAssetUrls: 0,
     issues: [],
-    networkRequests: 0,
   };
   try {
-    const snapshot = normalizeContent(source, payloadSha256);
-    report.status = "PASS";
-    report.sourceVersion = snapshot.contentVersion.sourceVersion;
-    report.extractedAt = snapshot.contentVersion.extractedAt;
-    report.payloadSha256 = payloadSha256;
-    mkdirSync(dirname(outputPathValue), { recursive: true });
-    writeFileSync(outputPathValue, `${JSON.stringify(snapshot, null, 2)}\n`, "utf8");
-    jsonReport(reportPath, report);
-    return snapshot;
+    const text = readFileSync(sourcePath, "utf8");
+    const parsed = ghostsJsonSchema.parse(JSON.parse(text));
+    report.ghostCount = parsed.ghosts.length;
+    report.evidenceCount = Object.keys(parsed.evidence).length;
+    report.remoteAssetUrls = (text.match(/https?:\/\//g) ?? []).length;
+    if (report.remoteAssetUrls > 0) report.issues.push("ghosts.json contains remote asset URLs");
+    report.status = report.issues.length === 0 ? "PASS" : "FAIL";
   } catch (error) {
-    report.issues = error instanceof Error ? [error.message] : [String(error)];
-    jsonReport(reportPath, report);
-    throw error;
+    report.issues = [error instanceof Error ? error.message : String(error)];
   }
+  jsonReport(reportPath, report);
+  return report;
 }
 
 export function main(): void {
   const args = parseArgs(process.argv.slice(2));
-  const options: ContentSyncOptions = {};
-  const input = args.get("input");
-  const output = args.get("output");
-  const report = args.get("report");
-  if (input) options.input = input;
-  if (output) options.output = output;
-  if (report) options.report = report;
-  syncData(options);
+  const root = resolve(args.get("root") ?? repositoryRoot);
+  const report = validateGhostSource(root);
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  if (report.status === "FAIL") process.exitCode = 1;
 }
 
 if (isDirectScript(import.meta.url)) main();

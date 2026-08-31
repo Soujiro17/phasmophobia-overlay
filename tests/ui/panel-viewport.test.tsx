@@ -3,19 +3,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { LocalDataProvider } from "@phasmo/data";
 import { OfflineMapService } from "@phasmo/maps";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { OverlayApp, type OverlayServices } from "@phasmo/ui";
-import snapshot from "../../content/snapshots/normalized-content.json";
 import assetManifest from "../../assets-manifest.json";
+import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 const stylesheet = readFileSync(resolve(process.cwd(), "apps/desktop/src/styles.css"), "utf8");
 
 async function services(): Promise<OverlayServices> {
-  const provider = new LocalDataProvider(snapshot);
+  const provider = createGhostsJsonProvider();
   const [ghosts, evidences] = await Promise.all([
     provider.getGhosts("en"),
     provider.getEvidences("en"),
@@ -68,7 +67,7 @@ describe("FPS-A12 distributed panel viewport contract", () => {
       />,
       { container: root },
     );
-    const panel = await screen.findByRole("region", { name: "Evidence and candidates" });
+    const panel = await screen.findByRole("region", { name: "Panel de evidencias" });
     const body = panel.querySelector<HTMLElement>(".distributed-panel__body");
     expect(body).not.toBeNull();
     expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");

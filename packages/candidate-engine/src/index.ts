@@ -445,7 +445,8 @@ export function evaluateObservation(
     case "los": {
       const compatible =
         observation.accelerates ===
-        (ghost.speed.losAcceleration !== undefined && ghost.speed.losAcceleration > 0);
+        (ghost.speed.losAcceleration !== undefined && ghost.speed.losAcceleration > 0) ||
+        ghost.speed.hasLos === true;
       return reason(
         compatible ? "los-compatible" : "los-incompatible",
         compatible ? "supports" : "eliminates",

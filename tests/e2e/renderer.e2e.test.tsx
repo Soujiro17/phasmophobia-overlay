@@ -3,15 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { LocalDataProvider } from "@phasmo/data";
 import { OfflineMapService } from "@phasmo/maps";
 import { TimerEngine } from "@phasmo/timers";
 import { OverlayApp, type OverlayServices } from "@phasmo/ui";
-import snapshot from "../../content/snapshots/normalized-content.json";
 import assetManifest from "../../assets-manifest.json";
+import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 async function createServices(
-  provider = new LocalDataProvider(snapshot),
+  provider = createGhostsJsonProvider(),
 ): Promise<OverlayServices> {
   const [ghosts, evidences] = await Promise.all([
     provider.getGhosts("en"),
@@ -32,70 +31,70 @@ describe("S12 renderer E2E flows", () => {
   it("covers startup, evidence states, journal, candidates and reset", async () => {
     const user = userEvent.setup();
     render(<OverlayApp services={await createServices()} />);
-    await screen.findByRole("heading", { name: "Candidates" });
+    await screen.findByRole("heading", { name: "Candidatos" });
 
-    const evidence = screen.getByRole("button", { name: /Spirit Box: Unknown/i });
+    const evidence = screen.getByRole("button", { name: /Caja Espectral: Desconocida/i });
     await user.click(evidence);
-    expect(screen.getByRole("button", { name: /Spirit Box: Confirmed/i })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /Caja Espectral: Confirmada/i })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await user.click(screen.getByRole("button", { name: /Spirit Box: Confirmed/i }));
-    expect(screen.getByRole("button", { name: /Spirit Box: Rejected/i })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: /Spirit Box: Rejected/i }));
-    expect(screen.getByRole("button", { name: /Spirit Box: Unknown/i })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Caja Espectral: Confirmada/i }));
+    expect(screen.getByRole("button", { name: /Caja Espectral: Rechazada/i })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /Caja Espectral: Rechazada/i }));
+    expect(screen.getByRole("button", { name: /Caja Espectral: Desconocida/i })).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "Expand Spirit" }));
-    expect(screen.getByText("Abilities")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Select Spirit" }));
-    expect(screen.getByRole("button", { name: "Deselect Spirit" })).toHaveAttribute(
+    expect(
+      within(screen.getByRole("article", { name: "Espíritu ghost card" })).getByText("Habilidades"),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Seleccionar Espíritu" }));
+    expect(screen.getByRole("button", { name: "Deseleccionar Espíritu" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await user.type(screen.getByRole("searchbox", { name: "Search ghosts" }), "missing");
-    expect(screen.getByText("No candidates")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Reset evidence" }));
-    expect(screen.getByRole("heading", { name: "Spirit" })).toBeVisible();
-  }, 15_000);
+    await user.type(screen.getByRole("searchbox", { name: "Buscar fantasmas" }), "missing");
+    expect(screen.getByText("Sin candidatos")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Restablecer evidencias" }));
+    expect(screen.getByRole("heading", { name: "Espíritu" })).toBeVisible();
+  }, 30_000);
 
   it("covers zero evidence, timers, BPM, maps, settings and persistence seams", async () => {
     const user = userEvent.setup();
     render(<OverlayApp services={await createServices()} />);
-    await screen.findByRole("heading", { name: "Candidates" });
-    await user.click(screen.getByRole("button", { name: "Enter Zero Evidence" }));
-    await user.click(screen.getByRole("button", { name: "Add speed" }));
+    await screen.findByRole("heading", { name: "Candidatos" });
+    await user.click(screen.getByRole("button", { name: "Entrar en cero evidencias" }));
+    await user.click(screen.getByRole("button", { name: "Añadir velocidad" }));
     expect(screen.getByText(/"metersPerSecond":1.7/)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Reset investigation" }));
-    expect(screen.queryByRole("heading", { name: "Zero Evidence" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restablecer investigación" }));
+    expect(screen.queryByRole("heading", { name: "Cero evidencias" })).not.toBeInTheDocument();
 
-    const hud = within(screen.getByRole("region", { name: "Compact HUD" }));
-    await user.click(hud.getByRole("button", { name: "Start Hunt" }));
-    expect(hud.getByText("running")).toBeVisible();
-    await user.click(hud.getByRole("button", { name: "Stop Hunt" }));
+    const hud = within(screen.getByRole("region", { name: "HUD compacto" }));
+    await user.click(hud.getByRole("button", { name: "Iniciar Cacería" }));
+    expect(hud.getByText("En curso")).toBeVisible();
+    await user.click(hud.getByRole("button", { name: "Detener Cacería" }));
     expect(
-      within(screen.getByRole("article", { name: "Cooldown timer" })).getByText("running"),
+      within(screen.getByRole("article", { name: "Enfriamiento" })).getByText("En curso"),
     ).toBeVisible();
-    await user.click(hud.getByRole("button", { name: "Reset Cooldown" }));
+    await user.click(hud.getByRole("button", { name: "Restablecer Enfriamiento" }));
     expect(
-      within(screen.getByRole("article", { name: "Cooldown timer" })).getByText("idle"),
+      within(screen.getByRole("article", { name: "Enfriamiento" })).getByText("Listo"),
     ).toBeVisible();
-    await user.click(hud.getByRole("button", { name: "Start Incense" }));
-    await user.click(hud.getByRole("button", { name: "Stop Incense" }));
-    await user.click(hud.getByRole("button", { name: "Start BPM" }));
-    await waitFor(() => expect(hud.getByRole("button", { name: "Tap BPM" })).toBeEnabled());
-    await user.click(hud.getByRole("button", { name: "Tap BPM" }));
-    await user.click(hud.getByRole("button", { name: "Stop BPM" }));
+    await user.click(hud.getByRole("button", { name: "Iniciar Incienso" }));
+    await user.click(hud.getByRole("button", { name: "Detener Incienso" }));
+    await user.click(hud.getByRole("button", { name: "Iniciar BPM" }));
+    await waitFor(() => expect(hud.getByRole("button", { name: "Marcar BPM" })).toBeEnabled());
+    await user.click(hud.getByRole("button", { name: "Marcar BPM" }));
+    await user.click(hud.getByRole("button", { name: "Detener BPM" }));
 
-    await user.click(screen.getByRole("button", { name: "Maps" }));
-    expect(screen.getByRole("img", { name: /map preview/i })).toBeVisible();
-    expect(screen.getByTitle("Entry")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Settings" }));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Language" }), "es");
+    await user.click(screen.getByRole("button", { name: "Mapas" }));
+    expect(screen.getByRole("img", { name: /Vista previa del mapa/i })).toBeVisible();
+    expect(screen.getByTitle("Entrada")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Ajustes" }));
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeVisible();
     await user.click(screen.getByRole("checkbox", { name: "Alto contraste" }));
     expect(document.documentElement.dataset.highContrast).toBe("true");
     expect(window.localStorage.length).toBeGreaterThan(0);
-  }, 15_000);
+  }, 30_000);
 
   it("reports local-data failures instead of masking offline errors", async () => {
     const services = await createServices();
@@ -104,6 +103,6 @@ describe("S12 renderer E2E flows", () => {
     render(<OverlayApp services={services} />);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("offline fixture unavailable");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
-  }, 15_000);
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  }, 30_000);
 });

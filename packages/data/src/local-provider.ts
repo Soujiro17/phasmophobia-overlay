@@ -14,6 +14,7 @@ export type LocaleCatalog = Record<string, string>;
 
 export interface PhasmoDataProvider {
   getGhosts(locale: Locale): Promise<Ghost[]>;
+  getRawGhosts?(locale: Locale): Promise<import("./ghosts-json.ts").RawGhostRecord[]>;
   getEvidences(locale: Locale): Promise<Evidence[]>;
   getMaps(locale: Locale): Promise<Map[]>;
   getMechanics(): Promise<GameMechanics>;

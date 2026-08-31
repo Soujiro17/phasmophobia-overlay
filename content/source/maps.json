@@ -1,0 +1,287 @@
+[
+  {
+    "id": "training-ground",
+    "name": {
+      "en": "Campo de entrenamiento",
+      "es": "Campo de entrenamiento"
+    },
+    "size": "small",
+    "floors": [
+      {
+        "id": "ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1024,
+        "height": 768
+      }
+    ],
+    "markers": [
+      {
+        "id": "training-entry",
+        "kind": "room",
+        "label": {
+          "en": "Entry",
+          "es": "Entrada"
+        },
+        "x": 0.5,
+        "y": 0.5,
+        "floorId": "ground"
+      }
+    ]
+  },
+  {
+    "id": "6-tanglewood-drive",
+    "name": {
+      "en": "6 Tanglewood Drive",
+      "es": "6 Tanglewood Drive"
+    },
+    "size": "small",
+    "floors": [
+      {
+        "id": "6-tanglewood-drive-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "13-willow-street",
+    "name": {
+      "en": "13 Willow Street",
+      "es": "13 Willow Street"
+    },
+    "size": "small",
+    "floors": [
+      {
+        "id": "13-willow-street-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "42-edgefield-road",
+    "name": {
+      "en": "42 Edgefield Road",
+      "es": "42 Edgefield Road"
+    },
+    "size": "medium",
+    "floors": [
+      {
+        "id": "42-edgefield-road-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "10-ridgeview-court",
+    "name": {
+      "en": "10 Ridgeview Court",
+      "es": "10 Ridgeview Court"
+    },
+    "size": "medium",
+    "floors": [
+      {
+        "id": "10-ridgeview-court-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "grafton-farmhouse",
+    "name": {
+      "en": "Granja Grafton",
+      "es": "Granja Grafton"
+    },
+    "size": "medium",
+    "floors": [
+      {
+        "id": "grafton-farmhouse-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "bleasdale-farmhouse",
+    "name": {
+      "en": "Granja Bleasdale",
+      "es": "Granja Bleasdale"
+    },
+    "size": "medium",
+    "floors": [
+      {
+        "id": "bleasdale-farmhouse-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "maple-lodge-campsite",
+    "name": {
+      "en": "Campamento Maple Lodge",
+      "es": "Campamento Maple Lodge"
+    },
+    "size": "large",
+    "floors": [
+      {
+        "id": "maple-lodge-campsite-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "camp-woodwind",
+    "name": {
+      "en": "Campamento Woodwind",
+      "es": "Campamento Woodwind"
+    },
+    "size": "large",
+    "floors": [
+      {
+        "id": "camp-woodwind-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "prison",
+    "name": {
+      "en": "Prisión",
+      "es": "Prisión"
+    },
+    "size": "large",
+    "floors": [
+      {
+        "id": "prison-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "brownstone-high-school",
+    "name": {
+      "en": "Instituto Brownstone",
+      "es": "Instituto Brownstone"
+    },
+    "size": "large",
+    "floors": [
+      {
+        "id": "brownstone-high-school-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "sunny-meadows",
+    "name": {
+      "en": "Sunny Meadows",
+      "es": "Sunny Meadows"
+    },
+    "size": "large",
+    "floors": [
+      {
+        "id": "sunny-meadows-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  },
+  {
+    "id": "point-hope",
+    "name": {
+      "en": "Point Hope",
+      "es": "Point Hope"
+    },
+    "size": "medium",
+    "floors": [
+      {
+        "id": "point-hope-ground",
+        "name": {
+          "en": "Ground floor",
+          "es": "Planta baja"
+        },
+        "imageAssetId": "map-training-ground",
+        "width": 1920,
+        "height": 1080
+      }
+    ],
+    "markers": []
+  }
+]
