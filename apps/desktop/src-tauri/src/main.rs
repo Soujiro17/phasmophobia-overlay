@@ -12,17 +12,18 @@ const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
 const LAYOUT_FILE_NAME: &str = "layout-v2.json";
 const LAYOUT_BACKUP_NAME: &str = "layout-v2.json.bak";
 const LAYOUT_TEMP_NAME: &str = "layout-v2.json.tmp";
-const LAYOUT_SCHEMA_VERSION: u32 = 3;
+const LAYOUT_SCHEMA_VERSION: u32 = 4;
 const MIN_VIRTUAL_COORDINATE: i64 = -10_000_000;
 const MAX_VIRTUAL_COORDINATE: i64 = 10_000_000;
 const MAX_RECT_DIMENSION: i64 = 10_000_000;
-const PANEL_IDS: [&str; 6] = [
+const PANEL_IDS: [&str; 7] = [
     "evidence",
     "timer-hunt",
     "timer-incense",
     "timer-cooldown",
     "bpm",
     "controls",
+    "maps",
 ];
 const MIN_VISIBLE_WIDTH: i32 = 48;
 const MIN_VISIBLE_HEIGHT: i32 = 32;
@@ -54,6 +55,7 @@ enum PanelId {
     TimerCooldown,
     Bpm,
     Controls,
+    Maps,
 }
 
 impl PanelId {
@@ -65,8 +67,9 @@ impl PanelId {
             "timer-cooldown" => Ok(Self::TimerCooldown),
             "bpm" => Ok(Self::Bpm),
             "controls" => Ok(Self::Controls),
+            "maps" => Ok(Self::Maps),
             _ => Err(format!(
-                "unknown panel id `{value}`; expected one of evidence, timer-hunt, timer-incense, timer-cooldown, bpm, controls"
+                "unknown panel id `{value}`; expected one of evidence, timer-hunt, timer-incense, timer-cooldown, bpm, controls, maps"
             )),
         }
     }
@@ -79,6 +82,7 @@ impl PanelId {
             Self::TimerCooldown => "panel-timer-cooldown",
             Self::Bpm => "panel-bpm",
             Self::Controls => "panel-controls",
+            Self::Maps => "panel-maps",
         }
     }
 
@@ -90,10 +94,11 @@ impl PanelId {
             Self::TimerCooldown => "timer-cooldown",
             Self::Bpm => "bpm",
             Self::Controls => "controls",
+            Self::Maps => "maps",
         }
     }
 
-    const fn all() -> [Self; 6] {
+    const fn all() -> [Self; 7] {
         [
             Self::Evidence,
             Self::TimerHunt,
@@ -101,6 +106,7 @@ impl PanelId {
             Self::TimerCooldown,
             Self::Bpm,
             Self::Controls,
+            Self::Maps,
         ]
     }
 }
@@ -154,7 +160,7 @@ struct InteractionRescueRegistration {
 }
 
 /// Serializes native window creation/destruction and layout persistence used by
-/// concurrent panel renderers. Each renderer initializes the shared six-window
+/// concurrent panel renderers. Each renderer initializes the shared seven-window
 /// surface, so two first mounts must not both observe a missing label and race
 /// WebviewWindowBuilder or overwrite a final drag with a stale layout write.
 #[derive(Default)]
@@ -407,7 +413,7 @@ fn validate_layout(document: LayoutDocumentV2) -> Result<LayoutDocumentV2, Strin
     }
     validate_monitor(&document.monitor, "layout monitor")?;
     if document.panels.len() != PANEL_IDS.len() {
-        return Err("panel layout must contain exactly evidence, timer-hunt, timer-incense, timer-cooldown, bpm, and controls".into());
+        return Err("panel layout must contain exactly the seven supported panels".into());
     }
     for id in PANEL_IDS {
         let panel = document
@@ -547,6 +553,7 @@ fn vertical_resize_rect(
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => 240,
         PanelId::Bpm => 360,
         PanelId::Controls => 160,
+        PanelId::Maps => 360,
     };
     let height = rect
         .height
@@ -568,6 +575,7 @@ fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) ->
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
+        PanelId::Maps => (480, 360),
     };
     let width = rect
         .width
@@ -600,6 +608,7 @@ fn default_panel_rect(id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
+        PanelId::Maps => (1000, 720),
     };
     let width = scale_logical(logical_width, monitor.dpi).min(monitor.work_area.width);
     let inset = scale_logical(24, monitor.dpi);
@@ -719,8 +728,37 @@ fn normalize_bootstrap_layout(
     }
 }
 
+fn migrate_previous_layout(bytes: &[u8], monitor: &LayoutMonitor) -> Option<LayoutDocumentV2> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    if value.get("schemaVersion")?.as_u64()? != 3 {
+        return None;
+    }
+    let panels = value.get("panels")?.as_object()?;
+    let previous_panel_ids = [
+        "evidence",
+        "timer-hunt",
+        "timer-incense",
+        "timer-cooldown",
+        "bpm",
+        "controls",
+    ];
+    if panels.len() != previous_panel_ids.len() {
+        return None;
+    }
+
+    let mut migrated = native_default_layout(monitor);
+    for id in previous_panel_ids {
+        let panel: PanelLayout = serde_json::from_value(panels.get(id)?.clone()).ok()?;
+        if panel.id != id {
+            return None;
+        }
+        migrated.panels.insert(id.to_owned(), panel);
+    }
+    Some(migrated)
+}
+
 /// Resolve persisted data without relying on a renderer. Invalid or absent
-/// data intentionally recovers to the same safe, visible six-panel default.
+/// data intentionally recovers to the same safe, visible seven-panel default.
 fn resolve_bootstrap_layout(
     bytes: Option<&[u8]>,
     monitor: &LayoutMonitor,
@@ -732,6 +770,10 @@ fn resolve_bootstrap_layout(
         .ok()
         .and_then(|document| validate_layout(document).ok())
     else {
+        if let Some(previous) = migrate_previous_layout(bytes, monitor) {
+            let normalized = normalize_bootstrap_layout(previous, monitor);
+            return (normalized, true);
+        }
         return (native_default_layout(monitor), true);
     };
     let normalized = normalize_bootstrap_layout(document.clone(), monitor);
@@ -1998,7 +2040,7 @@ mod tests {
         );
         assert_eq!(PanelId::parse("controls").unwrap().as_str(), "controls");
         assert!(PanelId::parse("main").is_err());
-        assert_eq!(PanelId::all().len(), 6);
+        assert_eq!(PanelId::all().len(), 7);
         assert!(PanelId::parse(" Evidence").is_err());
         assert!(PanelId::parse("EVIDENCE").is_err());
     }
@@ -2160,7 +2202,7 @@ mod tests {
     }
 
     #[test]
-    fn layout_validation_requires_all_six_matching_panel_records() {
+    fn layout_validation_requires_all_seven_matching_panel_records() {
         let monitor = LayoutMonitor {
             id: Some("primary".into()),
             work_area: PhysicalRect {
@@ -2255,7 +2297,7 @@ mod tests {
     }
 
     #[test]
-    fn tauri_config_declares_only_hidden_controller_and_six_panel_windows() {
+    fn tauri_config_declares_only_hidden_controller_and_seven_panel_windows() {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let windows = config["app"]["windows"].as_array().unwrap();
@@ -2272,7 +2314,8 @@ mod tests {
                 "panel-timer-incense",
                 "panel-timer-cooldown",
                 "panel-bpm",
-                "panel-controls"
+                "panel-controls",
+                "panel-maps"
             ]
         );
         let main = &windows[0];
@@ -2290,7 +2333,7 @@ mod tests {
     }
 
     #[test]
-    fn native_bootstrap_without_layout_materializes_visible_six_panel_default() {
+    fn native_bootstrap_without_layout_materializes_visible_seven_panel_default() {
         let monitor = LayoutMonitor {
             id: Some("primary".into()),
             work_area: PhysicalRect {
@@ -2483,17 +2526,18 @@ mod tests {
         };
 
         raise_panel_z_index(&mut document, PanelId::Evidence);
-        assert_eq!(document.panels["evidence"].z_index, 6);
+        assert_eq!(document.panels["evidence"].z_index, 7);
         assert_eq!(document.panels["controls"].z_index, 5);
 
         for (index, id) in PANEL_IDS.into_iter().enumerate() {
             document.panels.get_mut(id).unwrap().z_index = 1_000_000 - index as i32;
         }
         raise_panel_z_index(&mut document, PanelId::Bpm);
-        assert_eq!(document.panels["bpm"].z_index, 5);
-        assert_eq!(document.panels["controls"].z_index, 0);
-        assert_eq!(document.panels["timer-hunt"].z_index, 3);
-        assert_eq!(document.panels["evidence"].z_index, 4);
+        assert_eq!(document.panels["bpm"].z_index, 6);
+        assert_eq!(document.panels["maps"].z_index, 0);
+        assert_eq!(document.panels["controls"].z_index, 1);
+        assert_eq!(document.panels["timer-hunt"].z_index, 4);
+        assert_eq!(document.panels["evidence"].z_index, 5);
     }
 
     #[test]

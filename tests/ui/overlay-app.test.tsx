@@ -8,9 +8,9 @@ import {
   GhostSpeedAudioPlayer,
 } from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import assetManifest from "../../assets-manifest.json";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
-import { OfflineMapService } from "@phasmo/maps";
+import maps from "../../content/source/maps.json";
+import { MapsJsonDataProvider } from "@phasmo/data";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
@@ -55,7 +55,7 @@ async function services(): Promise<OverlayServices> {
     candidateEngine: new CandidateEngine(ghosts, evidences),
     timers: new TimerEngine(),
     bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
-    maps: new OfflineMapService(provider, { assetManifest }),
+    maps: new MapsJsonDataProvider(maps),
   };
 }
 
@@ -519,7 +519,7 @@ describe("S8 investigation renderer", () => {
     expect(screen.getByRole("heading", { name: "Candidatos" })).toBeVisible();
   });
 
-  it("renders six independent panel surfaces with stable accessible controls", async () => {
+  it("renders seven independent panel surfaces with stable accessible controls", async () => {
     render(<OverlayApp initialViewMode="panels" services={await services()} />);
     await screen.findByRole("region", { name: "Panel de evidencias" });
     for (const title of ["Cacería (temporizador)", "Incienso (temporizador)", "Enfriamiento (temporizador)"]) {
@@ -714,6 +714,12 @@ describe("S8 investigation renderer", () => {
         },
         controls: {
           bounds: { x: 1576, y: 856, width: 320, height: 160 },
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        maps: {
+          bounds: { x: 800, y: 300, width: 1000, height: 720 },
           visible: true,
           collapsed: false,
           alwaysOnTop: true,

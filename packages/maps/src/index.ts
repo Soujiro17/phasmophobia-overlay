@@ -1,7 +1,6 @@
 import {
   assetManifestSchema,
   type AssetEntry,
-  type PhasmoDataProvider,
   validateAssetManifest,
 } from "@phasmo/data";
 import {
@@ -19,8 +18,10 @@ import { z } from "zod";
 export const MAPS_PACKAGE = "@phasmo/maps" as const;
 
 /** A deliberately narrow provider boundary keeps UI code from seeing raw payloads. */
-export type MapDataProvider = Pick<PhasmoDataProvider, "getMaps"> &
-  Partial<Pick<PhasmoDataProvider, "getMapById">>;
+export interface MapDataProvider {
+  getMaps(locale?: Locale): Promise<DomainMap[]>;
+  getMapById?(mapId: string, locale?: Locale): Promise<DomainMap | undefined>;
+}
 
 export type MapServiceErrorCode =
   | "data-unavailable"

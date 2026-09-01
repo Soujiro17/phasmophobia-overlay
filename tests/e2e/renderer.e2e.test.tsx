@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { OfflineMapService } from "@phasmo/maps";
+import { MapsJsonDataProvider } from "@phasmo/data";
 import { TimerEngine } from "@phasmo/timers";
 import { OverlayApp, type OverlayServices } from "@phasmo/ui";
-import assetManifest from "../../assets-manifest.json";
+import maps from "../../content/source/maps.json";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 async function createServices(
@@ -21,7 +21,7 @@ async function createServices(
     candidateEngine: new CandidateEngine(ghosts, evidences),
     timers: new TimerEngine(),
     bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
-    maps: new OfflineMapService(provider, { assetManifest }),
+    maps: new MapsJsonDataProvider(maps),
   };
 }
 
@@ -87,8 +87,21 @@ describe("S12 renderer E2E flows", () => {
     await user.click(hud.getByRole("button", { name: "Detener BPM" }));
 
     await user.click(screen.getByRole("button", { name: "Mapas" }));
-    expect(screen.getByRole("img", { name: /Vista previa del mapa/i })).toBeVisible();
-    expect(screen.getByTitle("Entrada")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Mapa 42 Edgefield Road" })).toBeVisible();
+    expect(screen.getByText("file_url")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Mapa" }));
+    const mapSearch = screen.getByRole("searchbox", { name: "Buscar casa" });
+    expect(screen.getByRole("button", { name: "42 Edgefield Road" })).toBeVisible();
+    await user.type(mapSearch, "Grafton");
+    expect(screen.queryByRole("button", { name: "42 Edgefield Road" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Grafton Farmhouse" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Grafton Farmhouse" }));
+    expect(screen.getByRole("img", { name: "Mapa Grafton Farmhouse" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Aumentar zoom" }));
+    const resetZoom = screen.getByRole("button", { name: "Restablecer zoom" });
+    expect(resetZoom).toHaveTextContent("125%");
+    await user.click(resetZoom);
+    expect(resetZoom).toHaveTextContent("100%");
     await user.click(screen.getByRole("button", { name: "Ajustes" }));
     expect(screen.getByRole("heading", { name: "Ajustes" })).toBeVisible();
     await user.click(screen.getByRole("checkbox", { name: "Alto contraste" }));

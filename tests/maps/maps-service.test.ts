@@ -12,11 +12,29 @@ import {
   serializeMapState,
   type MapDataProvider,
 } from "@phasmo/maps";
-import mapsCatalog from "../../content/source/maps.json";
 import assetManifest from "../../assets-manifest.json";
 
 function fixtureMaps(): DomainMap[] {
-  const maps = structuredClone(mapsCatalog) as DomainMap[];
+  const maps: DomainMap[] = [{
+    id: "training-ground",
+    name: { en: "Training Ground", es: "Campo de entrenamiento" },
+    size: "small",
+    floors: [{
+      id: "ground",
+      name: { en: "Ground floor", es: "Planta baja" },
+      imageAssetId: "map-training-ground",
+      width: 1024,
+      height: 768,
+    }],
+    markers: [{
+      id: "training-entry",
+      kind: "room",
+      label: { en: "Entry", es: "Entrada" },
+      x: 0.5,
+      y: 0.5,
+      floorId: "ground",
+    }],
+  }];
   const map = maps[0]!;
   map.floors.push({
     id: "upper",
@@ -44,7 +62,7 @@ function service(mapCatalog: DomainMap[] = fixtureMaps()): OfflineMapService {
 describe("S7 offline maps domain/service", () => {
   it("[TR-392][TR-393][TR-394][TR-400][TR-411] lists deterministic map metadata and local assets", async () => {
     const maps = await service().listMaps("es");
-    expect(maps).toHaveLength(13);
+    expect(maps).toHaveLength(1);
     const training = maps.find((map) => map.id === "training-ground")!;
     expect(training.size).toBe("small");
     expect(training.floors.map((floor) => floor.id)).toEqual(["ground", "upper"]);
@@ -255,7 +273,7 @@ describe("S7 offline maps domain/service", () => {
 
   it("keeps provider and transition aliases equivalent", async () => {
     const maps = service();
-    expect(await maps.getMaps()).toHaveLength(13);
+    expect(await maps.getMaps()).toHaveLength(1);
     expect((await maps.getMapById("training-ground")).id).toBe("training-ground");
     expect((await maps.getMapFloor("training-ground", "ground")).id).toBe("ground");
     expect((await maps.getMapMarkers("training-ground", "ground"))[0]?.id).toBe("training-entry");

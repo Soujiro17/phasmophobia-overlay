@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { panelIdSchema, type PanelId } from "./schemas.ts";
 
-export const LAYOUT_SCHEMA_VERSION = 3 as const;
+export const LAYOUT_SCHEMA_VERSION = 4 as const;
 export const RESCUE_SHORTCUT = "CTRL+SHIFT+I" as const;
 export const DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT = "CTRL+SHIFT+P" as const;
 export const DPI_BASELINE = 96 as const;
@@ -18,6 +18,7 @@ export const panelIds = [
   "timer-cooldown",
   "bpm",
   "controls",
+  "maps",
 ] as const satisfies readonly PanelId[];
 
 export const physicalRectSchema = z
@@ -89,6 +90,7 @@ const panelLayoutRecordSchema = z
     "timer-cooldown": panelLayoutSchema,
     bpm: panelLayoutSchema,
     controls: panelLayoutSchema,
+    maps: panelLayoutSchema,
   })
   .strict()
   .superRefine((panels, context) => {
@@ -144,6 +146,7 @@ export const DEFAULT_PANEL_LOGICAL_SIZES: Readonly<
   "timer-cooldown": { width: 300, height: 240 },
   bpm: { width: 500, height: 360 },
   controls: { width: 320, height: 160 },
+  maps: { width: 1000, height: 720 },
 };
 
 export const MIN_EXPANDED_LOGICAL_SIZES: Readonly<
@@ -155,6 +158,7 @@ export const MIN_EXPANDED_LOGICAL_SIZES: Readonly<
   "timer-cooldown": { width: 300, height: 240 },
   bpm: { width: 500, height: 360 },
   controls: { width: 320, height: 160 },
+  maps: { width: 480, height: 360 },
 };
 
 export type PanelResizeConstraints = Readonly<{
@@ -306,6 +310,41 @@ export function clampPanelVerticalBounds(
 
 /** Alias with resize-oriented naming for platform adapters. */
 export const resizePanelVertically = clampPanelVerticalBounds;
+
+/** Clamp a panel resize on both axes while keeping its top-left anchor stable. */
+export function clampPanelBounds(
+  id: PanelId,
+  rect: PhysicalRect,
+  requestedWidth: number,
+  requestedHeight: number,
+  monitor: MonitorContext,
+): PhysicalRect {
+  const safeRect = assertRect(rect, "Panel rectangle");
+  const safeMonitor = assertMonitor(monitor);
+  requireFinite(requestedWidth, "Requested panel width");
+  requireFinite(requestedHeight, "Requested panel height");
+  if (!Number.isInteger(requestedWidth) || requestedWidth <= 0) {
+    throw new LayoutContractError("Requested panel width must be a positive integer");
+  }
+  if (!Number.isInteger(requestedHeight) || requestedHeight <= 0) {
+    throw new LayoutContractError("Requested panel height must be a positive integer");
+  }
+  const constraints = getPanelResizeConstraints(id, safeMonitor);
+  const width = Math.max(constraints.minWidth, Math.min(constraints.maxWidth, requestedWidth));
+  const height = Math.max(constraints.minHeight, Math.min(constraints.maxHeight, requestedHeight));
+  const inset = logicalToPhysical(24, safeMonitor.dpi);
+  const minX = safeMonitor.workArea.x + inset;
+  const maxX = safeMonitor.workArea.x + safeMonitor.workArea.width - inset - width;
+  const minY = safeMonitor.workArea.y + inset;
+  const maxY = safeMonitor.workArea.y + safeMonitor.workArea.height - inset - height;
+  return {
+    ...safeRect,
+    x: Math.max(minX, Math.min(maxX, safeRect.x)),
+    y: Math.max(minY, Math.min(maxY, safeRect.y)),
+    width,
+    height,
+  };
+}
 
 /** Clamp just a requested physical panel height using the shared minimum/maximum. */
 export function clampPanelHeight(
@@ -577,6 +616,32 @@ function futureVersion(value: unknown): boolean {
   return typeof source?.schemaVersion === "number" && source.schemaVersion > LAYOUT_SCHEMA_VERSION;
 }
 
+function migratePreviousPanelLayout(
+  value: unknown,
+  monitor: MonitorContext,
+): LayoutDocumentV2 | null {
+  const source = record(value);
+  if (source?.schemaVersion !== 3) return null;
+  const rawPanels = record(source.panels);
+  if (!rawPanels) return null;
+  const previousIds = [
+    "evidence",
+    "timer-hunt",
+    "timer-incense",
+    "timer-cooldown",
+    "bpm",
+    "controls",
+  ] as const;
+  const defaults = createDefaultLayout(monitor);
+  const panels = { ...defaults.panels };
+  for (const id of previousIds) {
+    const parsed = panelLayoutSchema.safeParse(rawPanels[id]);
+    if (!parsed.success || parsed.data.id !== id) return null;
+    panels[id] = parsed.data;
+  }
+  return { ...defaults, panels };
+}
+
 export function readLayoutDocument(value: unknown, monitor: MonitorContext): LayoutReadResult {
   const safeMonitor = assertMonitor(monitor);
   if (value === null || value === undefined) {
@@ -595,6 +660,18 @@ export function readLayoutDocument(value: unknown, monitor: MonitorContext): Lay
       reason: "future-schema",
       migrated: false,
       recovered: true,
+      clickThroughIgnored: false,
+      toggleEditModeShortcut: null,
+    };
+  }
+  const previous = migratePreviousPanelLayout(value, safeMonitor);
+  if (previous) {
+    const normalized = normalizeParsedLayout(previous, safeMonitor);
+    return {
+      document: normalized.document,
+      reason: "migrated",
+      migrated: true,
+      recovered: false,
       clickThroughIgnored: false,
       toggleEditModeShortcut: null,
     };

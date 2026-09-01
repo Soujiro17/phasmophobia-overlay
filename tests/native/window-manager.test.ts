@@ -83,7 +83,7 @@ describe("multi-panel native window seam", () => {
     );
   });
 
-  it("initializes stable panel labels and applies lifecycle to all six panels", async () => {
+  it("initializes stable panel labels and applies lifecycle to all seven panels", async () => {
     const { adapter, calls } = mockPanelAdapter();
     const controller = new PanelWindowController(adapter);
     const document = createDefaultLayout(monitor);
@@ -91,17 +91,18 @@ describe("multi-panel native window seam", () => {
 
     await controller.initialize(document);
 
-    expect(calls.slice(0, 6)).toEqual([
+    expect(calls.slice(0, 7)).toEqual([
       "create:evidence",
       "create:timer-hunt",
       "create:timer-incense",
       "create:timer-cooldown",
       "create:bpm",
       "create:controls",
+      "create:maps",
     ]);
-    expect(calls[6]).toBe("top:evidence:true");
+    expect(calls[7]).toBe("top:evidence:true");
     expect(calls.filter((call) => call.startsWith("create:")).map((call) => call.slice(7))).toEqual(
-      ["evidence", "timer-hunt", "timer-incense", "timer-cooldown", "bpm", "controls"],
+      ["evidence", "timer-hunt", "timer-incense", "timer-cooldown", "bpm", "controls", "maps"],
     );
     expect(calls).toContain("show:evidence");
     expect(calls).toContain("show:timer-hunt");
@@ -145,6 +146,7 @@ describe("multi-panel native window seam", () => {
       "interactive:timer-incense:false",
       "interactive:timer-cooldown:false",
       "interactive:controls:false",
+      "interactive:maps:false",
     ]);
     expect(await controller.focusPanel("bpm")).toBe(false);
     expect(await controller.startPanelDragging("bpm")).toBe(false);
@@ -216,6 +218,7 @@ describe("multi-panel native window seam", () => {
       "interactive:timer-incense:true",
       "interactive:timer-cooldown:true",
       "interactive:bpm:true",
+      "interactive:maps:true",
       "focus:evidence",
     ]);
     expect(await controller.focusPanel("controls")).toBe(false);
@@ -311,6 +314,7 @@ describe("multi-panel native window seam", () => {
       "top:timer-incense:false",
       "top:timer-cooldown:false",
       "top:controls:false",
+      "top:maps:false",
     ]);
   });
 
@@ -366,6 +370,12 @@ describe("multi-panel native window seam", () => {
         },
         controls: {
           bounds: finalDocument.panels.controls.bounds,
+          visible: true,
+          collapsed: false,
+          alwaysOnTop: true,
+        },
+        maps: {
+          bounds: finalDocument.panels.maps.bounds,
           visible: true,
           collapsed: false,
           alwaysOnTop: true,

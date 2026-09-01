@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { OfflineMapService } from "@phasmo/maps";
+import { MapsJsonDataProvider } from "@phasmo/data";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { OverlayApp, type OverlayServices } from "@phasmo/ui";
-import assetManifest from "../../assets-manifest.json";
+import maps from "../../content/source/maps.json";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 const stylesheet = readFileSync(resolve(process.cwd(), "apps/desktop/src/styles.css"), "utf8");
@@ -24,7 +24,7 @@ async function services(): Promise<OverlayServices> {
     candidateEngine: new CandidateEngine(ghosts, evidences),
     timers: new TimerEngine(),
     bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
-    maps: new OfflineMapService(provider, { assetManifest }),
+    maps: new MapsJsonDataProvider(maps),
     settings: new SettingsStore({ storage: new MemorySettingsStorage() }),
   };
 }

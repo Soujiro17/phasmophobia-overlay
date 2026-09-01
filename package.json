@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "assets:sync": "node --experimental-strip-types scripts/sync-assets.ts",
     "ghost-assets:sync": "node --experimental-strip-types scripts/sync-ghost-assets.ts",
+    "map-assets:sync": "node --experimental-strip-types scripts/sync-maps-assets.ts",
     "content:sync": "node --experimental-strip-types scripts/sync-data.ts",
     "content:validate": "node --experimental-strip-types scripts/validate-data.ts",
     "test:coverage:candidate": "vitest run --config vitest.candidate.config.ts --coverage",

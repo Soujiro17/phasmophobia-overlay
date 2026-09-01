@@ -440,3 +440,11 @@ export {
   type RawGhostTest,
   type RawGhostWikiItem,
 } from "./ghosts-json.ts";
+
+export {
+  MapsJsonDataError,
+  MapsJsonDataProvider,
+  mapsJsonSchema,
+  type MapsJsonProviderOptions,
+  type RawMapRecord,
+} from "./maps-json.ts";

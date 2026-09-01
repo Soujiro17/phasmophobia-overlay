@@ -3,10 +3,8 @@ import {
   type ContentVersion,
   type CatalogProvenance,
   type Evidence,
-  type GameMechanics,
   type Ghost,
   type Locale,
-  type Map,
 } from "@phasmo/domain";
 import { validateContentSnapshot, type ContentSnapshot } from "./index.ts";
 
@@ -16,13 +14,10 @@ export interface PhasmoDataProvider {
   getGhosts(locale: Locale): Promise<Ghost[]>;
   getRawGhosts?(locale: Locale): Promise<import("./ghosts-json.ts").RawGhostRecord[]>;
   getEvidences(locale: Locale): Promise<Evidence[]>;
-  getMaps(locale: Locale): Promise<Map[]>;
-  getMechanics(): Promise<GameMechanics>;
   getContentVersion(): Promise<ContentVersion>;
   getCatalogProvenance(): Promise<CatalogProvenance>;
   getGhostById(id: string, locale: Locale): Promise<Ghost | undefined>;
   getEvidenceById(id: string, locale: Locale): Promise<Evidence | undefined>;
-  getMapById(id: string, locale: Locale): Promise<Map | undefined>;
   getLocaleCatalog(locale: Locale): Promise<LocaleCatalog>;
 }
 
@@ -103,14 +98,6 @@ export class LocalDataProvider implements PhasmoDataProvider {
     return clone([...this.snapshot.evidences].sort(byId));
   }
 
-  async getMaps(_locale: Locale): Promise<Map[]> {
-    return clone([...this.snapshot.maps].sort(byId));
-  }
-
-  async getMechanics(): Promise<GameMechanics> {
-    return clone(this.snapshot.mechanics);
-  }
-
   async getContentVersion(): Promise<ContentVersion> {
     return clone(this.snapshot.contentVersion);
   }
@@ -127,11 +114,6 @@ export class LocalDataProvider implements PhasmoDataProvider {
   async getEvidenceById(id: string, _locale: Locale): Promise<Evidence | undefined> {
     const evidence = this.snapshot.evidences.find((candidate) => candidate.id === id);
     return evidence ? clone(evidence) : undefined;
-  }
-
-  async getMapById(id: string, _locale: Locale): Promise<Map | undefined> {
-    const map = this.snapshot.maps.find((candidate) => candidate.id === id);
-    return map ? clone(map) : undefined;
   }
 
   async getLocaleCatalog(locale: Locale): Promise<LocaleCatalog> {

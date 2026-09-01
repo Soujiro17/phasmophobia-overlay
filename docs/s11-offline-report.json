@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-08-31T19:55:08.611Z",
+  "generatedAt": "2026-08-31T22:46:34.654Z",
   "scope": "S11 offline static check",
   "status": "PASS_WITH_LIMITS",
   "checks": [
@@ -17,7 +17,7 @@
     {
       "id": "OFF-003-local-bundles",
       "status": "PASS",
-      "details": "Desktop wiring references the raw ghost catalog and bundled asset manifest"
+      "details": "Desktop wiring references the raw ghost/maps catalogs and local asset directories"
     },
     {
       "id": "OFF-004-connect-policy",
@@ -91,6 +91,7 @@
     "packages/data/src/ghosts-json.ts",
     "packages/data/src/index.ts",
     "packages/data/src/local-provider.ts",
+    "packages/data/src/maps-json.ts",
     "packages/domain/src/errors.ts",
     "packages/domain/src/index.ts",
     "packages/domain/src/layout.ts",
@@ -104,6 +105,7 @@
     "packages/ui/src/FoundationShell.tsx",
     "packages/ui/src/ghost-assets.ts",
     "packages/ui/src/index.ts",
+    "packages/ui/src/map-assets.ts",
     "packages/ui/src/OverlayApp.tsx",
     "apps/desktop/index.html"
   ]

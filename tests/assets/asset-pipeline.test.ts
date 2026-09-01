@@ -61,7 +61,7 @@ describe("S1 local asset sync and validation", () => {
 
     expect(report.status).toBe("PASS");
     expect(report.networkRequests).toBe(0);
-    expect(report.assets).toHaveLength(15);
+    expect(report.assets).toHaveLength(40);
     expect(report.assets.every((asset) => asset.status === "PASS")).toBe(true);
     expect(manifest.assets.every((asset) => !/^https?:/u.test(asset.localPath))).toBe(true);
   });

@@ -13,6 +13,7 @@ export const panelIdSchema = z.enum([
   "timer-cooldown",
   "bpm",
   "controls",
+  "maps",
 ]);
 export type PanelId = z.infer<typeof panelIdSchema>;
 
@@ -257,6 +258,7 @@ export const hotkeyActions = [
   "hide-timer-cooldown",
   "hide-bpm",
   "hide-controls",
+  "hide-maps",
   "start-hunt",
   "stop-hunt",
   "reset-hunt",
@@ -283,6 +285,7 @@ export const hotkeySettingsSchema = z
     hideTimerCooldown: id,
     hideBpm: id,
     hideControls: id,
+    hideMaps: id,
     startHunt: id,
     stopHunt: id,
     resetHunt: id,

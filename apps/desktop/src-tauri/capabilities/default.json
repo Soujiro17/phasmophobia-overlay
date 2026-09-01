@@ -9,7 +9,8 @@
     "panel-timer-incense",
     "panel-timer-cooldown",
     "panel-bpm",
-    "panel-controls"
+    "panel-controls",
+    "panel-maps"
   ],
   "permissions": [
     "core:window:allow-show",

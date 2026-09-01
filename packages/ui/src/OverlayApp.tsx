@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BpmAudioSession,
   type AudioSessionSnapshot,
@@ -32,8 +32,9 @@ import {
   type RawGhostRecord,
   type RawGhostTest,
   type RawGhostWikiItem,
+  type RawMapRecord,
+  type MapsJsonDataProvider,
 } from "@phasmo/data";
-import { type OfflineMapService } from "@phasmo/maps";
 import {
   type TimerEngine,
   type TimerEngineSnapshot,
@@ -53,6 +54,7 @@ import { SettingsStore, type AccessibilitySettings, type SettingsDocument } from
 import { footstepAudioUrl, iconAssets } from "./assets.ts";
 import { DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS, FootstepLoopPlayer } from "./footstep-audio.ts";
 import { resolveGhostAsset } from "./ghost-assets.ts";
+import { resolveMapAsset } from "./map-assets.ts";
 
 const evidenceGlyphs: Readonly<Record<string, string>> = {
   "emf-level-5": "⚡",
@@ -84,6 +86,11 @@ export interface OverlayWindowPort {
   ): Promise<void>;
   resizePanelVertically?(
     id: PanelId,
+    height: number,
+  ): Promise<LayoutDocumentV2["panels"][PanelId]["bounds"]>;
+  resizePanel?(
+    id: PanelId,
+    width: number,
     height: number,
   ): Promise<LayoutDocumentV2["panels"][PanelId]["bounds"]>;
   focusPanel?(id: PanelId): Promise<boolean>;
@@ -137,7 +144,7 @@ export interface OverlayServices {
   candidateEngine: CandidateEngine;
   timers: TimerEngine;
   bpm: BpmAudioSession;
-  maps: OfflineMapService;
+  maps: MapsJsonDataProvider;
   windowPort?: OverlayWindowPort;
   interactionRescue?: InteractionRescueSubscription;
   interactionRescueStatus?: InteractionRescueStatusCheck;
@@ -169,7 +176,7 @@ type CatalogState =
       evidences: Evidence[];
       ghosts: Ghost[];
       rawGhosts: RawGhostRecord[];
-      maps: DomainMap[];
+      maps: RawMapRecord[];
     }
   | { status: "error"; message: string };
 
@@ -236,6 +243,7 @@ const distributedPanelDefaults: DistributedPanelStates = {
   "timer-cooldown": { visible: true, collapsed: false },
   bpm: { visible: true, collapsed: false },
   controls: { visible: true, collapsed: false },
+  maps: { visible: true, collapsed: false },
 };
 
 const panelHideShortcutActions: Readonly<Record<PanelId, HotkeyAction>> = {
@@ -245,6 +253,7 @@ const panelHideShortcutActions: Readonly<Record<PanelId, HotkeyAction>> = {
   "timer-cooldown": "hide-timer-cooldown",
   bpm: "hide-bpm",
   controls: "hide-controls",
+  maps: "hide-maps",
 };
 
 const timerPanelDefinitions = [
@@ -1486,6 +1495,8 @@ function ZeroEvidencePanel({
   );
 }
 
+// Kept isolated for the legacy normalized-map package tests; production renders RawMapPanel.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
   const [selectedMapId, setSelectedMapId] = useState(
     maps.find((item) => item.id === "training-ground")?.id ?? maps[0]?.id ?? "",
@@ -1540,6 +1551,203 @@ function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function RawMapPanel({ maps }: { maps: RawMapRecord[] }) {
+  const [selectedMapId, setSelectedMapId] = useState(maps[0]?.div_id ?? "");
+  const [mapSearch, setMapSearch] = useState("");
+  const [mapSelectOpen, setMapSelectOpen] = useState(false);
+  const [imageZoom, setImageZoom] = useState(1);
+  const [imagePan, setImagePan] = useState({ x: 0, y: 0 });
+  const [imageDragging, setImageDragging] = useState(false);
+  const imageDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
+  const map = maps.find((item) => item.div_id === selectedMapId) ?? maps[0];
+  const filteredMaps = useMemo(() => {
+    const query = mapSearch.trim().toLocaleLowerCase();
+    if (!query) return maps;
+    return maps.filter((item) =>
+      `${item.name} ${item.div_id}`.toLocaleLowerCase().includes(query),
+    );
+  }, [mapSearch, maps]);
+  if (!map)
+    return (
+      <section className="empty-state" aria-label="Mapas">
+        <h2>Mapas no disponibles</h2>
+        <p>No hay datos de mapas locales.</p>
+      </section>
+    );
+  const assetUrl = resolveMapAsset(map.file_url);
+  const fields: ReadonlyArray<[string, string]> = [
+    ["ID", String(map.id)],
+    ["div_id", map.div_id],
+    ["file_url", map.file_url],
+    ["Tamaño", map.size],
+    ["Nombre", map.name],
+    ["extra", map.extra],
+    ["event_url", map.event_url || '""'],
+    ["category", map.category === null ? "null" : String(map.category)],
+  ];
+  return (
+    <section className="map-panel" aria-labelledby="map-title">
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow">Herramienta sin conexión</p>
+          <h2 id="map-title">Mapas</h2>
+        </div>
+        <span className="mode-badge">Solo local</span>
+      </div>
+      <div className="map-select">
+        <span className="map-select-label">Mapa</span>
+        <button
+          type="button"
+          className="map-select-trigger"
+          aria-haspopup="listbox"
+          aria-expanded={mapSelectOpen}
+          aria-label="Mapa"
+          onClick={() => setMapSelectOpen((open) => !open)}
+        >
+          <span>{map.name}</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        {mapSelectOpen ? (
+          <div className="map-select-menu">
+            <input
+              className="map-search-input"
+              type="search"
+              value={mapSearch}
+              onChange={(event) => setMapSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setMapSelectOpen(false);
+              }}
+              placeholder="Nombre o identificador"
+              aria-label="Buscar casa"
+              autoComplete="off"
+              autoFocus
+            />
+            <div className="map-search-summary" role="status" aria-live="polite">
+              {mapSearch.trim()
+                ? `${filteredMaps.length} resultado${filteredMaps.length === 1 ? "" : "s"} filtrado${filteredMaps.length === 1 ? "" : "s"}`
+                : `${filteredMaps.length} resultados`}
+            </div>
+            <ul className="map-search-results" aria-label="Resultados de casas" role="listbox">
+              {filteredMaps.map((item) => (
+                <li key={item.div_id} role="option" aria-selected={item.div_id === map.div_id}>
+                  <button
+                    type="button"
+                    aria-label={item.name}
+                    className={item.div_id === map.div_id ? "selected" : ""}
+                    onClick={() => {
+                      setSelectedMapId(item.div_id);
+                      setMapSelectOpen(false);
+                      setMapSearch("");
+                      setImageZoom(1);
+                      setImagePan({ x: 0, y: 0 });
+                    }}
+                  >
+                    <span>{item.name}</span>
+                    <small>{item.div_id}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {filteredMaps.length === 0 ? <p className="map-search-empty">No hay casas que coincidan.</p> : null}
+          </div>
+        ) : null}
+      </div>
+      <div className={`map-preview${imageDragging ? " map-is-dragging" : ""}`}>
+        {assetUrl ? (
+          <>
+            <img
+              src={assetUrl}
+              alt={`Mapa ${map.name}`}
+              draggable={false}
+              onPointerDown={(event) => {
+                if (imageZoom <= 1 || event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                imageDragRef.current = {
+                  pointerId: event.pointerId,
+                  startX: event.clientX,
+                  startY: event.clientY,
+                  originX: imagePan.x,
+                  originY: imagePan.y,
+                };
+                setImageDragging(true);
+              }}
+              onPointerMove={(event) => {
+                const drag = imageDragRef.current;
+                if (!drag || drag.pointerId !== event.pointerId) return;
+                const maxX = (event.currentTarget.clientWidth * (imageZoom - 1)) / 2;
+                const maxY = (event.currentTarget.clientHeight * (imageZoom - 1)) / 2;
+                setImagePan({
+                  x: Math.max(-maxX, Math.min(maxX, drag.originX + event.clientX - drag.startX)),
+                  y: Math.max(-maxY, Math.min(maxY, drag.originY + event.clientY - drag.startY)),
+                });
+              }}
+              onPointerUp={(event) => {
+                if (imageDragRef.current?.pointerId !== event.pointerId) return;
+                imageDragRef.current = null;
+                setImageDragging(false);
+                event.currentTarget.releasePointerCapture?.(event.pointerId);
+              }}
+              onPointerCancel={() => {
+                imageDragRef.current = null;
+                setImageDragging(false);
+              }}
+              style={{
+                transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageZoom})`,
+              }}
+            />
+            <div className="map-zoom-controls" aria-label="Controles de zoom del mapa">
+              <button
+                type="button"
+                aria-label="Reducir zoom"
+                onClick={() => {
+                  const nextZoom = Math.max(1, imageZoom - 0.25);
+                  setImageZoom(nextZoom);
+                  if (nextZoom === 1) setImagePan({ x: 0, y: 0 });
+                }}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                aria-label="Restablecer zoom"
+                onClick={() => {
+                  setImageZoom(1);
+                  setImagePan({ x: 0, y: 0 });
+                }}
+              >
+                {Math.round(imageZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                aria-label="Aumentar zoom"
+                onClick={() => setImageZoom(Math.min(2.5, imageZoom + 0.25))}
+              >
+                +
+              </button>
+            </div>
+          </>
+        ) : (
+          <span>Asset no disponible</span>
+        )}
+      </div>
+      <dl className="map-metadata">
+        {fields.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -1948,6 +2156,7 @@ function PanelFrame({
   onDrag,
   onResizeStart,
   onResize,
+  resizeMode = "vertical",
   children,
 }: {
   id: PanelId;
@@ -1958,7 +2167,8 @@ function PanelFrame({
   onFocus: (id: PanelId) => void;
   onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
   onResizeStart: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
-  onResize: (id: PanelId, delta: number) => void;
+  onResize: (id: PanelId, delta: number, axis?: "x" | "y") => void;
+  resizeMode?: "vertical" | "both";
   children: React.ReactNode;
 }) {
   if (!state.visible) return null;
@@ -2006,8 +2216,8 @@ function PanelFrame({
         <button
           type="button"
           className="panel-resize-handle"
-          aria-label={`Cambiar altura de ${title}`}
-          title={`Cambiar altura de ${title} (arrastra o usa las flechas)`}
+          aria-label={resizeMode === "both" ? `Cambiar tamaño de ${title}` : `Cambiar altura de ${title}`}
+          title={`${resizeMode === "both" ? "Cambiar tamaño" : "Cambiar altura"} de ${title} (arrastra o usa las flechas)`}
           onPointerDown={(event) => onResizeStart(id, event)}
           onKeyDown={(event) => {
             if (event.key === "ArrowUp") {
@@ -2016,6 +2226,12 @@ function PanelFrame({
             } else if (event.key === "ArrowDown") {
               event.preventDefault();
               onResize(id, 24);
+            } else if (resizeMode === "both" && event.key === "ArrowLeft") {
+              event.preventDefault();
+              onResize(id, -24, "x");
+            } else if (resizeMode === "both" && event.key === "ArrowRight") {
+              event.preventDefault();
+              onResize(id, 24, "x");
             }
           }}
         >
@@ -2101,7 +2317,7 @@ function DistributedPanels({
   onFocus: (id: PanelId) => void;
   onDrag: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
   onResizeStart: (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => void;
-  onResize: (id: PanelId, delta: number) => void;
+  onResize: (id: PanelId, delta: number, axis?: "x" | "y") => void;
   onReset: () => void;
   onResetSettings: () => void;
   onSettingsChange: (next: SettingsDocument) => void;
@@ -2113,6 +2329,7 @@ function DistributedPanels({
     if (id === "timer-hunt") return `${t("timer.hunt")} (temporizador)`;
     if (id === "timer-incense") return `${t("timer.incense")} (temporizador)`;
     if (id === "timer-cooldown") return `${t("timer.cooldown")} (temporizador)`;
+    if (id === "maps") return "Mapas";
     return copy.panels[id] ?? fallback;
   };
   const panelDisplayName = (id: PanelId) => {
@@ -2122,6 +2339,7 @@ function DistributedPanels({
     if (id === "evidence") return "Evidencias";
     if (id === "bpm") return "BPM";
     if (id === "controls") return "Controles";
+    if (id === "maps") return "Mapas";
     return id;
   };
   const timers = new Map(timerState.timers.map((timer) => [timer.kind, timer]));
@@ -2137,6 +2355,7 @@ function DistributedPanels({
       onDrag={onDrag}
       onResizeStart={onResizeStart}
       onResize={onResize}
+      resizeMode={id === "maps" ? "both" : "vertical"}
     >
       {children}
     </PanelFrame>
@@ -2233,6 +2452,13 @@ function DistributedPanels({
                 </button>
               </div>
             </div>,
+          )
+        : null}
+      {shouldRender("maps")
+        ? renderPanel(
+            "maps",
+            panelTitle("maps", "Mapas"),
+            <RawMapPanel maps={catalog.maps} />,
           )
         : null}
       {shouldRender("controls")
@@ -2366,7 +2592,9 @@ export function OverlayApp({
   const [resizeOrigin, setResizeOrigin] = useState<{
     id: PanelId;
     pointerId: number;
+    pointerX: number;
     pointerY: number;
+    width: number;
     height: number;
   } | null>(null);
   const timerState = useTimerState(services.timers, services.timerRenderClock);
@@ -2531,7 +2759,7 @@ export function OverlayApp({
       services.provider.getEvidences(locale),
       services.provider.getGhosts(locale),
       rawGhosts,
-      services.maps.listMaps(locale),
+      services.maps.getMaps(),
     ])
       .then(([evidences, ghosts, sourceGhosts, maps]) => {
         if (active) setCatalog({ status: "ready", evidences, ghosts, rawGhosts: sourceGhosts, maps });
@@ -2907,21 +3135,38 @@ export function OverlayApp({
     },
     [panelError, persistPanelLayout, services.windowPort],
   );
+  const panelResizeToBounds = useCallback(
+    (id: PanelId, width: number, height: number) => {
+      const port = services.windowPort;
+      if (id === "maps" && port?.resizePanel) {
+        return port
+          .resizePanel(id, width, height)
+          .then(() => persistPanelLayout())
+          .catch((reason: unknown) => panelError(reason, "No se pudo cambiar el tamaño del panel Mapas"));
+      }
+      return panelResizeToHeight(id, height);
+    },
+    [panelError, panelResizeToHeight, persistPanelLayout, services.windowPort],
+  );
   const panelResizeStart = useCallback(
     (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => {
       if (event.button !== 0 || panelMode !== "edit") return;
       event.preventDefault();
       const port = services.windowPort;
-      if (!port?.resizePanelVertically) {
+      if (id === "maps" ? !port?.resizePanel : !port?.resizePanelVertically) {
         panelError(new Error("El cambio de altura nativo no está disponible"), "No se pudo cambiar la altura del panel");
         return;
       }
+      if (!port) return;
+      const bounds = port.getLayout?.()?.panels[id].bounds;
       event.currentTarget.setPointerCapture?.(event.pointerId);
       setResizeOrigin({
         id,
         pointerId: event.pointerId,
+        pointerX: event.clientX,
         pointerY: event.clientY,
-        height: port.getLayout?.()?.panels[id].bounds.height ?? 200,
+        width: bounds?.width ?? 400,
+        height: bounds?.height ?? 200,
       });
     },
     [panelError, panelMode, services.windowPort],
@@ -2941,16 +3186,22 @@ export function OverlayApp({
     [panelError, panelMode, services.windowPort],
   );
   const panelResize = useCallback(
-    (id: PanelId, delta: number) => {
+    (id: PanelId, delta: number, axis: "x" | "y" = "y") => {
       const port = services.windowPort;
-      const currentHeight = port?.getLayout?.()?.panels[id].bounds.height ?? 200;
-      void panelResizeToHeight(id, currentHeight + delta);
+      const current = port?.getLayout?.()?.panels[id].bounds;
+      const width = current?.width ?? 400;
+      const height = current?.height ?? 200;
+      void panelResizeToBounds(
+        id,
+        id === "maps" && axis === "x" ? width + delta : width,
+        id === "maps" && axis === "x" ? height : height + delta,
+      );
     },
-    [panelResizeToHeight, services.windowPort],
+    [panelResizeToBounds, services.windowPort],
   );
   useEffect(() => {
     if (!resizeOrigin) return;
-    let pendingHeight: number | null = null;
+    let pendingBounds: { width: number; height: number } | null = null;
     let requestInFlight = false;
     let ended = false;
     let disposed = false;
@@ -2959,27 +3210,32 @@ export function OverlayApp({
       if (requestInFlight) return;
       requestInFlight = true;
       try {
-        while (!disposed && pendingHeight !== null) {
-          const nextHeight = pendingHeight;
-          pendingHeight = null;
-          await panelResizeToHeight(resizeOrigin.id, nextHeight);
+        while (!disposed && pendingBounds !== null) {
+          const nextBounds = pendingBounds;
+          pendingBounds = null;
+          await panelResizeToBounds(resizeOrigin.id, nextBounds.width, nextBounds.height);
         }
       } finally {
         requestInFlight = false;
-        if (ended && pendingHeight === null) setResizeOrigin(null);
-        else if (!disposed && pendingHeight !== null) void flushResize();
+        if (ended && pendingBounds === null) setResizeOrigin(null);
+        else if (!disposed && pendingBounds !== null) void flushResize();
       }
     };
     const requestResize = (event: PointerEvent) => {
       if (event.pointerId !== resizeOrigin.pointerId) return;
-      pendingHeight = resizeOrigin.height + event.clientY - resizeOrigin.pointerY;
+      pendingBounds = {
+        width: resizeOrigin.id === "maps"
+          ? resizeOrigin.width + event.clientX - resizeOrigin.pointerX
+          : resizeOrigin.width,
+        height: resizeOrigin.height + event.clientY - resizeOrigin.pointerY,
+      };
       void flushResize();
     };
     const finishResize = (event: PointerEvent) => {
       if (event.pointerId !== resizeOrigin.pointerId) return;
       requestResize(event);
       ended = true;
-      if (!requestInFlight && pendingHeight === null) setResizeOrigin(null);
+      if (!requestInFlight && pendingBounds === null) setResizeOrigin(null);
     };
 
     globalThis.addEventListener("pointermove", requestResize);
@@ -2991,7 +3247,7 @@ export function OverlayApp({
       globalThis.removeEventListener("pointerup", finishResize);
       globalThis.removeEventListener("pointercancel", finishResize);
     };
-  }, [panelResizeToHeight, resizeOrigin]);
+  }, [panelResizeToBounds, resizeOrigin]);
   const panelCollapse = useCallback(
     (id: PanelId) => {
       const collapsed = !panelStates[id].collapsed;
@@ -3524,7 +3780,7 @@ export function OverlayApp({
             </div>
           ) : null}
           {viewMode === "full" && panel === "maps" ? (
-            <MapPanel maps={catalog.maps} locale={locale} />
+            <RawMapPanel maps={catalog.maps} />
           ) : null}
           {viewMode === "full" && panel === "settings" ? (
             <SettingsPanel

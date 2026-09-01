@@ -65,6 +65,7 @@ const settings = {
     hideTimerCooldown: "CTRL+ALT+4",
     hideBpm: "CTRL+ALT+5",
     hideControls: "CTRL+ALT+6",
+    hideMaps: "CTRL+ALT+7",
     startHunt: "F10",
     stopHunt: "SHIFT+F10",
     resetHunt: "CTRL+F10",

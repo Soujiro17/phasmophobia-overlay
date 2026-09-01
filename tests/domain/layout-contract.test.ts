@@ -31,7 +31,7 @@ const monitor: MonitorContext = {
 };
 
 describe("full-screen panel layout contract", () => {
-  it("creates six panels with timers centered horizontally at the top", () => {
+  it("creates seven panels with timers centered horizontally at the top", () => {
     const layout = createDefaultLayout(monitor);
     expect(Object.keys(layout.panels)).toEqual([
       "evidence",
@@ -40,6 +40,7 @@ describe("full-screen panel layout contract", () => {
       "timer-cooldown",
       "bpm",
       "controls",
+      "maps",
     ]);
     expect(layout.panels.evidence.bounds).toEqual({ x: 24, y: 24, width: 1400, height: 820 });
     expect(layout.panels["timer-hunt"].bounds).toEqual({ x: 500, y: 24, width: 300, height: 240 });
@@ -57,6 +58,7 @@ describe("full-screen panel layout contract", () => {
     });
     expect(layout.panels.bpm.bounds).toEqual({ x: 24, y: 656, width: 500, height: 360 });
     expect(layout.panels.controls.bounds).toEqual({ x: 1576, y: 856, width: 320, height: 160 });
+    expect(layout.panels.maps.bounds).toEqual({ x: 896, y: 296, width: 1000, height: 720 });
     expect(layout.schemaVersion).toBe(LAYOUT_SCHEMA_VERSION);
   });
 
@@ -200,7 +202,7 @@ describe("full-screen panel layout contract", () => {
     );
     expect(migrated.toggleEditModeShortcut).toBe("ALT+O");
 
-    expect(readLayoutDocument({ schemaVersion: 4, panels: {} }, monitor).reason).toBe(
+    expect(readLayoutDocument({ schemaVersion: 5, panels: {} }, monitor).reason).toBe(
       "future-schema",
     );
     const corrupt = readLayoutDocument(
@@ -215,7 +217,7 @@ describe("full-screen panel layout contract", () => {
   it("hit-tests only visible panels in edit mode and never blocks gameplay mode", () => {
     const layout = createDefaultLayout(monitor);
     expect(hitTestPanel({ x: 25, y: 25 }, layout, "edit")).toBe("evidence");
-    expect(hitTestPanel({ x: 1800, y: 500 }, layout, "edit")).toBeNull();
+    expect(hitTestPanel({ x: 1910, y: 500 }, layout, "edit")).toBeNull();
     expect(hitTestPanel({ x: 25, y: 25 }, layout, "gameplay")).toBeNull();
     const hidden = {
       ...layout,
@@ -268,6 +270,7 @@ describe("full-screen panel layout contract", () => {
       "timer-cooldown",
       "bpm",
       "controls",
+      "maps",
     ]);
     expect(Object.values(second.document.panels).every((panel) => panel.visible)).toBe(true);
   });

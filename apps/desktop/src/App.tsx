@@ -142,6 +142,7 @@ export function App() {
         "hide-timer-cooldown": settings.hideTimerCooldown,
         "hide-bpm": settings.hideBpm,
         "hide-controls": settings.hideControls,
+        "hide-maps": settings.hideMaps,
         "start-hunt": settings.startHunt,
         "stop-hunt": settings.stopHunt,
         "reset-hunt": settings.resetHunt,
@@ -219,7 +220,7 @@ export function App() {
       }}
       initialViewMode="panels"
       panelId={panelId}
-      // Native setup materializes/configures all six surfaces before any
+      // Native setup materializes/configures all seven surfaces before any
       // renderer mounts. Renderers only consume and synchronize that state;
       // repeating initialization from the hidden controller races startup.
       ownsWindowLifecycle={false}

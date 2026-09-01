@@ -6,8 +6,7 @@ import {
   GhostsJsonDataProvider,
   ghostsJsonSchema,
 } from "@phasmo/data";
-import { createGhostsJsonProvider, maps, mechanics } from "../support/ghosts-json.ts";
-import type { GameMechanics, Map } from "@phasmo/domain";
+import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 const sourceJson = readFileSync(resolve(process.cwd(), "content/source/ghosts.json"), "utf8");
 
@@ -39,23 +38,10 @@ describe("ghosts.json offline data contract", () => {
     );
   });
 
-  it("keeps maps and mechanics available from separate local support catalogs", async () => {
-    const provider = createGhostsJsonProvider();
-    await expect(provider.getMaps("en")).resolves.toHaveLength(13);
-    await expect(provider.getMechanics()).resolves.toMatchObject({
-      evidenceCountByDifficulty: { nightmare: 2 },
-    });
-    expect((maps as Map[])[0]?.id).toBe("training-ground");
-    expect((mechanics as GameMechanics).speedUnit).toBe("m/s");
-  });
-
   it("validates the native payload and protects callers from mutation", async () => {
     const payload = JSON.parse(sourceJson) as unknown;
     expect(ghostsJsonSchema.parse(payload)).toEqual(payload);
-    const provider = new GhostsJsonDataProvider(payload, {
-      maps: maps as Map[],
-      mechanics: mechanics as GameMechanics,
-    });
+    const provider = new GhostsJsonDataProvider(payload);
     const first = await provider.getRawGhosts("en");
     first[0]!.name = "mutated";
     const second = await provider.getRawGhosts("en");
@@ -67,10 +53,7 @@ describe("ghosts.json offline data contract", () => {
     delete malformed.ghosts;
     expect(
       () =>
-        new GhostsJsonDataProvider(malformed, {
-          maps: maps as Map[],
-          mechanics: mechanics as GameMechanics,
-        }),
+        new GhostsJsonDataProvider(malformed),
     ).toThrow(GhostsJsonDataError);
   });
 });

@@ -1,287 +1,252 @@
 [
   {
-    "id": "training-ground",
-    "name": {
-      "en": "Campo de entrenamiento",
-      "es": "Campo de entrenamiento"
-    },
-    "size": "small",
-    "floors": [
-      {
-        "id": "ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1024,
-        "height": 768
-      }
-    ],
-    "markers": [
-      {
-        "id": "training-entry",
-        "kind": "room",
-        "label": {
-          "en": "Entry",
-          "es": "Entrada"
-        },
-        "x": 0.5,
-        "y": 0.5,
-        "floorId": "ground"
-      }
-    ]
+    "id": 2,
+    "div_id": "edgefield",
+    "file_url": "../../assets/maps/edgefield.png",
+    "size": "S",
+    "name": "42 Edgefield Road",
+    "extra": "{\"ppm\":22.5}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "6-tanglewood-drive",
-    "name": {
-      "en": "6 Tanglewood Drive",
-      "es": "6 Tanglewood Drive"
-    },
-    "size": "small",
-    "floors": [
-      {
-        "id": "6-tanglewood-drive-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 4,
+    "div_id": "grafton",
+    "file_url": "../../assets/maps/grafton.png",
+    "size": "S",
+    "name": "Grafton Farmhouse",
+    "extra": "{\"ppm\":95.01}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "13-willow-street",
-    "name": {
-      "en": "13 Willow Street",
-      "es": "13 Willow Street"
-    },
-    "size": "small",
-    "floors": [
-      {
-        "id": "13-willow-street-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 39,
+    "div_id": "nells",
+    "file_url": "../../assets/maps/nells.png",
+    "size": "S",
+    "name": "Nell's Diner",
+    "extra": "{\"ppm\":130.5}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "42-edgefield-road",
-    "name": {
-      "en": "42 Edgefield Road",
-      "es": "42 Edgefield Road"
-    },
-    "size": "medium",
-    "floors": [
-      {
-        "id": "42-edgefield-road-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 73,
+    "div_id": "pointhope_restricted",
+    "file_url": "../../assets/maps/pointhope_restricted.png",
+    "size": "S",
+    "name": "Point Hope Restricted",
+    "extra": "{\"ppm\":118.455}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "10-ridgeview-court",
-    "name": {
-      "en": "10 Ridgeview Court",
-      "es": "10 Ridgeview Court"
-    },
-    "size": "medium",
-    "floors": [
-      {
-        "id": "10-ridgeview-court-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 72,
+    "div_id": "prison_1f",
+    "file_url": "../../assets/maps/prison_1f.png",
+    "size": "S",
+    "name": "Prison Restricted - 1F",
+    "extra": "{\"ppm\":81.6}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "grafton-farmhouse",
-    "name": {
-      "en": "Granja Grafton",
-      "es": "Granja Grafton"
-    },
-    "size": "medium",
-    "floors": [
-      {
-        "id": "grafton-farmhouse-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 71,
+    "div_id": "prison_2f",
+    "file_url": "../../assets/maps/prison_2f.png",
+    "size": "S",
+    "name": "Prison Restricted - 2F",
+    "extra": "{\"ppm\":74.22}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "bleasdale-farmhouse",
-    "name": {
-      "en": "Granja Bleasdale",
-      "es": "Granja Bleasdale"
-    },
-    "size": "medium",
-    "floors": [
-      {
-        "id": "bleasdale-farmhouse-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 3,
+    "div_id": "ridgeview",
+    "file_url": "../../assets/maps/ridgeview.png",
+    "size": "S",
+    "name": "10 Ridgeview Court",
+    "extra": "{\"ppm\":22.5}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "maple-lodge-campsite",
-    "name": {
-      "en": "Campamento Maple Lodge",
-      "es": "Campamento Maple Lodge"
-    },
-    "size": "large",
-    "floors": [
-      {
-        "id": "maple-lodge-campsite-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 1,
+    "div_id": "tanglewood",
+    "file_url": "../../assets/maps/tanglewood.png",
+    "size": "S",
+    "name": "6 Tanglewood Drive",
+    "extra": "{\"ppm\":185.79}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "camp-woodwind",
-    "name": {
-      "en": "Campamento Woodwind",
-      "es": "Campamento Woodwind"
-    },
-    "size": "large",
-    "floors": [
-      {
-        "id": "camp-woodwind-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 70,
+    "div_id": "willow",
+    "file_url": "../../assets/maps/willow.png",
+    "size": "S",
+    "name": "13 Willow Street",
+    "extra": "{\"ppm\":156.15}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "prison",
-    "name": {
-      "en": "Prisión",
-      "es": "Prisión"
-    },
-    "size": "large",
-    "floors": [
-      {
-        "id": "prison-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 16,
+    "div_id": "woodwind",
+    "file_url": "../../assets/maps/woodwind.png",
+    "size": "S",
+    "name": "Camp Woodwind",
+    "extra": "{\"ppm\":146.01}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "brownstone-high-school",
-    "name": {
-      "en": "Instituto Brownstone",
-      "es": "Instituto Brownstone"
-    },
-    "size": "large",
-    "floors": [
-      {
-        "id": "brownstone-high-school-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 7,
+    "div_id": "bleasdale",
+    "file_url": "../../assets/maps/bleasdale.png",
+    "size": "M",
+    "name": "Bleasdale Farmhouse",
+    "extra": "{\"ppm\":95.25}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "sunny-meadows",
-    "name": {
-      "en": "Sunny Meadows",
-      "es": "Sunny Meadows"
-    },
-    "size": "large",
-    "floors": [
-      {
-        "id": "sunny-meadows-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 74,
+    "div_id": "browstone_1fl",
+    "file_url": "../../assets/maps/browstone_1fl.png",
+    "size": "M",
+    "name": "BHS Restricted - 1F Left",
+    "extra": "{\"ppm\":75.339}",
+    "event_url": "",
+    "category": null
   },
   {
-    "id": "point-hope",
-    "name": {
-      "en": "Point Hope",
-      "es": "Point Hope"
-    },
-    "size": "medium",
-    "floors": [
-      {
-        "id": "point-hope-ground",
-        "name": {
-          "en": "Ground floor",
-          "es": "Planta baja"
-        },
-        "imageAssetId": "map-training-ground",
-        "width": 1920,
-        "height": 1080
-      }
-    ],
-    "markers": []
+    "id": 75,
+    "div_id": "browstone_1fr",
+    "file_url": "../../assets/maps/browstone_1fr.png",
+    "size": "M",
+    "name": "BHS Restricted - 1F Right",
+    "extra": "{\"ppm\":72.228}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 76,
+    "div_id": "browstone_2fl",
+    "file_url": "../../assets/maps/browstone_2fl.png",
+    "size": "M",
+    "name": "BHS Restricted - 2F Left",
+    "extra": "{\"ppm\":87.24}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 77,
+    "div_id": "browstone_2fr",
+    "file_url": "../../assets/maps/browstone_2fr.png",
+    "size": "M",
+    "name": "BHS Restricted - 2F Right",
+    "extra": "{\"ppm\":87.24}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 15,
+    "div_id": "maplelodge",
+    "file_url": "../../assets/maps/maplelodge.png",
+    "size": "M",
+    "name": "Maple Lodge Campsite",
+    "extra": "{\"ppm\":86.82}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 17,
+    "div_id": "pointhope",
+    "file_url": "../../assets/maps/pointhope.png",
+    "size": "M",
+    "name": "Point Hope",
+    "extra": "{\"ppm\":79.5}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 14,
+    "div_id": "prison",
+    "file_url": "../../assets/maps/prison.png",
+    "size": "M",
+    "name": "Prison",
+    "extra": "{\"ppm\":36.429}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 9,
+    "div_id": "sunnymeadows_courtyard",
+    "file_url": "../../assets/maps/sunnymeadows_courtyard.png",
+    "size": "M",
+    "name": "SM Restricted - Courtyard",
+    "extra": "{\"ppm\":60.09}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 11,
+    "div_id": "sunnymeadows_female",
+    "file_url": "../../assets/maps/sunnymeadows_female.png",
+    "size": "M",
+    "name": "SM Restricted - Female Wing",
+    "extra": "{\"ppm\":74.43}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 12,
+    "div_id": "sunnymeadows_hospital",
+    "file_url": "../../assets/maps/sunnymeadows_hospital.png",
+    "size": "M",
+    "name": "SM Restricted - Hospital",
+    "extra": "{\"ppm\":70.2}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 10,
+    "div_id": "sunnymeadows_male",
+    "file_url": "../../assets/maps/sunnymeadows_male.png",
+    "size": "M",
+    "name": "SM Restricted - Male Wing",
+    "extra": "{\"ppm\":72.459}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 13,
+    "div_id": "sunnymeadows_restricted",
+    "file_url": "../../assets/maps/sunnymeadows_restricted.png",
+    "size": "M",
+    "name": "SM Restricted - Restricted",
+    "extra": "{\"ppm\":70.14}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 6,
+    "div_id": "brownstone",
+    "file_url": "../../assets/maps/brownstone.png",
+    "size": "L",
+    "name": "Brownstone High School",
+    "extra": "{\"ppm\":37.875}",
+    "event_url": "",
+    "category": null
+  },
+  {
+    "id": 8,
+    "div_id": "sunnymeadows",
+    "file_url": "../../assets/maps/sunnymeadows.png",
+    "size": "L",
+    "name": "Sunny Meadows",
+    "extra": "{\"ppm\":43.5}",
+    "event_url": "",
+    "category": null
   }
 ]

@@ -1,18 +1,19 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { ghostsJsonSchema } from "../packages/data/src/index.ts";
+import { ghostsJsonSchema, mapsJsonSchema } from "../packages/data/src/index.ts";
 import { isDirectScript, outputPath, parseArgs, repositoryRoot } from "./shared.ts";
 
 export function main(): void {
   const args = parseArgs(process.argv.slice(2));
   const root = resolve(args.get("root") ?? repositoryRoot);
-  const sourcePath = outputPath(root, args.get("input"), "content/source/ghosts.json");
-  const source = JSON.parse(readFileSync(sourcePath, "utf8")) as unknown;
-  const parsed = ghostsJsonSchema.parse(source);
-  const text = JSON.stringify(parsed);
-  if (/https?:\/\//u.test(text)) throw new Error("ghosts.json contains a remote URL");
+  const ghostsPath = outputPath(root, args.get("input"), "content/source/ghosts.json");
+  const mapsPath = resolve(root, "content/source/maps.json");
+  const ghosts = ghostsJsonSchema.parse(JSON.parse(readFileSync(ghostsPath, "utf8")) as unknown);
+  const maps = mapsJsonSchema.parse(JSON.parse(readFileSync(mapsPath, "utf8")) as unknown);
+  if (/https?:\/\//u.test(JSON.stringify(ghosts))) throw new Error("ghosts.json contains a remote URL");
+  if (/https?:\/\//u.test(JSON.stringify(maps))) throw new Error("maps.json contains a remote URL");
   process.stdout.write(
-    `Validated local ghosts.json: ${sourcePath} (${parsed.ghosts.length} ghosts, ${Object.keys(parsed.evidence).length} evidences)\n`,
+    `Validated local ghosts.json and maps.json (${ghosts.ghosts.length} ghosts, ${Object.keys(ghosts.evidence).length} evidences, ${maps.length} maps)\n`,
   );
 }
 

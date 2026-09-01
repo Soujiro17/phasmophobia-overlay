@@ -1,6 +1,7 @@
 import {
   createDefaultLayout,
   clampPanelVerticalBounds,
+  clampPanelBounds,
   COLLAPSED_PANEL_LOGICAL_HEIGHT,
   layoutDocumentV2Schema,
   logicalToPhysical,
@@ -634,6 +635,38 @@ export class PanelWindowController {
         } catch {
           // Keep the persistence error as the primary failure.
         }
+        throw error;
+      }
+      this.layout = nextLayout;
+    });
+    return nextBounds;
+  }
+
+  async resizePanel(id: PanelId, requestedWidth: number, requestedHeight: number): Promise<PhysicalRect> {
+    const safeId = panelId(id);
+    if (!this.layout) throw new WindowAdapterError("Cannot resize before panel layout is loaded");
+    const current = this.layout.panels[safeId];
+    const previousLayout = this.layout;
+    const monitors = await this.getMonitors();
+    const monitor = monitors.find((candidate) => {
+      const right = candidate.workArea.x + candidate.workArea.width;
+      const bottom = candidate.workArea.y + candidate.workArea.height;
+      return current.bounds.x < right && current.bounds.x + current.bounds.width > candidate.workArea.x && current.bounds.y < bottom && current.bounds.y + current.bounds.height > candidate.workArea.y;
+    }) ?? monitors[0];
+    if (!monitor) throw new WindowAdapterError("No monitor is available for panel resize");
+    const nextBounds = clampPanelBounds(safeId, current.bounds, requestedWidth, requestedHeight, monitor);
+    await this.operation(`Resizing ${safeId} panel`, async () => {
+      await this.adapter.setBounds(safeId, nextBounds);
+      const nextPanel = {
+        ...current,
+        bounds: nextBounds,
+        expandedBounds: current.collapsed ? { ...current.expandedBounds, width: nextBounds.width, height: nextBounds.height } : nextBounds,
+      };
+      const nextLayout = { ...previousLayout, panels: { ...previousLayout.panels, [safeId]: nextPanel } };
+      try {
+        if (this.layoutStore) await this.layoutStore.write(nextLayout);
+      } catch (error) {
+        try { await this.adapter.setBounds(safeId, current.bounds); } catch { /* preserve persistence error */ }
         throw error;
       }
       this.layout = nextLayout;

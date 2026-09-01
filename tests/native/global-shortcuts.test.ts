@@ -33,7 +33,7 @@ function mockBackend() {
 
 describe("global shortcut service seam", () => {
   it("defines a unique configurable action for every panel and control operation", () => {
-    expect(shortcutActions).toHaveLength(21);
+    expect(shortcutActions).toHaveLength(22);
     expect(new Set(shortcutActions).size).toBe(shortcutActions.length);
     expect(new Set(Object.values(DEFAULT_SHORTCUTS)).size).toBe(shortcutActions.length);
     expect(shortcutActions).toContain("hide-evidence");
@@ -198,6 +198,7 @@ describe("global shortcut service seam", () => {
           "timer-cooldown": { bounds: { x: 1120, y: 24, width: 300, height: 240 }, visible: true, collapsed: false, alwaysOnTop: true },
           bpm: { bounds: { x: 24, y: 836, width: 280, height: 180 }, visible: true, collapsed: false, alwaysOnTop: true },
           controls: { bounds: { x: 1576, y: 856, width: 320, height: 160 }, visible: true, collapsed: false, alwaysOnTop: true },
+          maps: { bounds: { x: 896, y: 296, width: 1000, height: 720 }, visible: true, collapsed: false, alwaysOnTop: true },
         },
       });
       return () => undefined;

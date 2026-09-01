@@ -33,6 +33,7 @@ export const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutAction, string>> = {
   "hide-timer-cooldown": "CTRL+ALT+4",
   "hide-bpm": "CTRL+ALT+5",
   "hide-controls": "CTRL+ALT+6",
+  "hide-maps": "CTRL+ALT+7",
   "start-hunt": "F6",
   "stop-hunt": "SHIFT+F6",
   "reset-hunt": "CTRL+F6",

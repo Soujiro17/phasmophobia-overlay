@@ -168,6 +168,7 @@ describe("panel window controller", () => {
       "interactive:timer-cooldown:true",
       "interactive:bpm:true",
       "interactive:controls:true",
+      "interactive:maps:true",
     ]);
 
     calls.length = 0;
@@ -178,6 +179,7 @@ describe("panel window controller", () => {
       "interactive:timer-incense:false",
       "interactive:timer-cooldown:false",
       "interactive:controls:false",
+      "interactive:maps:false",
     ]);
     expect(controller.getMode()).toBe("gameplay");
     expect(await controller.focusPanel("evidence")).toBe(false);
@@ -192,6 +194,7 @@ describe("panel window controller", () => {
       "interactive:timer-hunt:true",
       "interactive:timer-incense:true",
       "interactive:timer-cooldown:true",
+      "interactive:maps:true",
       "focus:evidence",
     ]);
     expect(controller.getMode()).toBe("edit");

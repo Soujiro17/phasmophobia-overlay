@@ -212,6 +212,356 @@
         "redistributable": true,
         "recordPath": "docs/asset-permission-record.md"
       }
+    },
+    {
+      "id": "map-edgefield",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/edgefield.png",
+      "localPath": "assets/maps/edgefield.png",
+      "mime": "image/png",
+      "sha256": "6dfc968e5296c92640359882e94262c832f17ed285fb315368686e96dc2f590e",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-grafton",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/grafton_new.png",
+      "localPath": "assets/maps/grafton.png",
+      "mime": "image/png",
+      "sha256": "f397bf08bdd6b9c26d07683bdead0624e99c0fd43d0acf5daf374d12bf2a8aff",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-nells",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/nells.png",
+      "localPath": "assets/maps/nells.png",
+      "mime": "image/png",
+      "sha256": "ee783d2ae61ee6aadc1a2628a89510cd3cbd3529033236a3e5e8ef45263bc560",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-pointhope_restricted",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/pointhope-restricted.png",
+      "localPath": "assets/maps/pointhope_restricted.png",
+      "mime": "image/png",
+      "sha256": "6d3919f9351daf3c4d9bfc508423e496f6c5ace4a2ec80b9d707eec3d5e56720",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-prison_1f",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/prison-restricted-downstairs.png",
+      "localPath": "assets/maps/prison_1f.png",
+      "mime": "image/png",
+      "sha256": "1eebfab4d1c3b1d5a23057a0002181be4ae530a14a9695b35ebf8f5f84c58db7",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-prison_2f",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/prison-restricted-upstairs.png",
+      "localPath": "assets/maps/prison_2f.png",
+      "mime": "image/png",
+      "sha256": "0bc01f717484020ad23df71e6fbeb9e5440b3a4466c3bc30691b322abf187ee3",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-ridgeview",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/ridgeview.png",
+      "localPath": "assets/maps/ridgeview.png",
+      "mime": "image/png",
+      "sha256": "3e39b2c7615d4a85b2d13d0e5485dc91dced93a6a32cb3195d1374434eb22417",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-tanglewood",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/tanglewood_new.png",
+      "localPath": "assets/maps/tanglewood.png",
+      "mime": "image/png",
+      "sha256": "48bb46df5ef0130910b0830c01ce627ff7385684a7b7b7605a052058c4affcab",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-willow",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/willow_new.png",
+      "localPath": "assets/maps/willow.png",
+      "mime": "image/png",
+      "sha256": "eb957ad324d505b7b4c9e8f6c817997bb1d5e673731c0b2acf77037d95566506",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-woodwind",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/woodwind.png",
+      "localPath": "assets/maps/woodwind.png",
+      "mime": "image/png",
+      "sha256": "57d78e1b7eddba5b37d858e2241ec2791dc10cce03a1ce82a63b6654e25fa331",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-bleasdale",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/bleasdale_new.png",
+      "localPath": "assets/maps/bleasdale.png",
+      "mime": "image/png",
+      "sha256": "1878edbd5e914c7debc3acb03efa6f861bb783d8c27cb92ebae9c923a5514cc2",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-browstone_1fl",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/brownstone-restricted-ffl.png",
+      "localPath": "assets/maps/browstone_1fl.png",
+      "mime": "image/png",
+      "sha256": "1cb2a4f05c5e3b2b2c8263f0872c5c3522af3b3e9c001b5ec77b4c3415217ca8",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-browstone_1fr",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/brownstone-restricted-ffr.png",
+      "localPath": "assets/maps/browstone_1fr.png",
+      "mime": "image/png",
+      "sha256": "3e9d64904f37085ab1aae5d2d92df97275d56f36bf0c88f905719fdfaf1e8bc0",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-browstone_2fl",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/brownstone-restricted-sfl.png",
+      "localPath": "assets/maps/browstone_2fl.png",
+      "mime": "image/png",
+      "sha256": "4b2530be9abb0b16bb75f7e1a18d8308e8949556f85e4c5e69bcb80c4b4fe726",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-browstone_2fr",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/brownstone-restricted-sfr.png",
+      "localPath": "assets/maps/browstone_2fr.png",
+      "mime": "image/png",
+      "sha256": "ef7afc69b7fd0f051902de8a9f33f26ca534b54d89477936f3f1b65db207b98b",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-maplelodge",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/maplelodge.png",
+      "localPath": "assets/maps/maplelodge.png",
+      "mime": "image/png",
+      "sha256": "0073524dc494a547b09c21cc480df762a886d47d3a96a173f881ac2b5609b5f5",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-pointhope",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/pointhope.png",
+      "localPath": "assets/maps/pointhope.png",
+      "mime": "image/png",
+      "sha256": "623cfa84519ec032bc13571bd5d3847af3a1b21831e5689b614dfc24db89a83d",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-prison",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/prison.png",
+      "localPath": "assets/maps/prison.png",
+      "mime": "image/png",
+      "sha256": "aea8f28a089261dd503591d938a83a3fdccd45f8299dd2d7bebe0c34c2802a5e",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-sunnymeadows_courtyard",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/sunnymeadows_courtyard.png",
+      "localPath": "assets/maps/sunnymeadows_courtyard.png",
+      "mime": "image/png",
+      "sha256": "aca2758448bd2ca33ebb45323da770736f7ea54fb9310ebebfae63ab3a62d86b",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-sunnymeadows_female",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/sunnymeadows_female.png",
+      "localPath": "assets/maps/sunnymeadows_female.png",
+      "mime": "image/png",
+      "sha256": "0b73782210e107d4ffe04673943941f66ff9d172f4759948fa9983c7edada8db",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-sunnymeadows_hospital",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/sunnymeadows_hospital.png",
+      "localPath": "assets/maps/sunnymeadows_hospital.png",
+      "mime": "image/png",
+      "sha256": "927e8a464ac618c07d3cd2e2b9ecead2b4d41b2114f4e291bf26cb17bce9b5b1",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-sunnymeadows_male",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/sunnymeadows_male.png",
+      "localPath": "assets/maps/sunnymeadows_male.png",
+      "mime": "image/png",
+      "sha256": "5d5a77e48810a42c84a6b6035dcf65950b3daa8df3112546080684faeedcede1",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-sunnymeadows_restricted",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/sunnymeadows_restricted.png",
+      "localPath": "assets/maps/sunnymeadows_restricted.png",
+      "mime": "image/png",
+      "sha256": "9001f36fbad8047debf313aeeb06b4a7d4b6cc86061f24c4cbab6ffdf61802a5",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-brownstone",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/brownstone.png",
+      "localPath": "assets/maps/brownstone.png",
+      "mime": "image/png",
+      "sha256": "81fbd8cc596f9a80798a0572b7f954aede352d412fb652cef3412b12f6fc9f10",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
+    },
+    {
+      "id": "map-sunnymeadows",
+      "type": "map",
+      "source": "https://zero-network.net/phasmophobia/static/imgs/maps/zn/sunnymeadows.png",
+      "localPath": "assets/maps/sunnymeadows.png",
+      "mime": "image/png",
+      "sha256": "86ebe6e320c6bc2650a06bc35143e975495f14025c06087a44184999a570d9e6",
+      "required": true,
+      "permission": {
+        "status": "external-permission-required",
+        "redistributable": false,
+        "recordPath": "docs/asset-permission-record.md"
+      }
     }
   ]
 }

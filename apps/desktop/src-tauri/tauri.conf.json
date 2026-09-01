@@ -114,6 +114,21 @@
         "focus": false,
         "skipTaskbar": true,
         "shadow": false
+      },
+      {
+        "label": "panel-maps",
+        "title": "Phasmo Overlay — Mapas",
+        "url": "index.html?panel=maps",
+        "width": 1000,
+        "height": 720,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "visible": false,
+        "focus": false,
+        "skipTaskbar": true,
+        "shadow": false
       }
     ],
     "security": {

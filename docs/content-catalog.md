@@ -9,5 +9,7 @@ referenciados por sus campos fueron descargados en `assets/ghosts/`.
 `assets/ghosts/remote-asset-map.json` registra cada URL original, sus usos,
 ruta local, MIME, tamaño y checksum.
 
-Los mapas y las mecánicas se mantienen temporalmente en `content/source/maps.json`
-y `content/source/mechanics.json`; se actualizarán en una etapa posterior.
+`content/source/maps.json` es la fuente única de mapas. Conserva los 25
+registros de v2 y solo sustituye `file_url` por rutas relativas a `assets/maps/`.
+Las mecánicas, fixtures y capturas de referencia ya no forman parte del
+catálogo de producción.

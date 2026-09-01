@@ -2,10 +2,8 @@ import {
   type ContentVersion,
   type CatalogProvenance,
   type Evidence,
-  type GameMechanics,
   type Ghost,
   type Locale,
-  type Map,
 } from "@phasmo/domain";
 import { z } from "zod";
 import type { LocaleCatalog, PhasmoDataProvider } from "./local-provider.ts";
@@ -72,8 +70,6 @@ export type RawGhostRecord = z.infer<typeof rawGhostSchema>;
 export type GhostsJsonPayload = z.infer<typeof ghostsJsonSchema>;
 
 export interface GhostsJsonProviderOptions {
-  readonly maps: readonly Map[];
-  readonly mechanics: GameMechanics;
   readonly sourcePath?: string;
 }
 
@@ -196,15 +192,11 @@ function parsePayload(value: unknown): GhostsJsonPayload {
 
 export class GhostsJsonDataProvider implements PhasmoDataProvider {
   private readonly payload: GhostsJsonPayload;
-  private readonly maps: readonly Map[];
-  private readonly mechanics: GameMechanics;
   private readonly ghosts: readonly Ghost[];
   private readonly evidences: readonly Evidence[];
 
-  constructor(value: unknown, options: GhostsJsonProviderOptions) {
+  constructor(value: unknown, _options: GhostsJsonProviderOptions = {}) {
     this.payload = parsePayload(value);
-    this.maps = clone(options.maps);
-    this.mechanics = clone(options.mechanics);
     this.ghosts = this.payload.ghosts.map(toDomainGhost).sort((a, b) => a.id.localeCompare(b.id));
     this.evidences = Object.entries(this.payload.evidence)
       .map(([name, spanishName]) => {
@@ -219,7 +211,7 @@ export class GhostsJsonDataProvider implements PhasmoDataProvider {
       .sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  static fromJson(serialized: string, options: GhostsJsonProviderOptions): GhostsJsonDataProvider {
+  static fromJson(serialized: string, options: GhostsJsonProviderOptions = {}): GhostsJsonDataProvider {
     try {
       return new GhostsJsonDataProvider(JSON.parse(serialized) as unknown, options);
     } catch (error) {
@@ -238,14 +230,6 @@ export class GhostsJsonDataProvider implements PhasmoDataProvider {
 
   async getEvidences(_locale: Locale): Promise<Evidence[]> {
     return clone(Array.from(this.evidences));
-  }
-
-  async getMaps(_locale: Locale): Promise<Map[]> {
-    return clone([...this.maps]);
-  }
-
-  async getMechanics(): Promise<GameMechanics> {
-    return clone(this.mechanics);
   }
 
   async getContentVersion(): Promise<ContentVersion> {
@@ -283,11 +267,6 @@ export class GhostsJsonDataProvider implements PhasmoDataProvider {
   async getEvidenceById(id: string, _locale: Locale): Promise<Evidence | undefined> {
     const evidence = this.evidences.find((candidate) => candidate.id === id);
     return evidence ? clone(evidence) : undefined;
-  }
-
-  async getMapById(id: string, _locale: Locale): Promise<Map | undefined> {
-    const map = this.maps.find((candidate) => candidate.id === id);
-    return map ? clone(map) : undefined;
   }
 
   async getLocaleCatalog(locale: Locale): Promise<LocaleCatalog> {
