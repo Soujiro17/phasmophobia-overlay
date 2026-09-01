@@ -237,6 +237,23 @@ describe("S5 TimerEngine lifecycle", () => {
     expect(engine.reset("cooldown")).toMatchObject({ status: "idle" });
   });
 
+  it("resets every timer when stopped", () => {
+    const clock = new FakeClock();
+    const engine = new TimerEngine({ clock, autoCooldown: false });
+
+    for (const kind of ["hunt", "incense", "cooldown"] as const) {
+      engine.start(kind, { durationMs: 1_000 });
+      clock.advance(400);
+      expect(engine.stop(kind)).toMatchObject({
+        status: "idle",
+        startedAt: null,
+        pausedAt: null,
+        elapsedMs: 0,
+        remainingMs: 1_000,
+      });
+    }
+  });
+
   it("replays arbitrary monotonic advances without negative remaining time or progress", () => {
     const clock = new FakeClock();
     const engine = new TimerEngine({ clock, autoCooldown: false });

@@ -511,7 +511,7 @@ describe("S8 investigation renderer", () => {
     await screen.findByRole("heading", { name: "Candidatos" });
     await user.click(screen.getByRole("button", { name: "Ajustes" }));
 
-    const startHunt = screen.getByRole("textbox", { name: "Iniciar temporizador de cacería" });
+    const startHunt = screen.getByRole("textbox", { name: "Iniciar/pausar temporizador de cacería" });
     expect(startHunt).toHaveValue("F6");
     fireEvent.keyDown(startHunt, { key: "F1", ctrlKey: true, altKey: true });
     expect(startHunt).toHaveValue("CTRL+ALT+F1");
@@ -602,6 +602,34 @@ describe("S8 investigation renderer", () => {
     expect(screen.getByRole("region", { name: "Cacería (temporizador)" })).toBeVisible();
   });
 
+  it("exposes horizontal resize for the resizable content panels", async () => {
+    const resizePanel = vi.fn(async () => ({ x: 0, y: 0, width: 424, height: 200 }));
+    render(
+      <OverlayApp
+        initialViewMode="panels"
+        services={{ ...(await services()), windowPort: { resizePanel } }}
+      />,
+    );
+
+    for (const [title, id] of [
+      ["Panel de evidencias", "evidence"],
+      ["Panel de BPM", "bpm"],
+      ["Panel de controles", "controls"],
+      ["Mapas", "maps"],
+    ] as const) {
+      const panel =
+        title === "Mapas"
+          ? ((document.querySelector(".distributed-panel-maps") as HTMLElement | null) ??
+            (await screen.findByRole("region", { name: title })))
+          : await screen.findByRole("region", { name: title });
+      fireEvent.keyDown(
+        within(panel).getByRole("button", { name: `Cambiar tamaño de ${title}` }),
+        { key: "ArrowRight" },
+      );
+      await waitFor(() => expect(resizePanel).toHaveBeenCalledWith(id, 424, 200));
+    }
+  });
+
   it("exposes hotkey settings from the controls panel", async () => {
     const user = userEvent.setup();
     render(<OverlayApp initialViewMode="panels" services={await services()} />);
@@ -660,10 +688,12 @@ describe("S8 investigation renderer", () => {
     await screen.findByRole("region", { name: "Cacería (temporizador)" });
     await waitFor(() => expect(runtimeShortcut).toHaveBeenCalledOnce());
 
-    await act(async () => shortcutHandler?.("start-hunt"));
+    await act(async () => shortcutHandler?.("toggle-hunt"));
     expect(screen.getByText("En curso")).toBeVisible();
-    await act(async () => shortcutHandler?.("stop-hunt"));
-    expect(screen.getByText("Listo")).toBeVisible();
+    await act(async () => shortcutHandler?.("toggle-hunt"));
+    expect(screen.getByText("Pausado")).toBeVisible();
+    await act(async () => shortcutHandler?.("toggle-hunt"));
+    expect(screen.getByText("En curso")).toBeVisible();
     await act(async () => shortcutHandler?.("reset-hunt"));
     expect(screen.getByText("Listo")).toBeVisible();
   });
@@ -850,22 +880,22 @@ describe("S8 investigation renderer", () => {
   });
 
   it("keeps a controls drag valid when the pointer crosses the minimum height", async () => {
-    const resizePanelVertically = vi.fn(async () => ({ x: 0, y: 0, width: 320, height: 160 }));
+    const resizePanel = vi.fn(async () => ({ x: 0, y: 0, width: 320, height: 160 }));
     render(
       <OverlayApp
         initialViewMode="panels"
-        services={{ ...(await services()), windowPort: { resizePanelVertically } }}
+        services={{ ...(await services()), windowPort: { resizePanel } }}
       />,
     );
     const controls = await screen.findByRole("region", { name: "Panel de controles" });
     const resize = within(controls).getByRole("button", {
-      name: "Cambiar altura de Panel de controles",
+      name: "Cambiar tamaño de Panel de controles",
     });
 
     fireEvent.pointerDown(resize, { button: 0, clientY: 100, pointerId: 1 });
     fireEvent.pointerUp(window, { clientY: -200, pointerId: 1 });
 
-    await waitFor(() => expect(resizePanelVertically).toHaveBeenLastCalledWith("controls", 1));
+    await waitFor(() => expect(resizePanel).toHaveBeenLastCalledWith("controls", 400, 1));
     expect(
       screen.queryByText("Requested panel height must be a positive integer"),
     ).not.toBeInTheDocument();

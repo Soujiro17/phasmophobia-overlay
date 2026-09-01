@@ -223,6 +223,7 @@ html[data-theme="light"] .empty-state {
   transform: none;
   background: #72e6ba18;
 }
+.panel-resize-handle--both,
 .distributed-panel-maps .panel-resize-handle {
   cursor: nwse-resize;
 }

@@ -79,6 +79,20 @@ function getEvidenceGlyph(id: string): string {
   return evidenceGlyphs[id] ?? "◆";
 }
 
+const panelResizeModes: Readonly<Record<PanelId, "vertical" | "both">> = {
+  evidence: "both",
+  "timer-hunt": "vertical",
+  "timer-incense": "vertical",
+  "timer-cooldown": "vertical",
+  bpm: "both",
+  controls: "both",
+  maps: "both",
+};
+
+function panelSupportsBothAxisResize(id: PanelId): boolean {
+  return panelResizeModes[id] === "both";
+}
+
 export interface OverlayWindowPort {
   setAlwaysOnTop?(value: boolean): Promise<void>;
   setInteractive?(interactive: boolean): Promise<void>;
@@ -507,14 +521,14 @@ function TimerCard({
   kind,
   locale,
   timer,
-  onStart,
+  onToggle,
   onStop,
   onReset,
 }: {
   kind: TimerKind;
   locale: Locale;
   timer: TimerSnapshot | undefined;
-  onStart: () => void;
+  onToggle: () => void;
   onStop: () => void;
   onReset: () => void;
 }) {
@@ -522,6 +536,8 @@ function TimerCard({
   const title = t(`timer.${kind}` as "timer.hunt" | "timer.incense" | "timer.cooldown");
   const status = timer?.status ?? "idle";
   const statusLabel = t(`timer.status.${status}` as "timer.status.idle");
+  const toggleLabel =
+    status === "running" ? t("timer.pause") : status === "paused" ? t("timer.resume") : t("timer.start");
   return (
     <article className={`timer-card timer-${kind}`} aria-label={title}>
       <div className="timer-card__heading">
@@ -535,11 +551,10 @@ function TimerCard({
       <div className="timer-card__actions">
         <button
           type="button"
-          aria-label={`${t("timer.start")} ${title}`}
-          onClick={onStart}
-          disabled={timer?.status === "running"}
+          aria-label={`${toggleLabel} ${title}`}
+          onClick={onToggle}
         >
-          {t("timer.start")}
+          {toggleLabel}
         </button>
         <button
           type="button"
@@ -569,7 +584,7 @@ function HudPanel({
   investigation,
   timerState,
   bpmState,
-  onTimerStart,
+  onTimerToggle,
   onTimerStop,
   onTimerReset,
   onToggleInteractive,
@@ -590,7 +605,7 @@ function HudPanel({
   investigation?: React.ReactNode;
   timerState: TimerEngineSnapshot;
   bpmState: AudioSessionSnapshot;
-  onTimerStart: (kind: TimerKind) => void;
+  onTimerToggle: (kind: TimerKind) => void;
   onTimerStop: (kind: TimerKind) => void;
   onTimerReset: (kind: TimerKind) => void;
   onToggleInteractive: () => void;
@@ -672,7 +687,7 @@ function HudPanel({
           kind="hunt"
           locale={locale}
           timer={timers.get("hunt")}
-          onStart={() => onTimerStart("hunt")}
+          onToggle={() => onTimerToggle("hunt")}
           onStop={() => onTimerStop("hunt")}
           onReset={() => onTimerReset("hunt")}
         />
@@ -680,7 +695,7 @@ function HudPanel({
           kind="incense"
           locale={locale}
           timer={timers.get("incense")}
-          onStart={() => onTimerStart("incense")}
+          onToggle={() => onTimerToggle("incense")}
           onStop={() => onTimerStop("incense")}
           onReset={() => onTimerReset("incense")}
         />
@@ -688,7 +703,7 @@ function HudPanel({
           kind="cooldown"
           locale={locale}
           timer={timers.get("cooldown")}
-          onStart={() => onTimerStart("cooldown")}
+          onToggle={() => onTimerToggle("cooldown")}
           onStop={() => onTimerStop("cooldown")}
           onReset={() => onTimerReset("cooldown")}
         />
@@ -2185,14 +2200,11 @@ const hotkeyFields = [
   ["hideBpm", "settings.hideBpm"],
   ["hideControls", "settings.hideControls"],
   ["hideMaps", "settings.hideMaps"],
-  ["startHunt", "settings.startHunt"],
-  ["stopHunt", "settings.stopHunt"],
+  ["toggleHunt", "settings.toggleHunt"],
   ["resetHunt", "settings.resetHunt"],
-  ["startIncense", "settings.startIncense"],
-  ["stopIncense", "settings.stopIncense"],
+  ["toggleIncense", "settings.toggleIncense"],
   ["resetIncense", "settings.resetIncense"],
-  ["startCooldown", "settings.startCooldown"],
-  ["stopCooldown", "settings.stopCooldown"],
+  ["toggleCooldown", "settings.toggleCooldown"],
   ["resetCooldown", "settings.resetCooldown"],
   ["startBpm", "settings.startBpm"],
   ["bpmTap", "settings.bpmTap"],
@@ -2612,7 +2624,7 @@ function PanelFrame({
       {!state.collapsed ? (
         <button
           type="button"
-          className="panel-resize-handle"
+          className={`panel-resize-handle${resizeMode === "both" ? " panel-resize-handle--both" : ""}`}
           aria-label={
             resizeMode === "both" ? `Cambiar tamaño de ${title}` : `Cambiar altura de ${title}`
           }
@@ -2634,7 +2646,7 @@ function PanelFrame({
             }
           }}
         >
-          <span aria-hidden="true">↕</span>
+          <span aria-hidden="true">{resizeMode === "both" ? "↘" : "↕"}</span>
         </button>
       ) : null}
     </section>
@@ -2665,7 +2677,7 @@ function DistributedPanels({
   onSelect,
   onObservation,
   onToggleZeroEvidence,
-  onTimerStart,
+  onTimerToggle,
   onTimerStop,
   onTimerReset,
   onBpmStart,
@@ -2707,7 +2719,7 @@ function DistributedPanels({
   onSelect: (ghostId: string) => void;
   onObservation: (observation: CandidateObservation) => void;
   onToggleZeroEvidence: () => void;
-  onTimerStart: (kind: TimerKind) => void;
+  onTimerToggle: (kind: TimerKind) => void;
   onTimerStop: (kind: TimerKind) => void;
   onTimerReset: (kind: TimerKind) => void;
   onBpmStart: () => void;
@@ -2758,7 +2770,7 @@ function DistributedPanels({
       onDrag={onDrag}
       onResizeStart={onResizeStart}
       onResize={onResize}
-      resizeMode={id === "maps" ? "both" : "vertical"}
+      resizeMode={panelResizeModes[id]}
     >
       {children}
     </PanelFrame>
@@ -2818,7 +2830,7 @@ function DistributedPanels({
                   kind={kind}
                   locale={locale}
                   timer={timers.get(kind)}
-                  onStart={() => onTimerStart(kind)}
+                  onToggle={() => onTimerToggle(kind)}
                   onStop={() => onTimerStop(kind)}
                   onReset={() => onTimerReset(kind)}
                 />
@@ -3421,6 +3433,19 @@ export function OverlayApp({
     },
     [services.timers],
   );
+  const toggleTimer = useCallback(
+    (kind: TimerKind) => {
+      try {
+        const timer = services.timers.getTimer(kind);
+        if (timer?.status === "running") services.timers.pause(kind);
+        else if (timer?.status === "paused") services.timers.resume(kind);
+        else startTimer(kind);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "No se pudo cambiar el temporizador");
+      }
+    },
+    [services.timers, startTimer],
+  );
   const stopTimer = useCallback(
     (kind: TimerKind) => {
       try {
@@ -3618,7 +3643,7 @@ export function OverlayApp({
   const panelResizeToBounds = useCallback(
     (id: PanelId, width: number, height: number) => {
       const port = services.windowPort;
-      if (id === "maps" && port?.resizePanel) {
+      if (panelSupportsBothAxisResize(id) && port?.resizePanel) {
         return port
           .resizePanel(
             id,
@@ -3626,7 +3651,7 @@ export function OverlayApp({
             normalizeResizeDimension(height),
           )
           .catch((reason: unknown) =>
-            panelError(reason, "No se pudo cambiar el tamaño del panel Mapas"),
+            panelError(reason, `No se pudo cambiar el tamaño del panel ${id}`),
           );
       }
       return panelResizeToHeight(id, height);
@@ -3638,10 +3663,14 @@ export function OverlayApp({
       if (event.button !== 0 || panelMode !== "edit") return;
       event.preventDefault();
       const port = services.windowPort;
-      if (id === "maps" ? !port?.resizePanel : !port?.resizePanelVertically) {
+      if (
+        panelSupportsBothAxisResize(id)
+          ? !port?.resizePanel && !port?.resizePanelVertically
+          : !port?.resizePanelVertically
+      ) {
         panelError(
           new Error("El cambio de altura nativo no está disponible"),
-          "No se pudo cambiar la altura del panel",
+          "No se pudo cambiar el tamaño del panel",
         );
         return;
       }
@@ -3684,8 +3713,8 @@ export function OverlayApp({
       const height = current?.height ?? 200;
       void panelResizeToBounds(
         id,
-        id === "maps" && axis === "x" ? width + delta : width,
-        id === "maps" && axis === "x" ? height : height + delta,
+        panelSupportsBothAxisResize(id) && axis === "x" ? width + delta : width,
+        panelSupportsBothAxisResize(id) && axis === "x" ? height : height + delta,
       );
     },
     [panelResizeToBounds, services.windowPort],
@@ -3715,10 +3744,9 @@ export function OverlayApp({
     const requestResize = (event: PointerEvent) => {
       if (event.pointerId !== resizeOrigin.pointerId) return;
       pendingBounds = {
-        width:
-          resizeOrigin.id === "maps"
-            ? resizeOrigin.width + event.clientX - resizeOrigin.pointerX
-            : resizeOrigin.width,
+        width: panelSupportsBothAxisResize(resizeOrigin.id)
+          ? resizeOrigin.width + event.clientX - resizeOrigin.pointerX
+          : resizeOrigin.width,
         height: resizeOrigin.height + event.clientY - resizeOrigin.pointerY,
       };
       void flushResize();
@@ -3799,17 +3827,11 @@ export function OverlayApp({
               : null;
       if (!timerKind) return;
       if (
-        (timerKind === "hunt" && action === "start-hunt") ||
-        (timerKind === "incense" && action === "start-incense") ||
-        (timerKind === "cooldown" && action === "start-cooldown")
+        (timerKind === "hunt" && action === "toggle-hunt") ||
+        (timerKind === "incense" && action === "toggle-incense") ||
+        (timerKind === "cooldown" && action === "toggle-cooldown")
       ) {
-        startTimer(timerKind);
-      } else if (
-        (timerKind === "hunt" && action === "stop-hunt") ||
-        (timerKind === "incense" && action === "stop-incense") ||
-        (timerKind === "cooldown" && action === "stop-cooldown")
-      ) {
-        stopTimer(timerKind);
+        toggleTimer(timerKind);
       } else if (
         (timerKind === "hunt" && action === "reset-hunt") ||
         (timerKind === "incense" && action === "reset-incense") ||
@@ -3839,9 +3861,8 @@ export function OverlayApp({
     resetTimer,
     services.runtimeShortcut,
     startBpm,
-    startTimer,
     stopBpm,
-    stopTimer,
+    toggleTimer,
     tapBpm,
   ]);
   const panelRescue = useCallback(() => {
@@ -4018,7 +4039,7 @@ export function OverlayApp({
       investigation={viewMode === "compact" ? compactInvestigation : undefined}
       timerState={timerState}
       bpmState={bpmState}
-      onTimerStart={startTimer}
+      onTimerToggle={toggleTimer}
       onTimerStop={stopTimer}
       onTimerReset={resetTimer}
       onToggleInteractive={() => setInteractiveMode(!settings.overlay.clickThrough)}
@@ -4097,7 +4118,7 @@ export function OverlayApp({
           onDrag={panelDrag}
           onResizeStart={panelResizeStart}
           onResize={panelResize}
-          resizeMode={panelId === "maps" ? "both" : "vertical"}
+          resizeMode={panelResizeModes[panelId]}
         >
           <div className="loading-state" role="status" aria-live="polite">
             Cargandoâ€¦
@@ -4145,7 +4166,7 @@ export function OverlayApp({
               onSelect={selectGhost}
               onObservation={addObservation}
               onToggleZeroEvidence={toggleZeroEvidence}
-              onTimerStart={startTimer}
+              onTimerToggle={toggleTimer}
               onTimerStop={stopTimer}
               onTimerReset={resetTimer}
               onBpmStart={startBpm}

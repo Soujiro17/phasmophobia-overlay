@@ -35,14 +35,11 @@ const HOTKEY_ACTION_FIELDS = [
   "hideBpm",
   "hideControls",
   "hideMaps",
-  "startHunt",
-  "stopHunt",
+  "toggleHunt",
   "resetHunt",
-  "startIncense",
-  "stopIncense",
+  "toggleIncense",
   "resetIncense",
-  "startCooldown",
-  "stopCooldown",
+  "toggleCooldown",
   "resetCooldown",
   "startBpm",
   "bpmTap",
@@ -135,14 +132,11 @@ export const DEFAULT_SETTINGS: SettingsDocument = {
       hideBpm: "CTRL+ALT+5",
       hideControls: "CTRL+ALT+6",
       hideMaps: "CTRL+ALT+7",
-      startHunt: "F6",
-      stopHunt: "SHIFT+F6",
+      toggleHunt: "F6",
       resetHunt: "CTRL+F6",
-      startIncense: "F7",
-      stopIncense: "SHIFT+F7",
+      toggleIncense: "F7",
       resetIncense: "CTRL+F7",
-      startCooldown: "F8",
-      stopCooldown: "SHIFT+F8",
+      toggleCooldown: "F8",
       resetCooldown: "CTRL+F8",
       startBpm: "F10",
       bpmTap: "F9",
@@ -210,7 +204,14 @@ function repairHotkeySettings(
   // Keep every explicit, unique, non-reserved binding first. This prevents a
   // repaired field from stealing a valid binding owned by another action.
   for (const action of HOTKEY_ACTION_FIELDS) {
-    const legacyValue = action === "startHunt" ? source.startStopHunt : undefined;
+    const legacyValue =
+      action === "toggleHunt"
+        ? (source.startHunt ?? source.startStopHunt)
+        : action === "toggleIncense"
+          ? source.startIncense
+          : action === "toggleCooldown"
+            ? source.startCooldown
+            : undefined;
     const explicit = normalizeShortcut(source[action] ?? legacyValue);
     if (explicit && !occupied.has(explicit)) {
       occupied.add(explicit);

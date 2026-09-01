@@ -133,13 +133,43 @@ describe("S10 versioned settings store", () => {
         hotkeys: {
           ...DEFAULT_SETTINGS.settings.hotkeys,
           toggleInteraction: "ctrl+shift+i",
-          startHunt: "CTRL+SHIFT+P",
+          toggleHunt: "CTRL+SHIFT+P",
         },
       },
     });
-    expect(migrated.settings.settings.hotkeys.startHunt).toBe("CTRL+SHIFT+P");
+    expect(migrated.settings.settings.hotkeys.toggleHunt).toBe("CTRL+SHIFT+P");
     expect(migrated.settings.settings.hotkeys.toggleInteraction).not.toBe("CTRL+SHIFT+I");
     expect(migrated.settings.settings.hotkeys.toggleInteraction).not.toBe("CTRL+SHIFT+P");
+  });
+
+  it("migrates separate legacy timer bindings into toggle and reset bindings", () => {
+    const migrated = migrateSettings({
+      ...DEFAULT_SETTINGS,
+      settings: {
+        ...DEFAULT_SETTINGS.settings,
+        hotkeys: {
+          ...DEFAULT_SETTINGS.settings.hotkeys,
+          toggleHunt: undefined,
+          toggleIncense: undefined,
+          toggleCooldown: undefined,
+          startHunt: "ALT+F6",
+          stopHunt: "SHIFT+F6",
+          startIncense: "ALT+F7",
+          stopIncense: "SHIFT+F7",
+          startCooldown: "ALT+F8",
+          stopCooldown: "SHIFT+F8",
+        },
+      },
+    });
+
+    expect(migrated.settings.settings.hotkeys).toMatchObject({
+      toggleHunt: "ALT+F6",
+      resetHunt: "CTRL+F6",
+      toggleIncense: "ALT+F7",
+      resetIncense: "CTRL+F7",
+      toggleCooldown: "ALT+F8",
+      resetCooldown: "CTRL+F8",
+    });
   });
 
   it("reports duplicate and reserved bindings without mutating the candidate", () => {

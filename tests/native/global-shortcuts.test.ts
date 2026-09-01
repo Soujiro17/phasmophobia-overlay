@@ -33,11 +33,11 @@ function mockBackend() {
 
 describe("global shortcut service seam", () => {
   it("defines a unique configurable action for every panel and control operation", () => {
-    expect(shortcutActions).toHaveLength(22);
+    expect(shortcutActions).toHaveLength(19);
     expect(new Set(shortcutActions).size).toBe(shortcutActions.length);
     expect(new Set(Object.values(DEFAULT_SHORTCUTS)).size).toBe(shortcutActions.length);
     expect(shortcutActions).toContain("hide-evidence");
-    expect(shortcutActions).toContain("start-hunt");
+    expect(shortcutActions).toContain("toggle-hunt");
     expect(shortcutActions).toContain("reset-cooldown");
     expect(shortcutActions).toContain("start-bpm");
     expect(shortcutActions).toContain("stop-bpm");

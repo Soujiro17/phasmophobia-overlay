@@ -155,15 +155,18 @@ normal recovery path while at least one panel is visible; the global
 
 ### Shortcut contract
 
-The action names remain the existing seven actions, with this correction:
+Timer controls use one toggle action and one reset action per timer:
 
 | Action | Default | Scope | Repeat behavior |
 | --- | --- | --- | --- |
 | `toggle-overlay` | `CTRL+SHIFT+O` | global | once per press |
 | `toggle-edit-mode` | `CTRL+SHIFT+P` | global | once per press |
-| `start-stop-hunt` | `F6` | global | once per press |
-| `start-incense` | `F7` | global | once per press |
-| `start-cooldown` | `F8` | global | once per press |
+| `toggle-hunt` | `F6` | global | once per press |
+| `reset-hunt` | `CTRL+F6` | global | once per press |
+| `toggle-incense` | `F7` | global | once per press |
+| `reset-incense` | `CTRL+F7` | global | once per press |
+| `toggle-cooldown` | `F8` | global | once per press |
+| `reset-cooldown` | `CTRL+F8` | global | once per press |
 | `bpm-tap` | `F9` | global | once per press |
 | `reset-bpm` | `CTRL+F9` | global | once per press |
 | `interaction-rescue` | `CTRL+SHIFT+I` | reserved global | once per press |

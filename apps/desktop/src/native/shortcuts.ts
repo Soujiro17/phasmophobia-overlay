@@ -16,7 +16,13 @@ export const runtimeShortcutCommands = {
 
 export type LegacyShortcutAction =
   | typeof LEGACY_TOGGLE_INTERACTION_ACTION
-  | typeof LEGACY_START_STOP_HUNT_ACTION;
+  | typeof LEGACY_START_STOP_HUNT_ACTION
+  | "start-hunt"
+  | "stop-hunt"
+  | "start-incense"
+  | "stop-incense"
+  | "start-cooldown"
+  | "stop-cooldown";
 export type ShortcutActionInput = ShortcutAction | LegacyShortcutAction;
 export type ShortcutHandler = () => void | Promise<void>;
 export type ShortcutBinding = Readonly<{
@@ -34,14 +40,11 @@ export const DEFAULT_SHORTCUTS: Readonly<Record<ShortcutAction, string>> = {
   "hide-bpm": "CTRL+ALT+5",
   "hide-controls": "CTRL+ALT+6",
   "hide-maps": "CTRL+ALT+7",
-  "start-hunt": "F6",
-  "stop-hunt": "SHIFT+F6",
+  "toggle-hunt": "F6",
   "reset-hunt": "CTRL+F6",
-  "start-incense": "F7",
-  "stop-incense": "SHIFT+F7",
+  "toggle-incense": "F7",
   "reset-incense": "CTRL+F7",
-  "start-cooldown": "F8",
-  "stop-cooldown": "SHIFT+F8",
+  "toggle-cooldown": "F8",
   "reset-cooldown": "CTRL+F8",
   "start-bpm": "F10",
   "bpm-tap": "F9",
@@ -141,7 +144,14 @@ export function normalizeShortcut(shortcut: string): string {
 
 export function normalizeShortcutAction(action: ShortcutActionInput): ShortcutAction {
   if (action === LEGACY_TOGGLE_INTERACTION_ACTION) return "toggle-edit-mode";
-  if (action === LEGACY_START_STOP_HUNT_ACTION) return "start-hunt";
+  if (
+    action === LEGACY_START_STOP_HUNT_ACTION ||
+    action === "start-hunt" ||
+    action === "stop-hunt"
+  )
+    return "toggle-hunt";
+  if (action === "start-incense" || action === "stop-incense") return "toggle-incense";
+  if (action === "start-cooldown" || action === "stop-cooldown") return "toggle-cooldown";
   if ((shortcutActions as readonly string[]).includes(action)) return action;
   throw new ShortcutValidationError(`Unknown shortcut action: ${String(action)}`);
 }

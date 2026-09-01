@@ -603,7 +603,7 @@ fn panel_resize_rect(
 ) -> Result<PhysicalRect, String> {
     validate_rect(rect, "panel resize")?;
     let (minimum_width, minimum_height) = match id {
-        PanelId::Evidence => (1400, 820),
+        PanelId::Evidence => (1600, 820),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
@@ -639,7 +639,7 @@ fn panel_resize_rect(
 
 fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
     let (minimum_width, minimum_height) = match id {
-        PanelId::Evidence => (1400, 820),
+        PanelId::Evidence => (1600, 820),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
@@ -672,7 +672,7 @@ fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) ->
 
 fn default_panel_rect(id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
     let (logical_width, logical_height) = match id {
-        PanelId::Evidence => (1400, 820),
+        PanelId::Evidence => (1600, 820),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
