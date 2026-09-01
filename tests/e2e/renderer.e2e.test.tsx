@@ -10,9 +10,7 @@ import maps from "../../content/source/maps.json";
 import wiki from "../../content/source/wiki.json";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
-async function createServices(
-  provider = createGhostsJsonProvider(),
-): Promise<OverlayServices> {
+async function createServices(provider = createGhostsJsonProvider()): Promise<OverlayServices> {
   const [ghosts, evidences] = await Promise.all([
     provider.getGhosts("en"),
     provider.getEvidences("en"),
@@ -65,8 +63,10 @@ describe("S12 renderer E2E flows", () => {
     render(<OverlayApp services={await createServices()} />);
     await screen.findByRole("heading", { name: "Candidatos" });
     await user.click(screen.getByRole("button", { name: "Entrar en cero evidencias" }));
-    await user.click(screen.getByRole("button", { name: "Añadir velocidad" }));
-    expect(screen.getByText(/"metersPerSecond":1.7/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Registrar velocidad" }));
+    expect(
+      within(screen.getByRole("region", { name: "Cero evidencias" })).getByText("1.7 m/s"),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Restablecer investigación" }));
     expect(screen.queryByRole("heading", { name: "Cero evidencias" })).not.toBeInTheDocument();
 

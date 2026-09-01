@@ -7,6 +7,7 @@ export const DEFAULT_TOGGLE_EDIT_MODE_SHORTCUT = "CTRL+SHIFT+P" as const;
 export const DPI_BASELINE = 96 as const;
 export const MIN_VISIBLE_WIDTH = 48 as const;
 export const MIN_VISIBLE_HEIGHT = 32 as const;
+export const COLLAPSED_PANEL_LOGICAL_WIDTH = 320 as const;
 export const COLLAPSED_PANEL_LOGICAL_HEIGHT = 64 as const;
 export const MAX_VIRTUAL_COORDINATE = 10_000_000 as const;
 export const MAX_RECT_DIMENSION = 10_000_000 as const;
@@ -383,6 +384,14 @@ function physicalDefaultSize(id: PanelId, dpi: number): { width: number; height:
   };
 }
 
+export function getCollapsedPanelWidth(monitor: MonitorContext): number {
+  const safeMonitor = assertMonitor(monitor);
+  return Math.min(
+    Math.max(MIN_VISIBLE_WIDTH, logicalToPhysical(COLLAPSED_PANEL_LOGICAL_WIDTH, safeMonitor.dpi)),
+    safeMonitor.workArea.width,
+  );
+}
+
 function defaultRect(id: PanelId, monitor: MonitorContext): PhysicalRect {
   const size = physicalDefaultSize(id, monitor.dpi);
   const inset = logicalToPhysical(24, monitor.dpi);
@@ -494,33 +503,61 @@ export function hasRecoverableHiddenPanels(document: LayoutDocumentV2): boolean 
   return parsed.success && panelIds.some((id) => !parsed.data.panels[id].visible);
 }
 
-function normalizePanel(panel: PanelLayout, monitor: MonitorContext): PanelLayout {
-  const offScreen =
-    isRectOffScreen(panel.bounds, [monitor]) || isRectOffScreen(panel.expandedBounds, [monitor]);
-  if (offScreen) {
-    const defaults = defaultRect(panel.id, monitor);
+function monitorForRect(
+  rect: PhysicalRect,
+  monitors: readonly MonitorContext[],
+): MonitorContext | null {
+  const candidates = monitors
+    .map((monitor) => {
+      const visible = intersection(rect, monitor.workArea);
+      return { monitor, area: visible.width * visible.height };
+    })
+    .filter(({ area }) => area >= MIN_VISIBLE_WIDTH * MIN_VISIBLE_HEIGHT)
+    .sort((left, right) => right.area - left.area);
+  return candidates[0]?.monitor ?? null;
+}
+
+function normalizePanel(
+  panel: PanelLayout,
+  fallbackMonitor: MonitorContext,
+  monitors: readonly MonitorContext[],
+): PanelLayout {
+  const boundsMonitor = monitorForRect(panel.bounds, monitors);
+  const expandedMonitor = monitorForRect(panel.expandedBounds, monitors);
+  if (!boundsMonitor || !expandedMonitor) {
+    const defaults = defaultRect(panel.id, fallbackMonitor);
     return {
       ...clonePanel(panel),
       bounds: defaults,
       expandedBounds: defaults,
     };
   }
+  const safeBoundsMonitor = boundsMonitor ?? expandedMonitor ?? fallbackMonitor;
+  const safeExpandedMonitor = expandedMonitor ?? boundsMonitor ?? fallbackMonitor;
   const bounds = panel.collapsed
     ? clampPhysicalRect(
         {
           ...panel.bounds,
+          width: Math.max(
+            MIN_VISIBLE_WIDTH,
+            Math.min(panel.bounds.width, getCollapsedPanelWidth(safeBoundsMonitor)),
+          ),
           height: Math.max(
             panel.bounds.height,
-            logicalToPhysical(COLLAPSED_PANEL_LOGICAL_HEIGHT, monitor.dpi),
+            logicalToPhysical(COLLAPSED_PANEL_LOGICAL_HEIGHT, safeBoundsMonitor.dpi),
           ),
         },
-        monitor.workArea,
+        safeBoundsMonitor.workArea,
       )
-    : fitLogicalMinimum(clampPhysicalRect(panel.bounds, monitor.workArea), panel.id, monitor);
+    : fitLogicalMinimum(
+        clampPhysicalRect(panel.bounds, safeBoundsMonitor.workArea),
+        panel.id,
+        safeBoundsMonitor,
+      );
   const expandedBounds = fitLogicalMinimum(
-    clampPhysicalRect(panel.expandedBounds, monitor.workArea),
+    clampPhysicalRect(panel.expandedBounds, safeExpandedMonitor.workArea),
     panel.id,
-    monitor,
+    safeExpandedMonitor,
   );
   return { ...clonePanel(panel), bounds, expandedBounds };
 }
@@ -528,9 +565,10 @@ function normalizePanel(panel: PanelLayout, monitor: MonitorContext): PanelLayou
 function normalizeParsedLayout(
   document: LayoutDocumentV2,
   monitor: MonitorContext,
+  monitors: readonly MonitorContext[],
 ): { document: LayoutDocumentV2; normalized: boolean } {
   const normalizedPanels = Object.fromEntries(
-    panelIds.map((id) => [id, normalizePanel(document.panels[id], monitor)]),
+    panelIds.map((id) => [id, normalizePanel(document.panels[id], monitor, monitors)]),
   ) as Record<PanelId, PanelLayout>;
   const normalizedDocument: LayoutDocumentV2 = {
     schemaVersion: LAYOUT_SCHEMA_VERSION,
@@ -642,8 +680,14 @@ function migratePreviousPanelLayout(
   return { ...defaults, panels };
 }
 
-export function readLayoutDocument(value: unknown, monitor: MonitorContext): LayoutReadResult {
+export function readLayoutDocument(
+  value: unknown,
+  monitor: MonitorContext,
+  monitors: readonly MonitorContext[] = [monitor],
+): LayoutReadResult {
   const safeMonitor = assertMonitor(monitor);
+  const safeMonitors = monitors.map(assertMonitor);
+  const allMonitors = safeMonitors.length > 0 ? safeMonitors : [safeMonitor];
   if (value === null || value === undefined) {
     return {
       document: createDefaultLayout(safeMonitor),
@@ -666,7 +710,7 @@ export function readLayoutDocument(value: unknown, monitor: MonitorContext): Lay
   }
   const previous = migratePreviousPanelLayout(value, safeMonitor);
   if (previous) {
-    const normalized = normalizeParsedLayout(previous, safeMonitor);
+    const normalized = normalizeParsedLayout(previous, safeMonitor, allMonitors);
     return {
       document: normalized.document,
       reason: "migrated",
@@ -678,7 +722,7 @@ export function readLayoutDocument(value: unknown, monitor: MonitorContext): Lay
   }
   const parsed = layoutDocumentV2Schema.safeParse(value);
   if (parsed.success) {
-    const normalized = normalizeParsedLayout(parsed.data, safeMonitor);
+    const normalized = normalizeParsedLayout(parsed.data, safeMonitor, allMonitors);
     return {
       document: normalized.document,
       reason: normalized.normalized ? "normalized" : "valid",

@@ -410,6 +410,20 @@ html[data-theme="light"] .empty-state {
 .controls-panel-content [role="status"] {
   overflow-wrap: anywhere;
 }
+.controls-shortcut-hint {
+  margin: 0;
+  color: #a5b5bb;
+  font-size: 0.78rem;
+}
+.controls-shortcut-hint kbd {
+  padding: 2px 5px;
+  border: 1px solid #40545e;
+  border-radius: 4px;
+  color: #f0fbf7;
+  background: #10191e;
+  font-family: inherit;
+  font-size: 0.75rem;
+}
 .controls-hotkeys {
   border-top: 1px solid #2b3942;
   padding-top: 8px;
@@ -1574,6 +1588,7 @@ select {
 }
 .observation-grid {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
   margin-top: 16px;
@@ -1587,8 +1602,25 @@ select {
   border-radius: 8px;
   padding: 10px;
 }
+.observation-grid form:has(input[type="checkbox"]) > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.observation-grid form:has(input[type="checkbox"]) > label input {
+  flex: 0 0 auto;
+  margin: 0;
+}
 .observation-grid form button {
   font-size: 0.76rem;
+}
+.observation-grid .field-error {
+  margin: -2px 0 0;
+  color: #f5a4aa;
+  font-size: 0.72rem;
+  line-height: 1.35;
 }
 .observation-history {
   border-top: 1px solid #33464f;

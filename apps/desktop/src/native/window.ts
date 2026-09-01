@@ -1,6 +1,7 @@
 import {
   createDefaultLayout,
   clampPanelVerticalBounds,
+  getCollapsedPanelWidth,
   clampPanelBounds,
   COLLAPSED_PANEL_LOGICAL_HEIGHT,
   layoutDocumentV2Schema,
@@ -25,6 +26,8 @@ export const panelWindowCommands = {
   create: "panel_create",
   show: "panel_show",
   hide: "panel_hide",
+  toggleOverlay: "panel_toggle_overlay",
+  setCollapsed: "panel_set_collapsed",
   destroy: "panel_destroy",
   setBounds: "panel_set_bounds",
   setInteractive: "panel_set_interactive",
@@ -32,6 +35,8 @@ export const panelWindowCommands = {
   focus: "panel_focus",
   startDragging: "panel_start_dragging",
   resizeVertical: "panel_resize_vertical",
+  resize: "panel_resize",
+  setMode: "panel_set_mode",
   getMonitors: "panel_get_monitors",
   layoutRead: "panel_layout_read",
   layoutWrite: "panel_layout_write",
@@ -157,11 +162,24 @@ export interface PanelWindowAdapter {
   destroy(id: PanelId): Promise<void>;
   setBounds(id: PanelId, bounds: PhysicalRect): Promise<void>;
   setInteractive(id: PanelId, interactive: boolean): Promise<void>;
+  /** Optional atomic global show/hide operation. */
+  toggleOverlay?(): Promise<void>;
+  /** Optional atomic collapse/expand operation with layout persistence. */
+  setCollapsed?(
+    id: PanelId,
+    collapsed: boolean,
+    bounds: PhysicalRect,
+    expandedBounds: PhysicalRect,
+  ): Promise<void>;
+  /** Optional atomic mode transition; gameplay keeps Controls interactive. */
+  setMode?(mode: OverlayMode): Promise<void>;
   setAlwaysOnTop(id: PanelId, value: boolean): Promise<void>;
   focus(id: PanelId): Promise<void>;
   startDragging(id: PanelId): Promise<void>;
   /** Optional for compatibility; falls back to setBounds when absent. */
   setVerticalBounds?(id: PanelId, bounds: PhysicalRect): Promise<void>;
+  /** Optional native resize path; falls back to setBounds plus the layout store. */
+  setResizeBounds?(id: PanelId, bounds: PhysicalRect): Promise<PhysicalRect>;
   getMonitors(): Promise<readonly MonitorContext[]>;
 }
 
@@ -227,6 +245,46 @@ export class TauriPanelWindowAdapter implements PanelWindowAdapter {
     );
   }
 
+  setMode(mode: OverlayMode): Promise<void> {
+    if (mode !== "edit" && mode !== "gameplay") {
+      throw new WindowAdapterError(`Unsupported overlay mode: ${String(mode)}`);
+    }
+    return this.invoke<void>(panelWindowCommands.setMode, { mode }).catch((error) => {
+      throw callError(`Entering ${mode} mode`, error);
+    });
+  }
+
+  toggleOverlay(): Promise<void> {
+    return this.invoke<void>(panelWindowCommands.toggleOverlay).catch((error) => {
+      throw callError("Toggling all panels", error);
+    });
+  }
+
+  setCollapsed(
+    id: PanelId,
+    collapsed: boolean,
+    bounds: PhysicalRect,
+    expandedBounds: PhysicalRect,
+  ): Promise<void> {
+    const safeId = panelId(id);
+    if (typeof collapsed !== "boolean") {
+      throw new WindowAdapterError("Collapsed state must be boolean");
+    }
+    const safeBounds = assertPhysicalRect(bounds);
+    const safeExpandedBounds = assertPhysicalRect(expandedBounds);
+    return this.invoke<void>(panelWindowCommands.setCollapsed, {
+      id: safeId,
+      collapsed,
+      ...safeBounds,
+      expandedX: safeExpandedBounds.x,
+      expandedY: safeExpandedBounds.y,
+      expandedWidth: safeExpandedBounds.width,
+      expandedHeight: safeExpandedBounds.height,
+    }).catch((error) => {
+      throw callError(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, error);
+    });
+  }
+
   setAlwaysOnTop(id: PanelId, value: boolean): Promise<void> {
     const safeId = panelId(id);
     if (typeof value !== "boolean") {
@@ -256,11 +314,22 @@ export class TauriPanelWindowAdapter implements PanelWindowAdapter {
   setVerticalBounds(id: PanelId, bounds: PhysicalRect): Promise<void> {
     const safeId = panelId(id);
     const safeBounds = assertPhysicalRect(bounds);
-    return this.invoke<void>(panelWindowCommands.resizeVertical, { id: safeId, ...safeBounds }).catch(
-      (error) => {
-        throw callError(`Resizing ${safeId} panel vertically`, error);
-      },
-    );
+    return this.invoke<void>(panelWindowCommands.resizeVertical, {
+      id: safeId,
+      ...safeBounds,
+    }).catch((error) => {
+      throw callError(`Resizing ${safeId} panel vertically`, error);
+    });
+  }
+
+  setResizeBounds(id: PanelId, bounds: PhysicalRect): Promise<PhysicalRect> {
+    const safeId = panelId(id);
+    const safeBounds = assertPhysicalRect(bounds);
+    return this.invoke<unknown>(panelWindowCommands.resize, { id: safeId, ...safeBounds })
+      .then((response) => assertPhysicalRect(payloadJson(response)))
+      .catch((error) => {
+        throw callError(`Resizing ${safeId} panel`, error);
+      });
   }
 
   async getMonitors(): Promise<readonly MonitorContext[]> {
@@ -306,10 +375,14 @@ export class TauriPanelLayoutStore implements PanelLayoutStore {
   }
 
   /** Parse and normalize untrusted native data before a renderer applies it. */
-  async load(monitor: MonitorContext): Promise<LayoutReadResult> {
+  async load(
+    monitor: MonitorContext,
+    monitors: readonly MonitorContext[] = [monitor],
+  ): Promise<LayoutReadResult> {
     const safeMonitor = monitorContextSchema.parse(monitor);
+    const safeMonitors = monitorContextSchema.array().parse(monitors);
     try {
-      const result = readLayoutDocument(await this.read(), safeMonitor);
+      const result = readLayoutDocument(await this.read(), safeMonitor, safeMonitors);
       if (
         result.recovered ||
         result.migrated ||
@@ -393,6 +466,10 @@ export class PanelWindowController {
     return panelIds.filter((id) => this.layout?.panels[id].visible ?? true);
   }
 
+  private interactiveForMode(id: PanelId, mode: OverlayMode): boolean {
+    return mode === "edit" || id === "controls";
+  }
+
   async initialize(document: LayoutDocumentV2): Promise<void> {
     const parsed = layoutDocumentV2Schema.safeParse(document);
     if (!parsed.success) throw new WindowAdapterError("Cannot initialize an invalid panel layout");
@@ -421,11 +498,16 @@ export class PanelWindowController {
     }
     if (mode === this.mode) return;
     await this.operation(`Entering ${mode} mode`, async () => {
+      if (this.adapter.setMode) {
+        await this.adapter.setMode(mode);
+        this.mode = mode;
+        return;
+      }
       // Native hit-testing changes happen before the renderer mode changes.
       const changed: PanelId[] = [];
       try {
         for (const id of this.visiblePanelIds()) {
-          await this.adapter.setInteractive(id, mode === "edit");
+          await this.adapter.setInteractive(id, this.interactiveForMode(id, mode));
           changed.push(id);
         }
       } catch (error) {
@@ -434,7 +516,7 @@ export class PanelWindowController {
         // invariant; the original error remains the recovery state.
         for (const id of changed.reverse()) {
           try {
-            await this.adapter.setInteractive(id, this.mode === "edit");
+            await this.adapter.setInteractive(id, this.interactiveForMode(id, this.mode));
           } catch {
             // Native state is unavailable; report the original operation
             // failure and leave recovery to the caller/rescue path.
@@ -463,7 +545,9 @@ export class PanelWindowController {
           // surface or lose the overlay z-order.
           await this.adapter.setAlwaysOnTop(safeId, true);
           this.panelAlwaysOnTop.set(safeId, true);
-          await this.adapter.setInteractive(safeId, this.mode === "edit");
+          if (this.adapter.setMode) await this.adapter.setMode(this.mode);
+          else
+            await this.adapter.setInteractive(safeId, this.interactiveForMode(safeId, this.mode));
         } catch (error) {
           // Do not leave a newly shown panel as an untracked hit surface when
           // one of its follow-up native configuration calls fails.
@@ -547,6 +631,19 @@ export class PanelWindowController {
     const previousBounds = previousLayout.panels[safeId].bounds;
     const current = previousLayout.panels[safeId];
     const moved = bounds ?? current.bounds;
+    const monitors = await this.getMonitors();
+    const monitor =
+      monitors.find((candidate) => {
+        const right = candidate.workArea.x + candidate.workArea.width;
+        const bottom = candidate.workArea.y + candidate.workArea.height;
+        return (
+          moved.x < right &&
+          moved.x + moved.width > candidate.workArea.x &&
+          moved.y < bottom &&
+          moved.y + moved.height > candidate.workArea.y
+        );
+      }) ?? monitors[0];
+    if (!monitor) throw new WindowAdapterError("No monitor is available for panel collapse");
     const translatedExpanded = bounds
       ? current.collapsed
         ? {
@@ -559,17 +656,33 @@ export class PanelWindowController {
     const expandedBounds = translatedExpanded;
     const collapsedHeight = logicalToPhysical(
       COLLAPSED_PANEL_LOGICAL_HEIGHT,
-      previousLayout.monitor.dpi,
+      monitor.dpi,
+    );
+    const collapsedWidth = Math.max(
+      MIN_VISIBLE_WIDTH,
+      Math.min(moved.width, getCollapsedPanelWidth(monitor)),
     );
     const nextBounds = collapsed
       ? {
           x: moved.x,
           y: moved.y,
-          width: Math.max(MIN_VISIBLE_WIDTH, moved.width),
+          width: collapsedWidth,
           height: collapsedHeight,
         }
       : expandedBounds;
+    const nextLayout = {
+      ...previousLayout,
+      panels: {
+        ...previousLayout.panels,
+        [safeId]: { ...current, collapsed, bounds: nextBounds, expandedBounds },
+      },
+    };
     await this.operation(`${collapsed ? "Collapsing" : "Expanding"} ${safeId} panel`, async () => {
+      if (this.adapter.setCollapsed) {
+        await this.adapter.setCollapsed(safeId, collapsed, nextBounds, expandedBounds);
+        this.layout = nextLayout;
+        return;
+      }
       try {
         if (bounds) await this.adapter.setBounds(safeId, moved);
         await this.adapter.setBounds(safeId, nextBounds);
@@ -583,13 +696,6 @@ export class PanelWindowController {
         }
         throw error;
       }
-      const nextLayout = {
-        ...previousLayout,
-        panels: {
-          ...previousLayout.panels,
-          [safeId]: { ...current, collapsed, bounds: nextBounds, expandedBounds },
-        },
-      };
       try {
         if (this.layoutStore) await this.layoutStore.write(nextLayout);
       } catch (error) {
@@ -611,24 +717,39 @@ export class PanelWindowController {
     const current = this.layout.panels[safeId];
     const previousLayout = this.layout;
     const monitors = await this.getMonitors();
-    const monitor = monitors.find((candidate) => {
-      const right = candidate.workArea.x + candidate.workArea.width;
-      const bottom = candidate.workArea.y + candidate.workArea.height;
-      return current.bounds.x < right && current.bounds.x + current.bounds.width > candidate.workArea.x && current.bounds.y < bottom && current.bounds.y + current.bounds.height > candidate.workArea.y;
-    }) ?? monitors[0];
+    const monitor =
+      monitors.find((candidate) => {
+        const right = candidate.workArea.x + candidate.workArea.width;
+        const bottom = candidate.workArea.y + candidate.workArea.height;
+        return (
+          current.bounds.x < right &&
+          current.bounds.x + current.bounds.width > candidate.workArea.x &&
+          current.bounds.y < bottom &&
+          current.bounds.y + current.bounds.height > candidate.workArea.y
+        );
+      }) ?? monitors[0];
     if (!monitor) throw new WindowAdapterError("No monitor is available for panel resize");
     const nextBounds = clampPanelVerticalBounds(safeId, current.bounds, requestedHeight, monitor);
     await this.operation(`Resizing ${safeId} panel vertically`, async () => {
-      if (this.adapter.setVerticalBounds) await this.adapter.setVerticalBounds(safeId, nextBounds);
+      const usesNativeResizeCommand = Boolean(this.adapter.setVerticalBounds);
+      if (usesNativeResizeCommand) await this.adapter.setVerticalBounds!(safeId, nextBounds);
       else await this.adapter.setBounds(safeId, nextBounds);
       const nextPanel = {
         ...current,
         bounds: nextBounds,
-        expandedBounds: current.collapsed ? { ...current.expandedBounds, height: nextBounds.height } : nextBounds,
+        expandedBounds: current.collapsed
+          ? { ...current.expandedBounds, height: nextBounds.height }
+          : nextBounds,
       };
-      const nextLayout = { ...previousLayout, panels: { ...previousLayout.panels, [safeId]: nextPanel } };
+      const nextLayout = {
+        ...previousLayout,
+        panels: { ...previousLayout.panels, [safeId]: nextPanel },
+      };
       try {
-        if (this.layoutStore) await this.layoutStore.write(nextLayout);
+        // panel_resize_vertical is already an atomic native operation that
+        // persists and broadcasts the layout. Writing it again here doubles
+        // disk I/O and state fan-out during pointer-driven resizing.
+        if (this.layoutStore && !usesNativeResizeCommand) await this.layoutStore.write(nextLayout);
       } catch (error) {
         try {
           await this.adapter.setBounds(safeId, current.bounds);
@@ -642,31 +763,79 @@ export class PanelWindowController {
     return nextBounds;
   }
 
-  async resizePanel(id: PanelId, requestedWidth: number, requestedHeight: number): Promise<PhysicalRect> {
+  async resizePanel(
+    id: PanelId,
+    requestedWidth: number,
+    requestedHeight: number,
+  ): Promise<PhysicalRect> {
     const safeId = panelId(id);
     if (!this.layout) throw new WindowAdapterError("Cannot resize before panel layout is loaded");
     const current = this.layout.panels[safeId];
     const previousLayout = this.layout;
+    const usesNativeResizeCommand = Boolean(this.adapter.setResizeBounds);
+    if (usesNativeResizeCommand) {
+      const requestedBounds = assertPhysicalRect({
+        ...current.bounds,
+        width: requestedWidth,
+        height: requestedHeight,
+      });
+      return this.operation(`Resizing ${safeId} panel`, async () => {
+        const nextBounds = await this.adapter.setResizeBounds!(safeId, requestedBounds);
+        const nextPanel = {
+          ...current,
+          bounds: nextBounds,
+          expandedBounds: current.collapsed
+            ? { ...current.expandedBounds, width: nextBounds.width, height: nextBounds.height }
+            : nextBounds,
+        };
+        this.layout = {
+          ...previousLayout,
+          panels: { ...previousLayout.panels, [safeId]: nextPanel },
+        };
+        return nextBounds;
+      });
+    }
     const monitors = await this.getMonitors();
-    const monitor = monitors.find((candidate) => {
-      const right = candidate.workArea.x + candidate.workArea.width;
-      const bottom = candidate.workArea.y + candidate.workArea.height;
-      return current.bounds.x < right && current.bounds.x + current.bounds.width > candidate.workArea.x && current.bounds.y < bottom && current.bounds.y + current.bounds.height > candidate.workArea.y;
-    }) ?? monitors[0];
+    const monitor =
+      monitors.find((candidate) => {
+        const right = candidate.workArea.x + candidate.workArea.width;
+        const bottom = candidate.workArea.y + candidate.workArea.height;
+        return (
+          current.bounds.x < right &&
+          current.bounds.x + current.bounds.width > candidate.workArea.x &&
+          current.bounds.y < bottom &&
+          current.bounds.y + current.bounds.height > candidate.workArea.y
+        );
+      }) ?? monitors[0];
     if (!monitor) throw new WindowAdapterError("No monitor is available for panel resize");
-    const nextBounds = clampPanelBounds(safeId, current.bounds, requestedWidth, requestedHeight, monitor);
+    const nextBounds = clampPanelBounds(
+      safeId,
+      current.bounds,
+      requestedWidth,
+      requestedHeight,
+      monitor,
+    );
     await this.operation(`Resizing ${safeId} panel`, async () => {
       await this.adapter.setBounds(safeId, nextBounds);
       const nextPanel = {
         ...current,
         bounds: nextBounds,
-        expandedBounds: current.collapsed ? { ...current.expandedBounds, width: nextBounds.width, height: nextBounds.height } : nextBounds,
+        expandedBounds: current.collapsed
+          ? { ...current.expandedBounds, width: nextBounds.width, height: nextBounds.height }
+          : nextBounds,
       };
-      const nextLayout = { ...previousLayout, panels: { ...previousLayout.panels, [safeId]: nextPanel } };
+      const nextLayout = {
+        ...previousLayout,
+        panels: { ...previousLayout.panels, [safeId]: nextPanel },
+      };
       try {
-        if (this.layoutStore) await this.layoutStore.write(nextLayout);
+        if (this.layoutStore && !usesNativeResizeCommand) await this.layoutStore.write(nextLayout);
       } catch (error) {
-        try { await this.adapter.setBounds(safeId, current.bounds); } catch { /* preserve persistence error */ }
+        try {
+          await this.adapter.setBounds(safeId, current.bounds);
+        } catch {
+          /* preserve persistence error */
+        }
         throw error;
       }
       this.layout = nextLayout;
@@ -686,7 +855,26 @@ export class PanelWindowController {
   async toggleOverlay(): Promise<PanelId | null> {
     if (!this.layout) return null;
     const visible = this.visiblePanelIds();
-    if (visible.length === 0) return this.recoverPanels(1);
+    if (this.adapter.toggleOverlay) {
+      await this.operation("Toggling all panels", async () => {
+        await this.adapter.toggleOverlay!();
+        const visibleAfterToggle = visible.length === 0;
+        this.layout = {
+          ...this.layout!,
+          panels: Object.fromEntries(
+            panelIds.map((id) => [
+              id,
+              { ...this.layout!.panels[id], visible: visibleAfterToggle },
+            ]),
+          ) as LayoutDocumentV2["panels"],
+        };
+      });
+      return null;
+    }
+    // This shortcut is the global show/hide action, so a second invocation
+    // must restore every panel, including Controls. The rescue shortcut keeps
+    // its separate one-panel recovery behavior.
+    if (visible.length === 0) return this.recoverPanels(2);
     const hidden: PanelId[] = [];
     try {
       for (const id of visible) {
@@ -738,7 +926,7 @@ export class PanelWindowController {
       } catch (error) {
         for (const id of changed.reverse()) {
           try {
-            await this.adapter.setInteractive(id, this.mode === "edit");
+            await this.adapter.setInteractive(id, this.interactiveForMode(id, this.mode));
           } catch {
             // Preserve the original failure; the visible controls remain the
             // fallback when native rescue cannot complete.
@@ -806,8 +994,9 @@ export class PanelWindowController {
       this.layout = result.document;
       return result;
     }
+    const monitors = await this.getMonitors();
     const result = await this.operation("Loading panel layout", () =>
-      this.layoutStore!.load(safeMonitor),
+      this.layoutStore!.load(safeMonitor, monitors),
     );
     this.layout = result.document;
     return result;

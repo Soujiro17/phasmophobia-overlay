@@ -136,6 +136,35 @@ describe("full-screen panel layout contract", () => {
     }
   });
 
+  it("preserves a panel saved on a connected secondary monitor", () => {
+    const secondary: MonitorContext = {
+      id: "DISPLAY\\SECONDARY",
+      workArea: { x: 1920, y: 0, width: 1920, height: 1080 },
+      dpi: DPI_BASELINE,
+    };
+    const source = createDefaultLayout(monitor);
+    source.panels.controls = {
+      ...source.panels.controls,
+      bounds: { x: 2000, y: 100, width: 480, height: 240 },
+      expandedBounds: { x: 2000, y: 100, width: 480, height: 240 },
+    };
+
+    const result = readLayoutDocument(source, monitor, [monitor, secondary]);
+
+    expect(result.document.panels.controls.bounds).toEqual({
+      x: 2000,
+      y: 100,
+      width: 480,
+      height: 240,
+    });
+    expect(result.document.panels.controls.expandedBounds).toEqual({
+      x: 2000,
+      y: 100,
+      width: 480,
+      height: 240,
+    });
+  });
+
   it("keeps persisted collapsed panels tall enough to show their header", () => {
     const source = createDefaultLayout(monitor);
     source.panels.evidence = {
@@ -147,6 +176,7 @@ describe("full-screen panel layout contract", () => {
     const result = readLayoutDocument(source, monitor);
 
     expect(result.document.panels.evidence.bounds.height).toBe(64);
+    expect(result.document.panels.evidence.bounds.width).toBe(320);
   });
 
   it("recreates the new minimum-size panel set for an older persisted layout version", () => {

@@ -278,6 +278,10 @@ const DEFAULT_POSITION: LayoutPosition = { x: 0, y: 0 };
 // support can be restored without changing the data or rendering contracts.
 const UI_LOCALE: Locale = "es";
 const STORAGE_KEY = "phasmo-overlay.layout.v1";
+
+/** Keep pointer-derived dimensions valid before they cross the native boundary. */
+const normalizeResizeDimension = (value: number): number =>
+  Number.isFinite(value) ? Math.max(1, Math.round(value)) : 1;
 const localLayout: LayoutPersistence = {
   async read() {
     try {
@@ -324,6 +328,61 @@ const observationLabel: Record<CandidateObservation["kind"], string> = {
   "elimination-test": "Prueba de eliminación",
 };
 
+type ZeroEvidenceTestOption = {
+  id: string;
+  kind: "confirmation-test" | "elimination-test";
+  category: string;
+  description: string;
+  ghosts: string[];
+};
+
+const plainObservationText = (value: string): string =>
+  value
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/&nbsp;/giu, " ")
+    .replace(/&amp;/giu, "&")
+    .replace(/\s+/gu, " ")
+    .trim();
+
+function buildZeroEvidenceTestOptions(
+  ghosts: readonly Ghost[],
+  locale: Locale,
+): ZeroEvidenceTestOption[] {
+  const options = new Map<string, ZeroEvidenceTestOption>();
+  for (const ghost of ghosts) {
+    const ghostName = text(ghost.name, locale);
+    const groups: ReadonlyArray<
+      readonly [
+        ZeroEvidenceTestOption["kind"],
+        string,
+        readonly { id: string; description: { en: string; es: string } }[],
+      ]
+    > = [
+      ["confirmation-test", "Prueba de confirmación", ghost.confirmationTests],
+      ["elimination-test", "Prueba de eliminación", ghost.eliminationTests],
+    ];
+    for (const [kind, category, tests] of groups) {
+      for (const test of tests) {
+        const description = plainObservationText(text(test.description, locale));
+        if (!description) continue;
+        const current = options.get(test.id);
+        if (current) {
+          if (!current.ghosts.includes(ghostName)) current.ghosts.push(ghostName);
+        } else {
+          options.set(test.id, { id: test.id, kind, category, description, ghosts: [ghostName] });
+        }
+      }
+    }
+  }
+  return [...options.values()].sort((left, right) =>
+    `${left.category} ${left.description}`.localeCompare(
+      `${right.category} ${right.description}`,
+      locale,
+      { sensitivity: "base" },
+    ),
+  );
+}
+
 function useTimerState(
   engine: TimerEngine,
   renderClock: TimerRenderClock = systemTimerRenderClock,
@@ -356,7 +415,13 @@ const BPM_CHART_WIDTH = 420;
 const BPM_CHART_HEIGHT = 150;
 const BPM_CHART_PADDING = { top: 12, right: 12, bottom: 18, left: 34 };
 
-function BpmLineChart({ measurement, locale: _locale }: { measurement: BpmMeasurement; locale: Locale }) {
+function BpmLineChart({
+  measurement,
+  locale: _locale,
+}: {
+  measurement: BpmMeasurement;
+  locale: Locale;
+}) {
   const plot = useMemo(() => {
     const values: number[] = [];
     for (let index = 1; index < measurement.timestamps.length; index += 1) {
@@ -755,10 +820,7 @@ function CompactInvestigationPane({
             </button>
           ) : null}
         </aside>
-        <section
-          className="compact-candidates"
-          aria-label="Candidatos"
-        >
+        <section className="compact-candidates" aria-label="Candidatos">
           <div className="section-heading">
             <div>
               <p className="eyebrow">{t("maps.localOnly")}</p>
@@ -820,7 +882,9 @@ function EvidencePanel({
     () =>
       relatedWikiArticles(
         wikiArticles,
-        evidences.map((evidence) => `${evidence.id} ${getEvidenceDisplayModel(evidence, locale).label}`),
+        evidences.map(
+          (evidence) => `${evidence.id} ${getEvidenceDisplayModel(evidence, locale).label}`,
+        ),
         ["emf", "spirit_box", "evidence", "ghost"],
       ),
     [evidences, locale, wikiArticles],
@@ -1102,10 +1166,7 @@ const GhostCard = memo(
                   </div>
                 ) : null}
               </dl>
-              <section
-                className="ghost-speed-tools"
-                aria-label="Variantes de velocidad"
-              >
+              <section className="ghost-speed-tools" aria-label="Variantes de velocidad">
                 <h4>Escuchar variantes de velocidad</h4>
                 <div className="speed-variant-list">
                   {[
@@ -1325,7 +1386,12 @@ function RawImageList({ image, label }: { image: RawGhostTest["image"]; label: s
       {paths.map((localPath, index) => {
         const url = resolveGhostAsset(localPath);
         return url ? (
-          <img key={`${localPath}-${index}`} src={url} alt={`${label} ${index + 1}`} loading="lazy" />
+          <img
+            key={`${localPath}-${index}`}
+            src={url}
+            alt={`${label} ${index + 1}`}
+            loading="lazy"
+          />
         ) : null;
       })}
     </div>
@@ -1385,18 +1451,15 @@ function rawTestTypeLabel(type: string): string {
   return labels[type] ?? type;
 }
 
-function RawGhostDetails({
-  sourceGhost,
-}: {
-  sourceGhost: RawGhostRecord;
-}) {
+function RawGhostDetails({ sourceGhost }: { sourceGhost: RawGhostRecord }) {
   return (
     <div className="raw-ghost-details">
       <dl className="facts-grid raw-facts">
         <div>
           <dt>Velocidad original</dt>
           <dd>
-            {sourceGhost.min_speed} / {sourceGhost.max_speed ?? "—"} / {sourceGhost.alt_speed ?? "—"} m/s
+            {sourceGhost.min_speed} / {sourceGhost.max_speed ?? "—"} /{" "}
+            {sourceGhost.alt_speed ?? "—"} m/s
           </dd>
         </div>
         <div>
@@ -1427,7 +1490,10 @@ function RawGhostDetails({
         <RawWikiSection title="Cordura de cacería" items={sourceGhost.wiki.hunt_sanity} />
         <RawWikiSection title="Velocidad de cacería" items={sourceGhost.wiki.hunt_speed} />
         <RawWikiSection title="Detalles de evidencias" items={sourceGhost.wiki.evidence} />
-        <RawTestSection title="Pruebas de confirmación" items={sourceGhost.wiki.confirmation_tests} />
+        <RawTestSection
+          title="Pruebas de confirmación"
+          items={sourceGhost.wiki.confirmation_tests}
+        />
         <RawTestSection title="Pruebas de eliminación" items={sourceGhost.wiki.elimination_tests} />
       </>
     </div>
@@ -1486,10 +1552,7 @@ function WikiGuideDialog({
   onSelect: (key: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const filteredArticles = useMemo(
-    () => searchWikiArticles(articles, query),
-    [articles, query],
-  );
+  const filteredArticles = useMemo(() => searchWikiArticles(articles, query), [articles, query]);
   const selectedArticle =
     (selectedKey !== "__all__"
       ? filteredArticles.find((article) => article.key === selectedKey)
@@ -1580,22 +1643,50 @@ function WikiGuideDialog({
 
 function ZeroEvidencePanel({
   state,
+  ghosts,
+  locale,
   onObservation,
 }: {
   state: CandidateEngineState;
+  ghosts: readonly Ghost[];
+  locale: Locale;
   onObservation: (observation: CandidateObservation) => void;
 }) {
+  const testOptions = useMemo(() => buildZeroEvidenceTestOptions(ghosts, locale), [ghosts, locale]);
+  const testById = useMemo(
+    () => new Map(testOptions.map((option) => [option.id, option])),
+    [testOptions],
+  );
   const [speed, setSpeed] = useState("1.7");
   const [sanity, setSanity] = useState("50");
   const [accelerates, setAccelerates] = useState(true);
-  const [behaviorId, setBehaviorId] = useState("spirit-incense-duration");
+  const [testId, setTestId] = useState("");
   const [observed, setObserved] = useState(true);
+  const [speedError, setSpeedError] = useState<string | null>(null);
+  const [sanityError, setSanityError] = useState<string | null>(null);
+  const [testError, setTestError] = useState<string | null>(null);
   const add = (observation: CandidateObservation) => onObservation(observation);
+  const summarizeObservation = (observation: CandidateObservation): string => {
+    if (observation.kind === "speed") return `${observation.metersPerSecond} m/s`;
+    if (observation.kind === "hunt-sanity") return `${observation.sanity}%`;
+    if (observation.kind === "los" || observation.kind === "no-los") {
+      return observation.accelerates
+        ? "Se acelera con línea de visión"
+        : "No se acelera con línea de visión";
+    }
+    if (observation.kind === "confirmation-test" || observation.kind === "elimination-test") {
+      const option = testById.get(observation.testId);
+      return option
+        ? `${option.description} (${observation.observed ? "observada" : "no observada"})`
+        : "Prueba de cero evidencias no disponible";
+    }
+    return "Observación registrada";
+  };
   return (
     <section className="zero-evidence-panel" aria-labelledby="zero-evidence-title">
       <div className="section-heading">
         <div>
-        <p className="eyebrow">Modo observación</p>
+          <p className="eyebrow">Modo observación</p>
           <h2 id="zero-evidence-title">Cero evidencias</h2>
         </div>
         <span className="mode-badge">Filtros de evidencia desactivados</span>
@@ -1608,36 +1699,79 @@ function ZeroEvidencePanel({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            add({ kind: "speed", metersPerSecond: Number(speed) });
+            const value = Number(speed);
+            if (!speed.trim() || !Number.isFinite(value) || value < 0) {
+              setSpeedError("Introduce una velocidad válida igual o superior a 0.");
+              return;
+            }
+            setSpeedError(null);
+            add({ kind: "speed", metersPerSecond: value });
           }}
         >
           <label>
             Velocidad (m/s)
             <input
               aria-label="Observación de velocidad"
+              id="zero-evidence-speed"
+              name="zero-evidence-speed"
+              type="number"
+              min="0"
+              step="0.01"
               inputMode="decimal"
+              aria-invalid={speedError ? "true" : undefined}
+              aria-describedby={speedError ? "zero-evidence-speed-error" : undefined}
               value={speed}
-              onChange={(event) => setSpeed(event.target.value)}
+              onChange={(event) => {
+                setSpeed(event.target.value);
+                setSpeedError(null);
+              }}
             />
+            {speedError ? (
+              <span id="zero-evidence-speed-error" className="field-error" role="alert">
+                {speedError}
+              </span>
+            ) : null}
           </label>
-          <button type="submit">Añadir velocidad</button>
+          <button type="submit">Registrar velocidad</button>
         </form>
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            add({ kind: "hunt-sanity", sanity: Number(sanity) });
+            const value = Number(sanity);
+            if (!sanity.trim() || !Number.isFinite(value) || value < 0 || value > 100) {
+              setSanityError("Introduce una cordura entre 0 y 100.");
+              return;
+            }
+            setSanityError(null);
+            add({ kind: "hunt-sanity", sanity: value });
           }}
         >
           <label>
             Cordura de cacería (%)
             <input
               aria-label="Observación de cordura de cacería"
+              id="zero-evidence-sanity"
+              name="zero-evidence-sanity"
+              type="number"
+              min="0"
+              max="100"
+              step="1"
               inputMode="decimal"
+              aria-invalid={sanityError ? "true" : undefined}
+              aria-describedby={sanityError ? "zero-evidence-sanity-error" : undefined}
               value={sanity}
-              onChange={(event) => setSanity(event.target.value)}
+              onChange={(event) => {
+                setSanity(event.target.value);
+                setSanityError(null);
+              }}
             />
+            {sanityError ? (
+              <span id="zero-evidence-sanity-error" className="field-error" role="alert">
+                {sanityError}
+              </span>
+            ) : null}
           </label>
-          <button type="submit">Añadir cordura</button>
+          <button type="submit">Registrar cordura</button>
         </form>
         <form
           onSubmit={(event) => {
@@ -1648,36 +1782,62 @@ function ZeroEvidencePanel({
           <label>
             <input
               type="checkbox"
+              name="zero-evidence-los"
               checked={accelerates}
               onChange={(event) => setAccelerates(event.target.checked)}
             />{" "}
             Aceleración en LDV
           </label>
-          <button type="submit">Añadir LDV</button>
+          <button type="submit">Registrar aceleración</button>
         </form>
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            add({ kind: "behavior", behaviorId, observed });
+            const option = testById.get(testId);
+            if (!option) {
+              setTestError("Selecciona una prueba de cero evidencias.");
+              return;
+            }
+            setTestError(null);
+            add({ kind: option.kind, testId: option.id, observed });
           }}
         >
-          <label>
-            ID de comportamiento
-            <input
-              aria-label="ID de observación de comportamiento"
-              value={behaviorId}
-              onChange={(event) => setBehaviorId(event.target.value)}
-            />
-          </label>
+          <label htmlFor="zero-evidence-test">Prueba de cero evidencias</label>
+          <select
+            aria-label="Prueba de cero evidencias"
+            id="zero-evidence-test"
+            name="zero-evidence-test"
+            required
+            aria-invalid={testError ? "true" : undefined}
+            aria-describedby={testError ? "zero-evidence-test-error" : undefined}
+            value={testId}
+            onChange={(event) => {
+              setTestId(event.target.value);
+              setTestError(null);
+            }}
+          >
+            <option value="">Selecciona una prueba…</option>
+            {testOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {`${option.category}: ${option.description} — ${option.ghosts.join(", ")}`}
+              </option>
+            ))}
+          </select>
+          {testError ? (
+            <span id="zero-evidence-test-error" className="field-error" role="alert">
+              {testError}
+            </span>
+          ) : null}
           <label>
             <input
               type="checkbox"
+              name="zero-evidence-test-observed"
               checked={observed}
               onChange={(event) => setObserved(event.target.checked)}
             />{" "}
-            Observado
+            Prueba observada
           </label>
-          <button type="submit">Añadir comportamiento</button>
+          <button type="submit">Registrar prueba</button>
         </form>
       </div>
       <div className="observation-history">
@@ -1687,7 +1847,7 @@ function ZeroEvidencePanel({
             {state.observations.map((observation, index) => (
               <li key={`${observation.kind}-${index}`}>
                 <span>{observationLabel[observation.kind]}</span>
-                <code>{JSON.stringify(observation)}</code>
+                <span>{summarizeObservation(observation)}</span>
               </li>
             ))}
           </ul>
@@ -1732,7 +1892,11 @@ function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
           ))}
         </select>
       </label>
-      <div className="map-preview" role="img" aria-label={`Vista previa del mapa ${text(map.name, locale)}`}>
+      <div
+        className="map-preview"
+        role="img"
+        aria-label={`Vista previa del mapa ${text(map.name, locale)}`}
+      >
         <span>{text(map.name, locale)}</span>
         {map.markers.map((marker) => (
           <span
@@ -1785,9 +1949,7 @@ function RawMapPanel({
   const filteredMaps = useMemo(() => {
     const query = mapSearch.trim().toLocaleLowerCase();
     if (!query) return maps;
-    return maps.filter((item) =>
-      `${item.name} ${item.div_id}`.toLocaleLowerCase().includes(query),
-    );
+    return maps.filter((item) => `${item.name} ${item.div_id}`.toLocaleLowerCase().includes(query));
   }, [mapSearch, maps]);
   if (!map)
     return (
@@ -1880,7 +2042,9 @@ function RawMapPanel({
                 </li>
               ))}
             </ul>
-            {filteredMaps.length === 0 ? <p className="map-search-empty">No hay casas que coincidan.</p> : null}
+            {filteredMaps.length === 0 ? (
+              <p className="map-search-empty">No hay casas que coincidan.</p>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -2020,6 +2184,7 @@ const hotkeyFields = [
   ["hideTimerCooldown", "settings.hideTimerCooldown"],
   ["hideBpm", "settings.hideBpm"],
   ["hideControls", "settings.hideControls"],
+  ["hideMaps", "settings.hideMaps"],
   ["startHunt", "settings.startHunt"],
   ["stopHunt", "settings.stopHunt"],
   ["resetHunt", "settings.resetHunt"],
@@ -2058,7 +2223,10 @@ function HotkeyFields({
               event.preventDefault();
               onChange({
                 ...document,
-                settings: { ...document.settings, hotkeys: { ...document.settings.hotkeys, [key]: shortcut } },
+                settings: {
+                  ...document.settings,
+                  hotkeys: { ...document.settings.hotkeys, [key]: shortcut },
+                },
               });
             }}
             onChange={(event) =>
@@ -2445,7 +2613,9 @@ function PanelFrame({
         <button
           type="button"
           className="panel-resize-handle"
-          aria-label={resizeMode === "both" ? `Cambiar tamaño de ${title}` : `Cambiar altura de ${title}`}
+          aria-label={
+            resizeMode === "both" ? `Cambiar tamaño de ${title}` : `Cambiar altura de ${title}`
+          }
           title={`${resizeMode === "both" ? "Cambiar tamaño" : "Cambiar altura"} de ${title} (arrastra o usa las flechas)`}
           onPointerDown={(event) => onResizeStart(id, event)}
           onKeyDown={(event) => {
@@ -2626,7 +2796,12 @@ function DistributedPanels({
                 onToggleZeroEvidence={onToggleZeroEvidence}
                 zeroEvidencePanel={
                   candidateState.difficulty.zeroEvidence ? (
-                    <ZeroEvidencePanel state={candidateState} onObservation={onObservation} />
+                    <ZeroEvidencePanel
+                      state={candidateState}
+                      ghosts={catalog.ghosts}
+                      locale={locale}
+                      onObservation={onObservation}
+                    />
                   ) : null
                 }
               />
@@ -2700,13 +2875,17 @@ function DistributedPanels({
         ? renderPanel(
             "controls",
             panelTitle("controls", "Controles"),
-              <div className="controls-panel-content">
+            <div className="controls-panel-content">
               <p role="status" aria-live="polite">
                 {interactionMessage}
               </p>
               <button type="button" onClick={onModeToggle}>
                 {mode === "edit" ? t("controls.gameplay") : t("controls.edit")}
               </button>
+              <p className="controls-shortcut-hint">
+                {t("settings.toggleOverlay")}: {" "}
+                <kbd>{settingsDocument.settings.hotkeys.toggleOverlay}</kbd>
+              </p>
               <div className="panel-recovery-actions">
                 {panelIds
                   .filter((id) => !panelStates[id].visible)
@@ -2836,6 +3015,21 @@ export function OverlayApp({
   // single-window fallback; mixing both stores lets one renderer overwrite the
   // native source of truth.
   const layout = services.layout ?? (services.windowPort?.initialize ? undefined : localLayout);
+  const panelLoadingTitle = panelId
+    ? panelId === "timer-hunt"
+      ? `${t("timer.hunt")} (temporizador)`
+      : panelId === "timer-incense"
+        ? `${t("timer.incense")} (temporizador)`
+        : panelId === "timer-cooldown"
+          ? `${t("timer.cooldown")} (temporizador)`
+          : panelId === "maps"
+            ? "Mapas"
+            : panelId === "evidence"
+              ? "Evidencias"
+              : panelId === "bpm"
+                ? "BPM"
+                : "Controles"
+    : null;
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [candidateState, setCandidateState] = useState<CandidateEngineState>(() =>
     services.candidateEngine.initialState({ locale }),
@@ -3040,7 +3234,8 @@ export function OverlayApp({
         if (active)
           setCatalog({
             status: "error",
-            message: reason instanceof Error ? reason.message : "No se pudieron cargar los datos locales",
+            message:
+              reason instanceof Error ? reason.message : "No se pudieron cargar los datos locales",
           });
       });
     return () => {
@@ -3241,7 +3436,9 @@ export function OverlayApp({
       try {
         services.timers.reset(kind);
       } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "No se pudo restablecer el temporizador");
+        setError(
+          reason instanceof Error ? reason.message : "No se pudo restablecer el temporizador",
+        );
       }
     },
     [services.timers],
@@ -3352,7 +3549,9 @@ export function OverlayApp({
         if (failures.length) {
           const reason = failures[0];
           setPanelActionError(
-            reason instanceof Error ? reason.message : "No se pudo aplicar el modo nativo de los paneles",
+            reason instanceof Error
+              ? reason.message
+              : "No se pudo aplicar el modo nativo de los paneles",
           );
           setError(
             reason instanceof Error ? reason.message : "No se pudo aplicar el modo de interacción",
@@ -3402,28 +3601,37 @@ export function OverlayApp({
     (id: PanelId, requestedHeight: number) => {
       const port = services.windowPort;
       if (!port?.resizePanelVertically) {
-        panelError(new Error("El cambio de altura nativo no está disponible"), "No se pudo cambiar la altura del panel");
+        panelError(
+          new Error("El cambio de altura nativo no está disponible"),
+          "No se pudo cambiar la altura del panel",
+        );
         return Promise.resolve();
       }
       return port
-        .resizePanelVertically(id, requestedHeight)
-        .then(() => persistPanelLayout())
-        .catch((reason: unknown) => panelError(reason, `No se pudo cambiar la altura del panel ${id}`));
+        .resizePanelVertically(id, normalizeResizeDimension(requestedHeight))
+        .catch((reason: unknown) =>
+          panelError(reason, `No se pudo cambiar la altura del panel ${id}`),
+        );
     },
-    [panelError, persistPanelLayout, services.windowPort],
+    [panelError, services.windowPort],
   );
   const panelResizeToBounds = useCallback(
     (id: PanelId, width: number, height: number) => {
       const port = services.windowPort;
       if (id === "maps" && port?.resizePanel) {
         return port
-          .resizePanel(id, width, height)
-          .then(() => persistPanelLayout())
-          .catch((reason: unknown) => panelError(reason, "No se pudo cambiar el tamaño del panel Mapas"));
+          .resizePanel(
+            id,
+            normalizeResizeDimension(width),
+            normalizeResizeDimension(height),
+          )
+          .catch((reason: unknown) =>
+            panelError(reason, "No se pudo cambiar el tamaño del panel Mapas"),
+          );
       }
       return panelResizeToHeight(id, height);
     },
-    [panelError, panelResizeToHeight, persistPanelLayout, services.windowPort],
+    [panelError, panelResizeToHeight, services.windowPort],
   );
   const panelResizeStart = useCallback(
     (id: PanelId, event: React.PointerEvent<HTMLButtonElement>) => {
@@ -3431,7 +3639,10 @@ export function OverlayApp({
       event.preventDefault();
       const port = services.windowPort;
       if (id === "maps" ? !port?.resizePanel : !port?.resizePanelVertically) {
-        panelError(new Error("El cambio de altura nativo no está disponible"), "No se pudo cambiar la altura del panel");
+        panelError(
+          new Error("El cambio de altura nativo no está disponible"),
+          "No se pudo cambiar la altura del panel",
+        );
         return;
       }
       if (!port) return;
@@ -3453,7 +3664,10 @@ export function OverlayApp({
       if (event.button !== 0 || panelMode !== "edit") return;
       event.preventDefault();
       if (!services.windowPort?.startPanelDragging) {
-        panelError(new Error("El arrastre nativo del panel no está disponible"), "No se pudo mover el panel");
+        panelError(
+          new Error("El arrastre nativo del panel no está disponible"),
+          "No se pudo mover el panel",
+        );
         return;
       }
       void services.windowPort
@@ -3501,9 +3715,10 @@ export function OverlayApp({
     const requestResize = (event: PointerEvent) => {
       if (event.pointerId !== resizeOrigin.pointerId) return;
       pendingBounds = {
-        width: resizeOrigin.id === "maps"
-          ? resizeOrigin.width + event.clientX - resizeOrigin.pointerX
-          : resizeOrigin.width,
+        width:
+          resizeOrigin.id === "maps"
+            ? resizeOrigin.width + event.clientX - resizeOrigin.pointerX
+            : resizeOrigin.width,
         height: resizeOrigin.height + event.clientY - resizeOrigin.pointerY,
       };
       void flushResize();
@@ -3564,7 +3779,7 @@ export function OverlayApp({
     const onShortcut = (action: HotkeyAction) => {
       if (!active) return;
       if (action === panelHideShortcutActions[panelId]) {
-        panelVisibility(panelId, false);
+        panelVisibility(panelId, !panelStates[panelId].visible);
         return;
       }
       if (panelId === "bpm") {
@@ -3609,7 +3824,8 @@ export function OverlayApp({
         else cleanup();
       })
       .catch((reason: unknown) => {
-        if (active) setPanelActionError(`Los atajos de teclado no están disponibles: ${String(reason)}`);
+        if (active)
+          setPanelActionError(`Los atajos de teclado no están disponibles: ${String(reason)}`);
       });
     return () => {
       active = false;
@@ -3617,6 +3833,7 @@ export function OverlayApp({
     };
   }, [
     panelId,
+    panelStates,
     panelVisibility,
     resetBpm,
     resetTimer,
@@ -3683,7 +3900,9 @@ export function OverlayApp({
       .catch((reason: unknown) => {
         if (active)
           setError(
-            reason instanceof Error ? reason.message : "No se pudo activar el rescate de interacción",
+            reason instanceof Error
+              ? reason.message
+              : "No se pudo activar el rescate de interacción",
           );
       });
     return () => {
@@ -3867,6 +4086,24 @@ export function OverlayApp({
           Cargando datos locales de investigación…
         </div>
       ) : null}
+      {catalog.status === "loading" && viewMode === "panels" && panelId && panelLoadingTitle ? (
+        <PanelFrame
+          id={panelId}
+          title={panelLoadingTitle}
+          state={panelStates[panelId]}
+          onCollapse={panelCollapse}
+          onHide={(id) => panelVisibility(id, false)}
+          onFocus={panelFocus}
+          onDrag={panelDrag}
+          onResizeStart={panelResizeStart}
+          onResize={panelResize}
+          resizeMode={panelId === "maps" ? "both" : "vertical"}
+        >
+          <div className="loading-state" role="status" aria-live="polite">
+            Cargandoâ€¦
+          </div>
+        </PanelFrame>
+      ) : null}
       {catalog.status === "error" ? (
         <div className="empty-state" role="alert">
           <h2>Datos locales no disponibles</h2>
@@ -4033,7 +4270,12 @@ export function OverlayApp({
                   </div>
                 </div>
                 {candidateState.difficulty.zeroEvidence ? (
-                  <ZeroEvidencePanel state={candidateState} onObservation={addObservation} />
+                  <ZeroEvidencePanel
+                    state={candidateState}
+                    ghosts={catalog.ghosts}
+                    locale={locale}
+                    onObservation={addObservation}
+                  />
                 ) : null}
                 <div className="ghost-list">
                   {filteredResults.length ? (
@@ -4057,7 +4299,10 @@ export function OverlayApp({
                   ) : (
                     <div className="empty-state">
                       <h3>Sin candidatos</h3>
-                      <p>Restablece las evidencias o elimina una restricción para recuperar los candidatos.</p>
+                      <p>
+                        Restablece las evidencias o elimina una restricción para recuperar los
+                        candidatos.
+                      </p>
                     </div>
                   )}
                 </div>

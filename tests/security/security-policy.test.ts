@@ -57,16 +57,21 @@ describe("S11 offline and security boundaries", () => {
       "core:window:allow-set-position",
       "core:window:allow-center",
       "core:event:allow-listen",
+      "core:event:allow-unlisten",
     ]);
     expect(capabilities.permissions).not.toContain("core:default");
     expect(capabilities.permissions).toContain("core:event:allow-listen");
+    expect(capabilities.permissions).toContain("core:event:allow-unlisten");
     expect(capabilities.permissions.filter((permission) => permission.startsWith("core:event:"))).toEqual([
       "core:event:allow-listen",
+      "core:event:allow-unlisten",
     ]);
     expect(
       capabilities.permissions.every(
         (permission) =>
-          permission.startsWith("core:window:allow-") || permission === "core:event:allow-listen",
+          permission.startsWith("core:window:allow-") ||
+          permission === "core:event:allow-listen" ||
+          permission === "core:event:allow-unlisten",
       ),
     ).toBe(true);
     expect(config.app.security.csp).toContain("object-src 'none'");

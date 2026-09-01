@@ -17,7 +17,7 @@ const monitor: MonitorContext = {
   workArea: { x: 0, y: 0, width: 1920, height: 1040 },
   dpi: 96,
 };
-const rect: PhysicalRect = { x: 24, y: 24, width: 1400, height: 820 };
+const rect: PhysicalRect = { x: 24, y: 24, width: 1600, height: 820 };
 
 const mockPanelAdapter = () => {
   const calls: string[] = [];
@@ -145,7 +145,7 @@ describe("multi-panel native window seam", () => {
       "interactive:timer-hunt:false",
       "interactive:timer-incense:false",
       "interactive:timer-cooldown:false",
-      "interactive:controls:false",
+      "interactive:controls:true",
       "interactive:maps:false",
     ]);
     expect(await controller.focusPanel("bpm")).toBe(false);
@@ -235,13 +235,13 @@ describe("multi-panel native window seam", () => {
     expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", {
       x: 24,
       y: 24,
-      width: 1400,
+      width: 320,
       height: 64,
     });
     expect(controller.getLayout()?.panels.evidence).toMatchObject({
       collapsed: true,
-      bounds: { x: 24, y: 24, width: 1400, height: 64 },
-      expandedBounds: { x: 24, y: 24, width: 1400, height: 820 },
+      bounds: { x: 24, y: 24, width: 320, height: 64 },
+      expandedBounds: { x: 24, y: 24, width: 1600, height: 820 },
     });
 
     await controller.setPanelCollapsed("evidence", false);

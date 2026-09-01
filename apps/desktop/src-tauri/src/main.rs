@@ -27,16 +27,21 @@ const PANEL_IDS: [&str; 7] = [
 ];
 const MIN_VISIBLE_WIDTH: i32 = 48;
 const MIN_VISIBLE_HEIGHT: i32 = 32;
+const COLLAPSED_PANEL_LOGICAL_WIDTH: i32 = 320;
 const COLLAPSED_PANEL_LOGICAL_HEIGHT: i32 = 64;
 #[cfg(test)]
-const STABLE_PANEL_COMMANDS: [&str; 15] = [
+const STABLE_PANEL_COMMANDS: [&str; 19] = [
     "panel_create",
     "panel_show",
     "panel_hide",
+    "panel_toggle_overlay",
+    "panel_set_collapsed",
     "panel_destroy",
     "panel_set_bounds",
     "panel_resize_vertical",
+    "panel_resize",
     "panel_set_interactive",
+    "panel_set_mode",
     "panel_set_always_on_top",
     "panel_focus",
     "panel_start_dragging",
@@ -349,6 +354,16 @@ fn recompute_mode(state: &PanelWindowState) -> Result<(), String> {
     Ok(())
 }
 
+fn interactive_for_mode(id: PanelId, mode: &str) -> Result<bool, String> {
+    match mode {
+        "edit" => Ok(true),
+        // Controls remains a real interactive window so the user can leave
+        // gameplay mode without relying on a second rescue mechanism.
+        "gameplay" => Ok(id == PanelId::Controls),
+        _ => Err(format!("unsupported overlay mode: {mode}")),
+    }
+}
+
 fn sync_layout_state(state: &PanelWindowState, document: LayoutDocumentV2) -> Result<(), String> {
     let mut data = state
         .data
@@ -532,14 +547,26 @@ fn clamp_rect(rect: PhysicalRect, work_area: PhysicalRect) -> PhysicalRect {
     }
 }
 
-fn rect_is_off_screen(rect: PhysicalRect, work_area: PhysicalRect) -> bool {
-    let right =
-        (rect.x as i64 + rect.width as i64).min(work_area.x as i64 + work_area.width as i64);
-    let bottom =
-        (rect.y as i64 + rect.height as i64).min(work_area.y as i64 + work_area.height as i64);
-    let left = (rect.x as i64).max(work_area.x as i64);
-    let top = (rect.y as i64).max(work_area.y as i64);
-    right - left < i64::from(MIN_VISIBLE_WIDTH) || bottom - top < i64::from(MIN_VISIBLE_HEIGHT)
+fn monitor_for_rect<'a>(
+    rect: PhysicalRect,
+    monitors: &'a [LayoutMonitor],
+) -> Option<&'a LayoutMonitor> {
+    monitors
+        .iter()
+        .filter_map(|monitor| {
+            let right = (rect.x as i64 + rect.width as i64)
+                .min(monitor.work_area.x as i64 + monitor.work_area.width as i64);
+            let bottom = (rect.y as i64 + rect.height as i64)
+                .min(monitor.work_area.y as i64 + monitor.work_area.height as i64);
+            let left = (rect.x as i64).max(monitor.work_area.x as i64);
+            let top = (rect.y as i64).max(monitor.work_area.y as i64);
+            let width = right - left;
+            let height = bottom - top;
+            (width >= i64::from(MIN_VISIBLE_WIDTH) && height >= i64::from(MIN_VISIBLE_HEIGHT))
+                .then_some((monitor, width * height))
+        })
+        .max_by_key(|(_, area)| *area)
+        .map(|(monitor, _)| monitor)
 }
 
 fn vertical_resize_rect(
@@ -561,11 +588,52 @@ fn vertical_resize_rect(
         .min((monitor.work_area.height - scale_logical(24, monitor.dpi) * 2).max(1));
     let inset = scale_logical(24, monitor.dpi);
     let min_y = monitor.work_area.y + inset;
-    let max_y = monitor.work_area.y + monitor.work_area.height - inset - height;
+    let max_y = (monitor.work_area.y + monitor.work_area.height - inset - height).max(min_y);
     Ok(PhysicalRect {
         y: rect.y.clamp(min_y, max_y),
         height,
         ..rect
+    })
+}
+
+fn panel_resize_rect(
+    rect: PhysicalRect,
+    id: PanelId,
+    monitor: &LayoutMonitor,
+) -> Result<PhysicalRect, String> {
+    validate_rect(rect, "panel resize")?;
+    let (minimum_width, minimum_height) = match id {
+        PanelId::Evidence => (1400, 820),
+        PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
+        PanelId::Bpm => (500, 360),
+        PanelId::Controls => (320, 160),
+        PanelId::Maps => (480, 360),
+    };
+    let inset = scale_logical(24, monitor.dpi);
+    let max_width = (i64::from(monitor.work_area.x) + i64::from(monitor.work_area.width)
+        - i64::from(inset)
+        - i64::from(rect.x))
+    .clamp(1, i64::from(i32::MAX)) as i32;
+    let max_height = (i64::from(monitor.work_area.y) + i64::from(monitor.work_area.height)
+        - i64::from(inset)
+        - i64::from(rect.y))
+    .clamp(1, i64::from(i32::MAX)) as i32;
+    let constrained_width = rect
+        .width
+        .max(scale_logical(minimum_width, monitor.dpi))
+        .min(max_width);
+    let constrained_height = rect
+        .height
+        .max(scale_logical(minimum_height, monitor.dpi))
+        .min(max_height);
+    Ok(PhysicalRect {
+        // Resizing from the bottom-right handle keeps the top-left anchor
+        // fixed. Avoid moving the same WebView while its resize invoke is
+        // still active; only the dimensions need to be capped at the edge.
+        x: rect.x,
+        y: rect.y,
+        width: constrained_width,
+        height: constrained_height,
     })
 }
 
@@ -595,7 +663,7 @@ fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) ->
     );
     let inset = scale_logical(24, monitor.dpi);
     let min_y = monitor.work_area.y + inset;
-    let max_y = monitor.work_area.y + monitor.work_area.height - inset - height;
+    let max_y = (monitor.work_area.y + monitor.work_area.height - inset - height).max(min_y);
     PhysicalRect {
         y: clamped.y.clamp(min_y, max_y),
         ..clamped
@@ -677,15 +745,16 @@ fn native_default_layout(monitor: &LayoutMonitor) -> LayoutDocumentV2 {
 fn normalize_bootstrap_layout(
     document: LayoutDocumentV2,
     monitor: &LayoutMonitor,
+    monitors: &[LayoutMonitor],
 ) -> LayoutDocumentV2 {
     let defaults = native_default_layout(monitor);
     let panels = PanelId::all()
         .into_iter()
         .map(|id| {
             let panel = &document.panels[id.as_str()];
-            let normalized = if rect_is_off_screen(panel.bounds, monitor.work_area)
-                || rect_is_off_screen(panel.expanded_bounds, monitor.work_area)
-            {
+            let bounds_monitor = monitor_for_rect(panel.bounds, monitors);
+            let expanded_monitor = monitor_for_rect(panel.expanded_bounds, monitors);
+            let normalized = if bounds_monitor.is_none() || expanded_monitor.is_none() {
                 let default_bounds = defaults.panels[id.as_str()].bounds;
                 PanelLayout {
                     bounds: default_bounds,
@@ -693,24 +762,39 @@ fn normalize_bootstrap_layout(
                     ..panel.clone()
                 }
             } else {
+                let bounds_monitor = bounds_monitor.unwrap_or(monitor);
+                let expanded_monitor = expanded_monitor.unwrap_or(monitor);
                 let bounds = if panel.collapsed {
                     clamp_rect(
                         PhysicalRect {
-                            height: panel
+                            width: panel
                                 .bounds
-                                .height
-                                .max(scale_logical(COLLAPSED_PANEL_LOGICAL_HEIGHT, monitor.dpi)),
+                                .width
+                                .min(scale_logical(
+                                    COLLAPSED_PANEL_LOGICAL_WIDTH,
+                                    bounds_monitor.dpi,
+                                ))
+                                .min(bounds_monitor.work_area.width)
+                                .max(MIN_VISIBLE_WIDTH.min(bounds_monitor.work_area.width)),
+                            height: panel.bounds.height.max(scale_logical(
+                                COLLAPSED_PANEL_LOGICAL_HEIGHT,
+                                bounds_monitor.dpi,
+                            )),
                             ..panel.bounds
                         },
-                        monitor.work_area,
+                        bounds_monitor.work_area,
                     )
                 } else {
-                    fit_minimum_rect(clamp_rect(panel.bounds, monitor.work_area), id, monitor)
+                    fit_minimum_rect(
+                        clamp_rect(panel.bounds, bounds_monitor.work_area),
+                        id,
+                        bounds_monitor,
+                    )
                 };
                 let expanded_bounds = fit_minimum_rect(
-                    clamp_rect(panel.expanded_bounds, monitor.work_area),
+                    clamp_rect(panel.expanded_bounds, expanded_monitor.work_area),
                     id,
-                    monitor,
+                    expanded_monitor,
                 );
                 PanelLayout {
                     bounds,
@@ -762,6 +846,7 @@ fn migrate_previous_layout(bytes: &[u8], monitor: &LayoutMonitor) -> Option<Layo
 fn resolve_bootstrap_layout(
     bytes: Option<&[u8]>,
     monitor: &LayoutMonitor,
+    monitors: &[LayoutMonitor],
 ) -> (LayoutDocumentV2, bool) {
     let Some(bytes) = bytes else {
         return (native_default_layout(monitor), true);
@@ -771,12 +856,12 @@ fn resolve_bootstrap_layout(
         .and_then(|document| validate_layout(document).ok())
     else {
         if let Some(previous) = migrate_previous_layout(bytes, monitor) {
-            let normalized = normalize_bootstrap_layout(previous, monitor);
+            let normalized = normalize_bootstrap_layout(previous, monitor, monitors);
             return (normalized, true);
         }
         return (native_default_layout(monitor), true);
     };
-    let normalized = normalize_bootstrap_layout(document.clone(), monitor);
+    let normalized = normalize_bootstrap_layout(document.clone(), monitor, monitors);
     let changed = normalized != document;
     (normalized, changed)
 }
@@ -1029,6 +1114,51 @@ fn apply_bounds<R: tauri::Runtime>(
         .map_err(|error| format!("cannot set panel size: {error}"))
 }
 
+fn apply_resize_bounds<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    rect: PhysicalRect,
+) -> Result<(), String> {
+    validate_rect(rect, "vertical panel bounds")?;
+    let width = u32::try_from(rect.width).map_err(|_| "panel width is out of range".to_owned())?;
+    let height =
+        u32::try_from(rect.height).map_err(|_| "panel height is out of range".to_owned())?;
+    let target = window.clone();
+    std::thread::Builder::new()
+        .name("panel-resize".to_owned())
+        .spawn(move || {
+            if let Err(error) = target.set_size(PhysicalSize::new(width, height)) {
+                eprintln!("cannot apply deferred panel size: {error}");
+            }
+        })
+        .map(|_| ())
+        .map_err(|error| format!("cannot schedule panel size: {error}"))
+}
+
+fn schedule_apply_bounds<R: tauri::Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    rect: PhysicalRect,
+) -> Result<(), String> {
+    validate_rect(rect, "panel bounds")?;
+    let width = u32::try_from(rect.width).map_err(|_| "panel width is out of range".to_owned())?;
+    let height =
+        u32::try_from(rect.height).map_err(|_| "panel height is out of range".to_owned())?;
+    let position = PhysicalPosition::new(rect.x, rect.y);
+    let target = window.clone();
+    std::thread::Builder::new()
+        .name("panel-bounds".to_owned())
+        .spawn(move || {
+            if let Err(error) = target.set_size(PhysicalSize::new(width, height)) {
+                eprintln!("cannot apply deferred panel size: {error}");
+                return;
+            }
+            if let Err(error) = target.set_position(position) {
+                eprintln!("cannot apply deferred panel position: {error}");
+            }
+        })
+        .map(|_| ())
+        .map_err(|error| format!("cannot schedule panel bounds: {error}"))
+}
+
 fn create_panel_if_missing<R: tauri::Runtime>(
     app: &AppHandle<R>,
     id: PanelId,
@@ -1080,9 +1210,10 @@ fn bootstrap_panel_windows<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), 
         .create_lock
         .lock()
         .map_err(|_| "panel window lifecycle is unavailable".to_owned())?;
-    let monitor = current_monitors(app)?
-        .into_iter()
-        .next()
+    let monitors = current_monitors(app)?;
+    let monitor = monitors
+        .first()
+        .cloned()
         .ok_or_else(|| "no display monitor is available for panel windows".to_owned())?;
     let path = layout_path(app, LAYOUT_FILE_NAME)?;
     let bytes = path
@@ -1090,7 +1221,8 @@ fn bootstrap_panel_windows<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), 
         .then(|| fs::read(&path))
         .transpose()
         .map_err(|error| format!("cannot read panel layout: {error}"))?;
-    let (document, should_persist) = resolve_bootstrap_layout(bytes.as_deref(), &monitor);
+    let (document, should_persist) =
+        resolve_bootstrap_layout(bytes.as_deref(), &monitor, &monitors);
     if should_persist {
         write_layout_document(app, &document)?;
     }
@@ -1248,6 +1380,122 @@ fn panel_hide(
     emit_panel_state(&app, &state)
 }
 
+/// Hides or shows the complete panel surface in one native operation. This
+/// avoids the visible stagger caused by sending one IPC request per window.
+#[tauri::command]
+fn panel_toggle_overlay(
+    app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
+) -> Result<(), String> {
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
+    let visible = state
+        .data
+        .lock()
+        .map_err(|_| "panel state is unavailable".to_owned())?
+        .panels
+        .iter()
+        .filter_map(|(id, panel)| panel.visible.then(|| PanelId::parse(id).ok()).flatten())
+        .collect::<Vec<_>>();
+    let show_all = visible.is_empty();
+    let target: Vec<PanelId> = if show_all {
+        PanelId::all().to_vec()
+    } else {
+        visible.clone()
+    };
+    let mut changed = Vec::new();
+    for id in &target {
+        let window = match panel_window(&app, *id) {
+            Ok(window) => window,
+            Err(error) => {
+                for (changed_id, was_visible) in changed.into_iter().rev() {
+                    if let Ok(window) = panel_window(&app, changed_id) {
+                        let _ = if was_visible {
+                            window.show()
+                        } else {
+                            window.hide()
+                        };
+                    }
+                }
+                return Err(error);
+            }
+        };
+        let result = if show_all {
+            window.show()
+        } else {
+            window.hide()
+        };
+        if let Err(error) = result {
+            for (changed_id, was_visible) in changed.into_iter().rev() {
+                if let Ok(window) = panel_window(&app, changed_id) {
+                    let _ = if was_visible {
+                        window.show()
+                    } else {
+                        window.hide()
+                    };
+                }
+            }
+            return Err(format!(
+                "cannot {} {} panel: {error}",
+                if show_all { "show" } else { "hide" },
+                id.as_str()
+            ));
+        }
+        changed.push((*id, !show_all));
+    }
+
+    let mut data = match state.data.lock() {
+        Ok(data) => data,
+        Err(_) => {
+            for (changed_id, was_visible) in changed.into_iter().rev() {
+                if let Ok(window) = panel_window(&app, changed_id) {
+                    let _ = if was_visible {
+                        window.show()
+                    } else {
+                        window.hide()
+                    };
+                }
+            }
+            return Err("panel state is unavailable".to_owned());
+        }
+    };
+    for id in &target {
+        if let Some(panel) = data.panels.get_mut(id.as_str()) {
+            panel.visible = show_all;
+        }
+        if let Some(layout) = data.layout.as_mut() {
+            if let Some(panel) = layout.panels.get_mut(id.as_str()) {
+                panel.visible = show_all;
+            }
+        }
+    }
+    let next_layout = data.layout.clone();
+    drop(data);
+
+    if let Some(layout) = next_layout {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            for (changed_id, was_visible) in changed.into_iter().rev() {
+                if let Ok(window) = panel_window(&app, changed_id) {
+                    let _ = if was_visible {
+                        window.show()
+                    } else {
+                        window.hide()
+                    };
+                }
+            }
+            if let Some(previous_layout) = previous_layout {
+                sync_layout_state(&state, previous_layout)?;
+            }
+            return Err(format!("cannot persist global panel visibility: {error}"));
+        }
+    }
+    emit_panel_state(&app, &state)
+}
+
 #[tauri::command]
 fn panel_destroy(app: AppHandle, id: String) -> Result<(), String> {
     let state = app.state::<PanelWindowState>();
@@ -1337,6 +1585,80 @@ fn panel_set_bounds(
     emit_panel_state(&app, &state)
 }
 
+/// Collapse or expand a panel as one native transaction. Keeping the bounds,
+/// collapsed flag, and expanded rectangle together prevents a move/resize
+/// event from publishing an intermediate state between the two clicks.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn panel_set_collapsed(
+    app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+    collapsed: bool,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+    expanded_x: i32,
+    expanded_y: i32,
+    expanded_width: i32,
+    expanded_height: i32,
+) -> Result<(), String> {
+    let id = PanelId::parse(&id)?;
+    let bounds = validate_rect(
+        PhysicalRect {
+            x,
+            y,
+            width,
+            height,
+        },
+        "panel collapsed bounds",
+    )?;
+    let expanded_bounds = validate_rect(
+        PhysicalRect {
+            x: expanded_x,
+            y: expanded_y,
+            width: expanded_width,
+            height: expanded_height,
+        },
+        "panel expanded bounds",
+    )?;
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
+    let previous_bounds = previous_layout
+        .as_ref()
+        .and_then(|layout| layout.panels.get(id.as_str()).map(|panel| panel.bounds));
+    schedule_apply_bounds(&panel_window(&app, id)?, bounds)?;
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.bounds = bounds;
+        runtime.collapsed = collapsed;
+        if let Some(panel) = layout {
+            panel.bounds = bounds;
+            panel.collapsed = collapsed;
+            panel.expanded_bounds = expanded_bounds;
+        }
+    })?;
+    if let Some(layout) = state_layout(&state)? {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            if let Some(previous) = previous_bounds {
+                let _ = apply_bounds(&panel_window(&app, id)?, previous);
+            }
+            if let Some(previous_layout) = previous_layout {
+                sync_layout_state(&state, previous_layout)?;
+            }
+            return Err(format!(
+                "cannot persist {} panel collapse state: {error}",
+                id.as_str()
+            ));
+        }
+    }
+    emit_panel_state(&app, &state)
+}
+
 /// Apply a constrained vertical-only resize. Horizontal coordinates and width
 /// are preserved, while minimum size, monitor bounds, and recovery visibility
 /// are enforced by the native boundary.
@@ -1378,10 +1700,13 @@ fn panel_resize_vertical(
         .lock()
         .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
     let previous_layout = state_layout(&state)?;
-    let previous = previous_layout
+    let previous_bounds = previous_layout
         .as_ref()
         .and_then(|layout| layout.panels.get(id.as_str()).map(|panel| panel.bounds));
-    apply_bounds(&panel_window(&app, id)?, constrained)?;
+    if previous_bounds == Some(constrained) {
+        return Ok(());
+    }
+    apply_resize_bounds(&panel_window(&app, id)?, constrained)?;
     update_panel_and_layout(&state, id, |runtime, layout| {
         runtime.bounds = constrained;
         if let Some(panel) = layout {
@@ -1401,7 +1726,7 @@ fn panel_resize_vertical(
         .clone();
     if let Some(layout) = layout {
         if let Err(error) = write_layout_document(&app, &layout) {
-            if let Some(previous) = previous {
+            if let Some(previous) = previous_bounds {
                 let _ = apply_bounds(&panel_window(&app, id)?, previous);
                 if let Some(previous_layout) = previous_layout {
                     let _ = sync_layout_state(&state, previous_layout);
@@ -1414,6 +1739,92 @@ fn panel_resize_vertical(
         }
     }
     emit_panel_state(&app, &state)
+}
+
+/// Apply a constrained two-axis resize without repeatedly repositioning the
+/// window when the drag keeps its top-left anchor stable.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+fn panel_resize(
+    app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
+    id: String,
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
+) -> Result<PhysicalRect, String> {
+    let id = PanelId::parse(&id)?;
+    let monitors = current_monitors(&app)?;
+    let rect = validate_rect(
+        PhysicalRect {
+            x,
+            y,
+            width,
+            height,
+        },
+        "panel resize",
+    )?;
+    let monitor = monitors
+        .iter()
+        .find(|monitor| {
+            let right = i64::from(rect.x) + i64::from(rect.width);
+            let bottom = i64::from(rect.y) + i64::from(rect.height);
+            right > i64::from(monitor.work_area.x)
+                && i64::from(rect.x) < i64::from(monitor.work_area.x + monitor.work_area.width)
+                && bottom > i64::from(monitor.work_area.y)
+                && i64::from(rect.y) < i64::from(monitor.work_area.y + monitor.work_area.height)
+        })
+        .or_else(|| monitors.first())
+        .ok_or_else(|| "no monitor is available for panel resize".to_owned())?;
+    let constrained = panel_resize_rect(rect, id, monitor)?;
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let previous_layout = state_layout(&state)?;
+    let previous_bounds = previous_layout
+        .as_ref()
+        .and_then(|layout| layout.panels.get(id.as_str()).map(|panel| panel.bounds));
+    if previous_bounds == Some(constrained) {
+        return Ok(constrained);
+    }
+    apply_resize_bounds(&panel_window(&app, id)?, constrained)?;
+    update_panel_and_layout(&state, id, |runtime, layout| {
+        runtime.bounds = constrained;
+        if let Some(panel) = layout {
+            panel.bounds = constrained;
+            if !panel.collapsed {
+                panel.expanded_bounds = constrained;
+            } else {
+                panel.expanded_bounds.width = constrained.width;
+                panel.expanded_bounds.height = constrained.height;
+            }
+        }
+    })?;
+    let layout = state
+        .data
+        .lock()
+        .map_err(|_| "panel state is unavailable".to_owned())?
+        .layout
+        .clone();
+    if let Some(layout) = layout {
+        if let Err(error) = write_layout_document(&app, &layout) {
+            if let Some(previous) = previous_bounds {
+                let _ = apply_bounds(&panel_window(&app, id)?, previous);
+                if let Some(previous_layout) = previous_layout {
+                    let _ = sync_layout_state(&state, previous_layout);
+                }
+            }
+            return Err(format!(
+                "cannot persist {} panel resize: {error}",
+                id.as_str()
+            ));
+        }
+    }
+    emit_panel_state(&app, &state)?;
+    Ok(constrained)
 }
 
 #[tauri::command]
@@ -1434,6 +1845,89 @@ fn panel_set_interactive(
         })?;
     update_panel_state(&state, id, |panel| panel.interactive = interactive)?;
     recompute_mode(&state)?;
+    emit_panel_state(&app, &state)
+}
+
+/// Applies the shared interaction mode atomically. Gameplay uses native
+/// click-through for every visible panel except Controls, whose buttons must
+/// remain available to return to edit mode.
+#[tauri::command]
+fn panel_set_mode(
+    app: AppHandle,
+    lifecycle: tauri::State<'_, PanelWindowLifecycle>,
+    state: tauri::State<'_, PanelWindowState>,
+    mode: String,
+) -> Result<(), String> {
+    interactive_for_mode(PanelId::Controls, &mode)?;
+    let _layout_guard = lifecycle
+        .layout_lock
+        .lock()
+        .map_err(|_| "panel layout persistence is unavailable".to_owned())?;
+    let visible = state
+        .data
+        .lock()
+        .map_err(|_| "panel state is unavailable".to_owned())?
+        .panels
+        .iter()
+        .filter_map(|(id, panel)| {
+            panel
+                .visible
+                .then(|| {
+                    PanelId::parse(id)
+                        .ok()
+                        .map(|parsed| (parsed, panel.interactive))
+                })
+                .flatten()
+        })
+        .collect::<Vec<_>>();
+
+    let mut changed: Vec<(PanelId, bool)> = Vec::new();
+    for (id, previous) in &visible {
+        let interactive = interactive_for_mode(*id, &mode)?;
+        let window = match panel_window(&app, *id) {
+            Ok(window) => window,
+            Err(error) => {
+                for (changed_id, previous_interactive) in changed.into_iter().rev() {
+                    if let Ok(window) = panel_window(&app, changed_id) {
+                        let _ = window.set_ignore_cursor_events(!previous_interactive);
+                    }
+                }
+                return Err(error);
+            }
+        };
+        if let Err(error) = window.set_ignore_cursor_events(!interactive) {
+            for (changed_id, previous_interactive) in changed.into_iter().rev() {
+                if let Ok(window) = panel_window(&app, changed_id) {
+                    let _ = window.set_ignore_cursor_events(!previous_interactive);
+                }
+            }
+            return Err(format!(
+                "cannot set {} panel interaction for {mode} mode: {error}",
+                id.as_str()
+            ));
+        }
+        changed.push((*id, *previous));
+    }
+
+    let mut data = match state.data.lock() {
+        Ok(data) => data,
+        Err(_) => {
+            for (changed_id, previous_interactive) in changed.into_iter().rev() {
+                if let Ok(window) = panel_window(&app, changed_id) {
+                    let _ = window.set_ignore_cursor_events(!previous_interactive);
+                }
+            }
+            return Err("panel state is unavailable".to_owned());
+        }
+    };
+    data.mode = mode;
+    let applied_mode = data.mode.clone();
+    for (id, _) in visible {
+        if let Some(panel) = data.panels.get_mut(id.as_str()) {
+            panel.interactive = interactive_for_mode(id, &applied_mode)?;
+        }
+    }
+    drop(data);
     emit_panel_state(&app, &state)
 }
 
@@ -1984,10 +2478,14 @@ fn main() {
             panel_create,
             panel_show,
             panel_hide,
+            panel_toggle_overlay,
             panel_destroy,
             panel_set_bounds,
+            panel_set_collapsed,
             panel_resize_vertical,
+            panel_resize,
             panel_set_interactive,
+            panel_set_mode,
             panel_set_always_on_top,
             panel_focus,
             panel_start_dragging,
@@ -2046,8 +2544,16 @@ mod tests {
     }
 
     #[test]
+    fn gameplay_keeps_controls_interactive() {
+        assert!(interactive_for_mode(PanelId::Controls, "edit").unwrap());
+        assert!(interactive_for_mode(PanelId::Controls, "gameplay").unwrap());
+        assert!(!interactive_for_mode(PanelId::Maps, "gameplay").unwrap());
+        assert!(interactive_for_mode(PanelId::Controls, "paused").is_err());
+    }
+
+    #[test]
     fn stable_ipc_command_contract_is_complete_and_panel_qualified() {
-        assert_eq!(STABLE_PANEL_COMMANDS.len(), 15);
+        assert_eq!(STABLE_PANEL_COMMANDS.len(), 19);
         assert!(STABLE_PANEL_COMMANDS
             .iter()
             .take(14)
@@ -2144,6 +2650,61 @@ mod tests {
         assert_eq!(resized.width, 320);
         assert_eq!(resized.height, 360);
         assert_eq!(resized.y, 36);
+    }
+
+    #[test]
+    fn two_axis_resize_keeps_edge_clamping_range_valid() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let resized = panel_resize_rect(
+            PhysicalRect {
+                x: 100,
+                y: 100,
+                width: 10_000,
+                height: 10_000,
+            },
+            PanelId::Maps,
+            &monitor,
+        )
+        .unwrap();
+        assert_eq!(
+            resized,
+            PhysicalRect {
+                x: 100,
+                y: 100,
+                width: 1796,
+                height: 916
+            }
+        );
+    }
+
+    #[test]
+    fn two_axis_resize_returns_a_stable_rect_at_the_edge() {
+        let monitor = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let edge = PhysicalRect {
+            x: 24,
+            y: 24,
+            width: 1872,
+            height: 992,
+        };
+        assert_eq!(panel_resize_rect(edge, PanelId::Maps, &monitor), Ok(edge));
     }
 
     #[test]
@@ -2344,7 +2905,8 @@ mod tests {
             },
             dpi: 96.0,
         };
-        let (document, should_persist) = resolve_bootstrap_layout(None, &monitor);
+        let (document, should_persist) =
+            resolve_bootstrap_layout(None, &monitor, std::slice::from_ref(&monitor));
 
         assert!(should_persist);
         assert_eq!(document.monitor, monitor);
@@ -2378,13 +2940,59 @@ mod tests {
         saved.panels.get_mut("evidence").unwrap().expanded_bounds.x = 20_000;
         let bytes = serde_json::to_vec(&saved).unwrap();
 
-        let (document, should_persist) = resolve_bootstrap_layout(Some(&bytes), &monitor);
+        let (document, should_persist) =
+            resolve_bootstrap_layout(Some(&bytes), &monitor, std::slice::from_ref(&monitor));
 
         assert!(should_persist);
         assert_eq!(document.monitor, monitor);
         assert_eq!(
             document.panels["evidence"].bounds,
             native_default_layout(&monitor).panels["evidence"].bounds
+        );
+    }
+
+    #[test]
+    fn native_bootstrap_preserves_saved_bounds_on_a_connected_secondary_monitor() {
+        let primary = LayoutMonitor {
+            id: Some("primary".into()),
+            work_area: PhysicalRect {
+                x: 0,
+                y: 0,
+                width: 1920,
+                height: 1040,
+            },
+            dpi: 96.0,
+        };
+        let secondary = LayoutMonitor {
+            id: Some("secondary".into()),
+            work_area: PhysicalRect {
+                x: 1920,
+                y: 0,
+                width: 1920,
+                height: 1080,
+            },
+            dpi: 96.0,
+        };
+        let mut saved = native_default_layout(&primary);
+        let controls = saved.panels.get_mut("controls").unwrap();
+        controls.bounds = PhysicalRect {
+            x: 2000,
+            y: 100,
+            width: 480,
+            height: 240,
+        };
+        controls.expanded_bounds = controls.bounds;
+        let saved_controls_bounds = controls.bounds;
+        let bytes = serde_json::to_vec(&saved).unwrap();
+
+        let (document, should_persist) =
+            resolve_bootstrap_layout(Some(&bytes), &primary, &[primary.clone(), secondary]);
+
+        assert!(!should_persist);
+        assert_eq!(document.panels["controls"].bounds, saved_controls_bounds);
+        assert_eq!(
+            document.panels["controls"].expanded_bounds,
+            saved_controls_bounds
         );
     }
 
