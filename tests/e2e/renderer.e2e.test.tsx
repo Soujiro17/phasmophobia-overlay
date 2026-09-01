@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { MapsJsonDataProvider } from "@phasmo/data";
+import { MapsJsonDataProvider, WikiJsonDataProvider } from "@phasmo/data";
 import { TimerEngine } from "@phasmo/timers";
 import { OverlayApp, type OverlayServices } from "@phasmo/ui";
 import maps from "../../content/source/maps.json";
+import wiki from "../../content/source/wiki.json";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 async function createServices(
@@ -22,6 +23,7 @@ async function createServices(
     timers: new TimerEngine(),
     bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
     maps: new MapsJsonDataProvider(maps),
+    wiki: new WikiJsonDataProvider(wiki),
   };
 }
 

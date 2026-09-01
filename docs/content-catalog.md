@@ -13,3 +13,8 @@ ruta local, MIME, tamaño y checksum.
 registros de v2 y solo sustituye `file_url` por rutas relativas a `assets/maps/`.
 Las mecánicas, fixtures y capturas de referencia ya no forman parte del
 catálogo de producción.
+
+`content/source/wiki.json` es la fuente única de guías y textos de referencia.
+Su diccionario plano se carga completo, sin normalizar claves ni valores. La
+interfaz agrupa las entradas bajo sus títulos y las muestra dentro de los
+paneles existentes de evidencias, fantasmas, mapas y controles.

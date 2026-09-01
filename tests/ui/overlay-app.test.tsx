@@ -10,7 +10,8 @@ import {
 import { CandidateEngine } from "@phasmo/candidate-engine";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 import maps from "../../content/source/maps.json";
-import { MapsJsonDataProvider } from "@phasmo/data";
+import wiki from "../../content/source/wiki.json";
+import { MapsJsonDataProvider, WikiJsonDataProvider } from "@phasmo/data";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { FakeClock } from "@phasmo/timers";
@@ -56,6 +57,7 @@ async function services(): Promise<OverlayServices> {
     timers: new TimerEngine(),
     bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
     maps: new MapsJsonDataProvider(maps),
+    wiki: new WikiJsonDataProvider(wiki),
   };
 }
 

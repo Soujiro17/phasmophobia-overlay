@@ -35,11 +35,12 @@ const checks = [
     status:
       /source\/ghosts\.json/u.test(text) &&
       /source\/maps\.json/u.test(text) &&
+      /source\/wiki\.json/u.test(text) &&
       /assets\/ghosts/u.test(text) &&
       /assets\/maps/u.test(text)
         ? "PASS"
         : "FAIL",
-    details: "Desktop wiring references the raw ghost/maps catalogs and local asset directories",
+    details: "Desktop wiring references the raw ghost/maps/wiki catalogs and local asset directories",
   },
 ];
 const config = JSON.parse(

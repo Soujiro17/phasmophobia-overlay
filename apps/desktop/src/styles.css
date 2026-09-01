@@ -265,17 +265,59 @@ html[data-theme="light"] .empty-state {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .distributed-panel-evidence .compact-investigation-layout {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
+  height: 100%;
+  min-height: 0;
+}
+.distributed-panel-evidence .distributed-panel__body {
+  display: flex;
+  overflow-x: hidden;
+  overflow-y: hidden;
+}
+.distributed-panel-evidence .evidence-panel {
+  position: static;
+  top: auto;
+}
+.distributed-panel-evidence .compact-investigation {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  margin-top: 0;
 }
 .distributed-panel-evidence .compact-investigation-filters {
-  position: sticky;
-  top: 0;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: 8px;
+  scrollbar-width: thin;
 }
 .distributed-panel-evidence .compact-candidates {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.distributed-panel-evidence .compact-candidates .ghost-list {
+  flex: 1 1 auto;
+  align-content: start;
+  grid-auto-rows: max-content;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
 }
 .distributed-panel-evidence .ghost-card {
   grid-template-columns: minmax(185px, 0.9fr) minmax(0, 1.1fr);
@@ -817,11 +859,11 @@ select {
   border-left: 4px solid #72e6ba;
   border-radius: 10px;
   min-height: 0;
-  max-height: 400px;
+  max-height: 340px;
   overflow: hidden;
-  padding: 18px;
+  padding: 14px;
   content-visibility: auto;
-  contain-intrinsic-size: 0 340px;
+  contain-intrinsic-size: 0 290px;
 }
 .ghost-card__summary,
 .ghost-card__info {
@@ -842,7 +884,7 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 .ghost-card__header > div:first-child {
   min-width: 0;
@@ -850,7 +892,7 @@ select {
 .ghost-card__header h3 {
   overflow-wrap: anywhere;
   color: #f4f2f7;
-  font-size: clamp(1rem, 1.5vw, 1.55rem);
+  font-size: clamp(0.9rem, 1.3vw, 1.3rem);
   font-weight: 850;
   letter-spacing: 0.08em;
   line-height: 0.98;
@@ -858,15 +900,15 @@ select {
 }
 .ghost-summary-divider {
   border-top: 1px solid #33464f;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .ghost-card__bottom-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   grid-template-areas: "sanity speed";
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  padding-top: 10px;
+  padding-top: 8px;
 }
 .ghost-card__bottom-row .ghost-sanity {
   grid-area: sanity;
@@ -900,15 +942,15 @@ select {
 }
 .ghost-card__bottom-row .ghost-sanity p {
   color: #f4f2f7;
-  font-size: clamp(1.05rem, 1.35vw, 1.45rem);
+  font-size: clamp(0.9rem, 1.15vw, 1.2rem);
   font-weight: 800;
   line-height: 1;
 }
 .ghost-card__bottom-row .ghost-sanity .fact-icon,
 .ghost-card__bottom-row .ghost-speed-summary-row > .fact-icon {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
 }
 .ghost-card__bottom-row .speed-variant-list {
   flex: 1;
@@ -928,9 +970,9 @@ select {
 .ghost-card__info {
   display: flex;
   flex-direction: column;
-  max-height: 362px;
+  max-height: 310px;
   overflow: hidden;
-  padding-left: 14px;
+  padding-left: 12px;
   border-left: 1px solid #33464f;
   scrollbar-width: thin;
 }
@@ -939,14 +981,14 @@ select {
   flex: 0 0 auto;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding-bottom: 14px;
-  margin-bottom: 14px;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
   border-bottom: 1px solid #4a425d;
 }
 .ghost-info-heading h4 {
   color: #f4f2f7;
-  font-size: clamp(1rem, 1.4vw, 1.45rem);
+  font-size: clamp(0.9rem, 1.2vw, 1.2rem);
   letter-spacing: 0.08em;
 }
 .ghost-info-heading > span:last-child {
@@ -957,14 +999,14 @@ select {
 .ghost-info-heading__icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   padding: 4px;
   border: 2px solid #a99ad1;
   border-radius: 50%;
   color: #a99ad1;
-  font-size: 1.5rem;
+  font-size: 1.25rem;
 }
 .ghost-card__info .ghost-details {
   margin: 0;
@@ -972,11 +1014,11 @@ select {
   border-top: 0;
 }
 .ghost-card__info .facts-grid {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 .ghost-card__info .detail-list > h4 {
   color: #d8c8ff;
-  font-size: 0.9rem;
+  font-size: 0.78rem;
   letter-spacing: 0.12em;
 }
 .ghost-card__info[data-details-expanded="false"] .detail-list > h4::before,
@@ -1032,10 +1074,10 @@ select {
   padding-left: 0;
   color: #8fa3ae;
   font-size: 0.75rem;
-  margin-top: 13px;
+  margin-top: 10px;
 }
 .ghost-evidence h4 {
-  font-size: 0.95rem;
+  font-size: 0.82rem;
   letter-spacing: 0.1em;
 }
 .ghost-summary-label {
@@ -1054,16 +1096,28 @@ select {
   font-size: 0.76rem;
 }
 .ghost-card .ghost-summary-label {
-  margin: 0 0 6px;
-  font-size: 0.7rem;
+  margin: 0 0 5px;
+  font-size: 0.62rem;
   letter-spacing: 0.1em;
   line-height: 1.1;
   text-transform: uppercase;
 }
+.ghost-card .ghost-footstep-button {
+  gap: 4px;
+}
+.ghost-card .audio-icon {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
+.ghost-card .speed-variant-list button {
+  padding: 4px 6px;
+  font-size: 0.66rem;
+}
 .ghost-evidence-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   margin-left: 0;
   padding-left: 0;
@@ -1083,21 +1137,21 @@ select {
   width: 100%;
   margin-left: 0;
   justify-self: stretch;
-  min-height: 38px;
+  min-height: 32px;
   max-width: 100%;
   border: 1px solid #46505f;
   background: #171923;
   border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 0.78rem;
+  padding: 5px 8px;
+  font-size: 0.7rem;
 }
 .ghost-evidence-icon {
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  min-width: 26px;
-  height: 26px;
-  flex: 0 0 26px;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   overflow: hidden;
   color: #f2cb7f;
   background: #14262d;
@@ -1110,12 +1164,12 @@ select {
 .ghost-details {
   display: grid;
   flex: 1;
-  gap: 16px;
+  gap: 12px;
   min-height: 0;
   overflow: auto;
   border-top: 1px solid #33464f;
-  margin-top: 14px;
-  padding-top: 15px;
+  margin-top: 10px;
+  padding-top: 11px;
 }
 .ghost-speed-tools {
   display: grid;
@@ -1167,13 +1221,13 @@ select {
 .facts-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 9px;
+  gap: 7px;
   margin: 0;
 }
 .facts-grid div {
   background: #111b20;
   border-radius: 7px;
-  padding: 10px;
+  padding: 8px;
 }
 .facts-grid dt {
   display: flex;
@@ -1191,7 +1245,19 @@ select {
 }
 .facts-grid dd {
   margin: 4px 0 0;
-  font-size: 0.84rem;
+  font-size: 0.76rem;
+}
+.ghost-card .facts-grid dt {
+  font-size: 0.64rem;
+}
+.ghost-card .facts-grid .fact-icon {
+  width: 14px;
+  height: 14px;
+}
+.ghost-card .detail-list ul {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  line-height: 1.4;
 }
 .detail-list ul,
 .reason-list,
@@ -1269,6 +1335,185 @@ select {
   gap: 6px;
   margin-bottom: 3px;
   color: #dbe6e8;
+}
+.ghost-card .raw-wiki-section {
+  gap: 4px;
+  padding-top: 8px;
+}
+.ghost-card .raw-wiki-section ul,
+.ghost-card .raw-wiki-section ol {
+  gap: 6px;
+  padding-left: 18px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.ghost-card .wiki-guides {
+  gap: 5px;
+  padding-top: 8px;
+}
+.ghost-card .wiki-guide-list {
+  gap: 4px;
+}
+.ghost-card .wiki-guide-button,
+.ghost-card .wiki-guide-all {
+  padding: 4px 6px;
+  font-size: 0.66rem;
+}
+.wiki-guides {
+  display: grid;
+  gap: 7px;
+  border-top: 1px solid #273940;
+  padding-top: 10px;
+}
+.wiki-guides h4 {
+  margin: 0;
+  color: #f2cb7f;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wiki-guide-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wiki-guide-button,
+.wiki-guide-all {
+  max-width: 100%;
+  padding: 5px 8px;
+  color: #cfe0e4;
+  background: #18252c;
+  border: 1px solid #3b5962;
+  border-radius: 5px;
+  font-size: 0.74rem;
+  text-align: left;
+}
+.wiki-guide-button:hover,
+.wiki-guide-all:hover {
+  color: #f2cb7f;
+  border-color: #f2cb7f;
+}
+.wiki-guide-all {
+  justify-self: start;
+  color: #f2cb7f;
+  background: transparent;
+}
+.wiki-dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: #071015cc;
+  pointer-events: auto;
+}
+.wiki-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: min(760px, 100%);
+  min-height: 0;
+  overflow: hidden;
+  color: #edf2f4;
+  background: #101b22;
+  border: 1px solid #66818a;
+  border-radius: 10px;
+  box-shadow: 0 18px 60px #00000080;
+  pointer-events: auto;
+}
+.wiki-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #33464f;
+}
+.wiki-dialog__header h2,
+.wiki-dialog__article h3 {
+  margin: 0;
+}
+.wiki-dialog__header button {
+  flex: 0 0 auto;
+}
+.wiki-dialog__search {
+  display: grid;
+  gap: 5px;
+  padding: 10px 16px;
+  color: #f2cb7f;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.wiki-dialog__layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.34fr) minmax(0, 0.66fr);
+  min-height: 0;
+  overflow: hidden;
+  border-top: 1px solid #273940;
+}
+.wiki-dialog__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow: auto;
+  padding: 10px;
+  border-right: 1px solid #33464f;
+}
+.wiki-dialog__list button {
+  padding: 7px 8px;
+  color: #bccbd0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  text-align: left;
+}
+.wiki-dialog__list button:hover,
+.wiki-dialog__list button.selected {
+  color: #f2cb7f;
+  background: #1b2b33;
+  border-color: #496570;
+}
+.wiki-dialog__count {
+  padding: 2px 4px 6px;
+  color: #8fa3ae;
+  font-size: 0.72rem;
+}
+.wiki-dialog__article {
+  min-width: 0;
+  overflow: auto;
+  padding: 16px;
+}
+.wiki-dialog__article h3 {
+  color: #f2cb7f;
+}
+.wiki-dialog__article h4 {
+  margin: 18px 0 5px;
+  color: #b5d5cd;
+  font-size: 0.9rem;
+}
+.wiki-dialog__article p {
+  margin: 10px 0;
+  color: #d0dcdf;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.wiki-external-link {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .wiki-dialog__layout {
+    grid-template-columns: 1fr;
+  }
+  .wiki-dialog__list {
+    max-height: 170px;
+    border-right: 0;
+    border-bottom: 1px solid #33464f;
+  }
 }
 .raw-image-list {
   display: flex;
@@ -1906,9 +2151,28 @@ select {
   }
   .distributed-panel-evidence .compact-investigation-layout {
     grid-template-columns: 1fr;
+    min-height: auto;
+  }
+  .distributed-panel-evidence .distributed-panel__body {
+    display: block;
+    overflow-y: auto;
+  }
+  .distributed-panel-evidence .compact-investigation {
+    display: block;
+    height: auto;
   }
   .distributed-panel-evidence .compact-investigation-filters {
     position: static;
+    overflow: visible;
+    padding-right: 0;
+  }
+  .distributed-panel-evidence .compact-candidates {
+    display: block;
+    overflow: visible;
+  }
+  .distributed-panel-evidence .compact-candidates .ghost-list {
+    overflow: visible;
+    padding-right: 0;
   }
   .ghost-card__info {
     grid-column: 1;

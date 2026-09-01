@@ -42,7 +42,7 @@ describe("full-screen panel layout contract", () => {
       "controls",
       "maps",
     ]);
-    expect(layout.panels.evidence.bounds).toEqual({ x: 24, y: 24, width: 1400, height: 820 });
+    expect(layout.panels.evidence.bounds).toEqual({ x: 24, y: 24, width: 1600, height: 820 });
     expect(layout.panels["timer-hunt"].bounds).toEqual({ x: 500, y: 24, width: 300, height: 240 });
     expect(layout.panels["timer-incense"].bounds).toEqual({
       x: 810,

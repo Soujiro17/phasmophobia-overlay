@@ -448,3 +448,12 @@ export {
   type MapsJsonProviderOptions,
   type RawMapRecord,
 } from "./maps-json.ts";
+
+export {
+  WikiJsonDataError,
+  WikiJsonDataProvider,
+  wikiJsonSchema,
+  type WikiEntry,
+  type WikiJsonPayload,
+  type WikiJsonProviderOptions,
+} from "./wiki-json.ts";

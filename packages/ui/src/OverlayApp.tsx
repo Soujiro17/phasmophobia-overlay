@@ -34,6 +34,8 @@ import {
   type RawGhostWikiItem,
   type RawMapRecord,
   type MapsJsonDataProvider,
+  type WikiEntry,
+  type WikiJsonDataProvider,
 } from "@phasmo/data";
 import {
   type TimerEngine,
@@ -55,6 +57,13 @@ import { footstepAudioUrl, iconAssets } from "./assets.ts";
 import { DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS, FootstepLoopPlayer } from "./footstep-audio.ts";
 import { resolveGhostAsset } from "./ghost-assets.ts";
 import { resolveMapAsset } from "./map-assets.ts";
+import {
+  buildWikiArticles,
+  relatedWikiArticles,
+  renderWikiMarkup,
+  searchWikiArticles,
+  type WikiArticle,
+} from "./wiki-content.tsx";
 
 const evidenceGlyphs: Readonly<Record<string, string>> = {
   "emf-level-5": "⚡",
@@ -145,6 +154,7 @@ export interface OverlayServices {
   timers: TimerEngine;
   bpm: BpmAudioSession;
   maps: MapsJsonDataProvider;
+  wiki: WikiJsonDataProvider;
   windowPort?: OverlayWindowPort;
   interactionRescue?: InteractionRescueSubscription;
   interactionRescueStatus?: InteractionRescueStatusCheck;
@@ -177,6 +187,7 @@ type CatalogState =
       ghosts: Ghost[];
       rawGhosts: RawGhostRecord[];
       maps: RawMapRecord[];
+      wiki: WikiEntry[];
     }
   | { status: "error"; message: string };
 
@@ -669,6 +680,8 @@ function CompactInvestigationPane({
   search,
   expanded,
   selectedGhostId,
+  wikiArticles,
+  onOpenWiki,
   onSearch,
   onCycle,
   onPreviewFootsteps,
@@ -687,6 +700,8 @@ function CompactInvestigationPane({
   search: string;
   expanded: Set<string>;
   selectedGhostId: string | null;
+  wikiArticles: readonly WikiArticle[];
+  onOpenWiki: (key: string) => void;
   onSearch: (value: string) => void;
   onCycle: (id: string) => void;
   onPreviewFootsteps: (ghost: Ghost) => void;
@@ -726,6 +741,8 @@ function CompactInvestigationPane({
             state={candidateState}
             onCycle={onCycle}
             locale={locale}
+            wikiArticles={wikiArticles}
+            onOpenWiki={onOpenWiki}
           />
           {onToggleZeroEvidence ? (
             <button
@@ -764,6 +781,8 @@ function CompactInvestigationPane({
                   selected={selectedGhostId === result.ghostId}
                   showInfo={showInfo}
                   locale={locale}
+                  wikiArticles={wikiArticles}
+                  onOpenWiki={onOpenWiki}
                   onPreviewFootsteps={onPreviewFootsteps}
                   onSelect={onSelect}
                 />
@@ -786,13 +805,26 @@ function EvidencePanel({
   state,
   onCycle,
   locale,
+  wikiArticles,
+  onOpenWiki,
 }: {
   evidences: Evidence[];
   state: CandidateEngineState;
   onCycle: (id: string) => void;
   locale: Locale;
+  wikiArticles: readonly WikiArticle[];
+  onOpenWiki: (key: string) => void;
 }) {
   const t = createTranslator(locale);
+  const evidenceGuides = useMemo(
+    () =>
+      relatedWikiArticles(
+        wikiArticles,
+        evidences.map((evidence) => `${evidence.id} ${getEvidenceDisplayModel(evidence, locale).label}`),
+        ["emf", "spirit_box", "evidence", "ghost"],
+      ),
+    [evidences, locale, wikiArticles],
+  );
   return (
     <section className="evidence-panel" aria-labelledby="evidence-title">
       <div className="section-heading">
@@ -844,6 +876,13 @@ function EvidencePanel({
           );
         })}
       </div>
+      <WikiGuideLinks
+        title="Guías de evidencias"
+        articles={evidenceGuides}
+        total={wikiArticles.length}
+        onOpenWiki={onOpenWiki}
+        onOpenAll={() => onOpenWiki("__all__")}
+      />
     </section>
   );
 }
@@ -857,6 +896,8 @@ const GhostCard = memo(
     expanded,
     selected,
     locale,
+    wikiArticles,
+    onOpenWiki,
     onPreviewFootsteps,
     onSelect,
     showInfo = false,
@@ -868,6 +909,8 @@ const GhostCard = memo(
     expanded: boolean;
     selected: boolean;
     locale: Locale;
+    wikiArticles: readonly WikiArticle[];
+    onOpenWiki: (key: string) => void;
     onPreviewFootsteps: (ghost: Ghost) => void;
     onSelect: (ghostId: string) => void;
     showInfo?: boolean;
@@ -876,6 +919,16 @@ const GhostCard = memo(
     const infoVisible = showInfo || expanded;
     const display = getGhostDisplayModel(ghost, locale);
     const t = createTranslator(locale);
+    const ghostGuides = useMemo(
+      () =>
+        relatedWikiArticles(
+          wikiArticles,
+          [display.label, ghost.id, sourceGhost?.ghost ?? ""],
+          ["ghost_speed", "hunt_duration", "los", "flickering", "interaction"],
+          5,
+        ),
+      [display.label, ghost.id, sourceGhost?.ghost, wikiArticles],
+    );
     return (
       <article
         className={`ghost-card ghost-${result.status} ${selected ? "ghost-selected" : ""} ${infoVisible ? "ghost-info-visible" : ""}`}
@@ -1119,6 +1172,11 @@ const GhostCard = memo(
                   />
                 </>
               )}
+              <WikiGuideLinks
+                title="Guías relacionadas"
+                articles={ghostGuides}
+                onOpenWiki={onOpenWiki}
+              />
             </div>
           </div>
         ) : null}
@@ -1133,6 +1191,8 @@ const GhostCard = memo(
     previous.expanded === next.expanded &&
     previous.selected === next.selected &&
     previous.locale === next.locale &&
+    previous.wikiArticles === next.wikiArticles &&
+    previous.onOpenWiki === next.onOpenWiki &&
     previous.showInfo === next.showInfo &&
     previous.onSelect === next.onSelect &&
     previous.onPreviewFootsteps === next.onPreviewFootsteps,
@@ -1374,6 +1434,150 @@ function RawGhostDetails({
   );
 }
 
+function WikiGuideLinks({
+  title,
+  articles,
+  total,
+  onOpenWiki,
+  onOpenAll,
+}: {
+  title: string;
+  articles: readonly WikiArticle[];
+  total?: number;
+  onOpenWiki: (key: string) => void;
+  onOpenAll?: () => void;
+}) {
+  if (!articles.length && !onOpenAll) return null;
+  return (
+    <section className="wiki-guides" aria-label={title}>
+      <h4>{title}</h4>
+      {articles.length ? (
+        <div className="wiki-guide-list">
+          {articles.map((article) => (
+            <button
+              type="button"
+              key={article.key}
+              className="wiki-guide-button"
+              onClick={() => onOpenWiki(article.key)}
+            >
+              {article.title}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {onOpenAll ? (
+        <button type="button" className="wiki-guide-all" onClick={onOpenAll}>
+          Ver todas las guías{total ? ` (${total})` : ""}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+function WikiGuideDialog({
+  articles,
+  selectedKey,
+  onClose,
+  onSelect,
+}: {
+  articles: readonly WikiArticle[];
+  selectedKey: string;
+  onClose: () => void;
+  onSelect: (key: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const filteredArticles = useMemo(
+    () => searchWikiArticles(articles, query),
+    [articles, query],
+  );
+  const selectedArticle =
+    (selectedKey !== "__all__"
+      ? filteredArticles.find((article) => article.key === selectedKey)
+      : undefined) ??
+    filteredArticles[0] ??
+    articles[0];
+
+  return (
+    <div
+      className="wiki-dialog-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="wiki-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="wiki-dialog-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onClose();
+          }
+        }}
+      >
+        <header className="wiki-dialog__header">
+          <div>
+            <p className="eyebrow">Guía local</p>
+            <h2 id="wiki-dialog-title">Información de investigación</h2>
+          </div>
+          <button type="button" aria-label="Cerrar guía" onClick={onClose}>
+            Cerrar
+          </button>
+        </header>
+        <label className="wiki-dialog__search">
+          Buscar en las guías
+          <input
+            type="search"
+            aria-label="Buscar en las guías"
+            placeholder="Título o contenido"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            autoFocus
+          />
+        </label>
+        <div className="wiki-dialog__layout">
+          <nav className="wiki-dialog__list" aria-label="Todas las guías">
+            <span className="wiki-dialog__count" role="status" aria-live="polite">
+              {filteredArticles.length} guías
+            </span>
+            {filteredArticles.map((article) => (
+              <button
+                type="button"
+                key={article.key}
+                className={article.key === selectedArticle?.key ? "selected" : ""}
+                onClick={() => onSelect(article.key)}
+              >
+                {article.title}
+              </button>
+            ))}
+          </nav>
+          <article className="wiki-dialog__article">
+            {selectedArticle ? (
+              <>
+                <h3>{selectedArticle.title}</h3>
+                {selectedArticle.entries
+                  .filter((entry) => entry.key !== selectedArticle.key)
+                  .map((entry, index) => {
+                    const content = renderWikiMarkup(entry.value, `wiki-entry-${index}`);
+                    return /_(?:h|q)\d+/u.test(entry.key) ? (
+                      <h4 key={entry.key}>{content}</h4>
+                    ) : (
+                      <p key={entry.key}>{content}</p>
+                    );
+                  })}
+              </>
+            ) : (
+              <p>No hay guías que coincidan con la búsqueda.</p>
+            )}
+          </article>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function ZeroEvidencePanel({
   state,
   onObservation,
@@ -1555,7 +1759,15 @@ function MapPanel({ maps, locale }: { maps: DomainMap[]; locale: Locale }) {
   );
 }
 
-function RawMapPanel({ maps }: { maps: RawMapRecord[] }) {
+function RawMapPanel({
+  maps,
+  wikiArticles,
+  onOpenWiki,
+}: {
+  maps: RawMapRecord[];
+  wikiArticles: readonly WikiArticle[];
+  onOpenWiki: (key: string) => void;
+}) {
   const [selectedMapId, setSelectedMapId] = useState(maps[0]?.div_id ?? "");
   const [mapSearch, setMapSearch] = useState("");
   const [mapSelectOpen, setMapSelectOpen] = useState(false);
@@ -1585,6 +1797,16 @@ function RawMapPanel({ maps }: { maps: RawMapRecord[] }) {
       </section>
     );
   const assetUrl = resolveMapAsset(map.file_url);
+  const mapGuides = useMemo(
+    () =>
+      relatedWikiArticles(
+        wikiArticles,
+        [map.name, map.div_id, map.extra],
+        ["farmhouse", "ferryman", "lighthouse", "ranger", "sm", "apoc", "achievement", "xp"],
+        8,
+      ),
+    [map.div_id, map.extra, map.name, wikiArticles],
+  );
   const fields: ReadonlyArray<[string, string]> = [
     ["ID", String(map.id)],
     ["div_id", map.div_id],
@@ -1748,6 +1970,13 @@ function RawMapPanel({ maps }: { maps: RawMapRecord[] }) {
           </div>
         ))}
       </dl>
+      <WikiGuideLinks
+        title="Guías relacionadas con mapas"
+        articles={mapGuides}
+        total={wikiArticles.length}
+        onOpenWiki={onOpenWiki}
+        onOpenAll={() => onOpenWiki("__all__")}
+      />
     </section>
   );
 }
@@ -2252,6 +2481,8 @@ function DistributedPanels({
   search,
   expanded,
   selectedGhostId,
+  wikiArticles,
+  onOpenWiki,
   timerState,
   bpmState,
   settingsDocument,
@@ -2292,6 +2523,8 @@ function DistributedPanels({
   search: string;
   expanded: Set<string>;
   selectedGhostId: string | null;
+  wikiArticles: readonly WikiArticle[];
+  onOpenWiki: (key: string) => void;
   timerState: TimerEngineSnapshot;
   bpmState: AudioSessionSnapshot;
   settingsDocument: SettingsDocument;
@@ -2384,6 +2617,8 @@ function DistributedPanels({
                 search={search}
                 expanded={expanded}
                 selectedGhostId={selectedGhostId}
+                wikiArticles={wikiArticles}
+                onOpenWiki={onOpenWiki}
                 showInfo
                 onSearch={onSearch}
                 onCycle={onCycle}
@@ -2458,14 +2693,14 @@ function DistributedPanels({
         ? renderPanel(
             "maps",
             panelTitle("maps", "Mapas"),
-            <RawMapPanel maps={catalog.maps} />,
+            <RawMapPanel maps={catalog.maps} wikiArticles={wikiArticles} onOpenWiki={onOpenWiki} />,
           )
         : null}
       {shouldRender("controls")
         ? renderPanel(
             "controls",
             panelTitle("controls", "Controles"),
-            <div className="controls-panel-content">
+              <div className="controls-panel-content">
               <p role="status" aria-live="polite">
                 {interactionMessage}
               </p>
@@ -2496,6 +2731,40 @@ function DistributedPanels({
                 <summary>{t("settings.hotkeys")}</summary>
                 <HotkeyFields document={settingsDocument} onChange={onSettingsChange} />
               </details>
+              <WikiGuideLinks
+                title="Guías útiles"
+                articles={relatedWikiArticles(
+                  wikiArticles,
+                  [],
+                  [
+                    "cursed",
+                    "ouija",
+                    "monkey",
+                    "music",
+                    "tarot",
+                    "voodoo",
+                    "weather",
+                    "blood",
+                    "clear",
+                    "fog",
+                    "heavy_rain",
+                    "light_rain",
+                    "snow",
+                    "sunrise",
+                    "windy",
+                    "hunt",
+                    "achievement",
+                    "emf",
+                    "spirit_box",
+                    "ghost_speed",
+                    "los",
+                  ],
+                  8,
+                )}
+                total={wikiArticles.length}
+                onOpenWiki={onOpenWiki}
+                onOpenAll={() => onOpenWiki("__all__")}
+              />
             </div>,
           )
         : null}
@@ -2576,6 +2845,7 @@ export function OverlayApp({
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [selectedGhostId, setSelectedGhostId] = useState<string | null>(null);
+  const [wikiDialogKey, setWikiDialogKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [position, setPosition] = useState(() => settings.overlay.position);
   const [opacity, setOpacity] = useState(() => settings.overlay.opacity);
@@ -2760,9 +3030,11 @@ export function OverlayApp({
       services.provider.getGhosts(locale),
       rawGhosts,
       services.maps.getMaps(),
+      services.wiki.getEntries(),
     ])
-      .then(([evidences, ghosts, sourceGhosts, maps]) => {
-        if (active) setCatalog({ status: "ready", evidences, ghosts, rawGhosts: sourceGhosts, maps });
+      .then(([evidences, ghosts, sourceGhosts, maps, wiki]) => {
+        if (active)
+          setCatalog({ status: "ready", evidences, ghosts, rawGhosts: sourceGhosts, maps, wiki });
       })
       .catch((reason: unknown) => {
         if (active)
@@ -2774,7 +3046,7 @@ export function OverlayApp({
     return () => {
       active = false;
     };
-  }, [locale, services.maps, services.provider]);
+  }, [locale, services.maps, services.provider, services.wiki]);
 
   useEffect(() => {
     if (!layout) return;
@@ -2857,6 +3129,11 @@ export function OverlayApp({
         : new Map<string, RawGhostRecord>(),
     [catalog],
   );
+  const wikiArticles = useMemo(
+    () => (catalog.status === "ready" ? buildWikiArticles(catalog.wiki) : []),
+    [catalog],
+  );
+  const openWiki = useCallback((key: string) => setWikiDialogKey(key), []);
   const previewGhostFootsteps = useCallback(
     (ghost: Ghost) => {
       setError(null);
@@ -3506,6 +3783,8 @@ export function OverlayApp({
         search={search}
         expanded={expanded}
         selectedGhostId={selectedGhostId}
+        wikiArticles={wikiArticles}
+        onOpenWiki={openWiki}
         onSearch={setSearch}
         onCycle={cycle}
         onPreviewFootsteps={previewGhostFootsteps}
@@ -3610,6 +3889,8 @@ export function OverlayApp({
               search={search}
               expanded={expanded}
               selectedGhostId={selectedGhostId}
+              wikiArticles={wikiArticles}
+              onOpenWiki={openWiki}
               timerState={timerState}
               bpmState={bpmState}
               settingsDocument={settingsDocument}
@@ -3722,6 +4003,8 @@ export function OverlayApp({
                   state={candidateState}
                   onCycle={cycle}
                   locale={locale}
+                  wikiArticles={wikiArticles}
+                  onOpenWiki={openWiki}
                 />
                 <button
                   type="button"
@@ -3765,6 +4048,8 @@ export function OverlayApp({
                         expanded={expanded.has(result.ghostId)}
                         selected={selectedGhostId === result.ghostId}
                         locale={locale}
+                        wikiArticles={wikiArticles}
+                        onOpenWiki={openWiki}
                         onPreviewFootsteps={previewGhostFootsteps}
                         onSelect={selectGhost}
                       />
@@ -3780,7 +4065,7 @@ export function OverlayApp({
             </div>
           ) : null}
           {viewMode === "full" && panel === "maps" ? (
-            <RawMapPanel maps={catalog.maps} />
+            <RawMapPanel maps={catalog.maps} wikiArticles={wikiArticles} onOpenWiki={openWiki} />
           ) : null}
           {viewMode === "full" && panel === "settings" ? (
             <SettingsPanel
@@ -3801,6 +4086,14 @@ export function OverlayApp({
             </div>
           ) : null}
         </>
+      ) : null}
+      {wikiDialogKey && wikiArticles.length ? (
+        <WikiGuideDialog
+          articles={wikiArticles}
+          selectedKey={wikiDialogKey}
+          onClose={() => setWikiDialogKey(null)}
+          onSelect={setWikiDialogKey}
+        />
       ) : null}
     </main>
   );

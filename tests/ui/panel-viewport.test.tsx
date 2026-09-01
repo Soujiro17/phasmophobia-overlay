@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CandidateEngine } from "@phasmo/candidate-engine";
-import { MapsJsonDataProvider } from "@phasmo/data";
+import { MapsJsonDataProvider, WikiJsonDataProvider } from "@phasmo/data";
 import { MemorySettingsStorage, SettingsStore } from "@phasmo/settings";
 import { TimerEngine } from "@phasmo/timers";
 import { BpmAudioSession, createFixtureAudioSourceAdapter } from "@phasmo/bpm";
 import { OverlayApp, type OverlayServices } from "@phasmo/ui";
 import maps from "../../content/source/maps.json";
+import wiki from "../../content/source/wiki.json";
 import { createGhostsJsonProvider } from "../support/ghosts-json.ts";
 
 const stylesheet = readFileSync(resolve(process.cwd(), "apps/desktop/src/styles.css"), "utf8");
@@ -25,6 +26,7 @@ async function services(): Promise<OverlayServices> {
     timers: new TimerEngine(),
     bpm: new BpmAudioSession(createFixtureAudioSourceAdapter()),
     maps: new MapsJsonDataProvider(maps),
+    wiki: new WikiJsonDataProvider(wiki),
     settings: new SettingsStore({ storage: new MemorySettingsStorage() }),
   };
 }
@@ -69,13 +71,16 @@ describe("FPS-A12 distributed panel viewport contract", () => {
     );
     const panel = await screen.findByRole("region", { name: "Panel de evidencias" });
     const body = panel.querySelector<HTMLElement>(".distributed-panel__body");
+    const ghostList = panel.querySelector<HTMLElement>(".ghost-list");
     expect(body).not.toBeNull();
+    expect(ghostList).not.toBeNull();
     expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");
     expect(getComputedStyle(document.body).overflow).toBe("hidden");
     expect(getComputedStyle(document.getElementById("root")!).overflow).toBe("hidden");
     expect(getComputedStyle(panel).overflow).toBe("hidden");
     expect(getComputedStyle(body!).overflowX).toBe("hidden");
-    expect(getComputedStyle(body!).overflowY).toBe("auto");
+    expect(getComputedStyle(body!).overflowY).toBe("hidden");
+    expect(getComputedStyle(ghostList!).overflowY).toBe("auto");
     expect(getComputedStyle(body!).minHeight).toBe("0");
     expect(getComputedStyle(body!).minWidth).toBe("0");
     view.unmount();
