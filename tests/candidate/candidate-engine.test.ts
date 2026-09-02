@@ -9,6 +9,7 @@ import {
   candidateResultSchema,
   createInitialCandidateState,
   evaluateObservation,
+  removeObservation,
   resetCandidateState,
   type CandidateEngineState,
   type CandidateObservation,
@@ -241,6 +242,16 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     const observed = applyObservation(untouched, { kind: "speed", metersPerSecond: 1.7 });
     expect(untouched.observations).toEqual([]);
     expect(observed.observations).toHaveLength(1);
+    const secondObservation = applyObservation(observed, {
+      kind: "hunt-sanity",
+      sanity: 50,
+    });
+    const removed = removeObservation(secondObservation, 0);
+    expect(removed.observations).toEqual([{ kind: "hunt-sanity", sanity: 50 }]);
+    expect(secondObservation.observations).toHaveLength(2);
+    expect(() => engine.removeObservation(secondObservation, 2)).toThrow(
+      "observation index is invalid",
+    );
     expect(resetCandidateState(observed)).toEqual({
       evidence: {},
       observations: [],

@@ -138,7 +138,13 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "icon": ["icons/icon.png"],
-    "publisher": "Phasmo Overlay contributors"
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "publisher": "Phasmo Overlay contributors",
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
   }
 }

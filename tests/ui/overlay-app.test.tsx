@@ -425,6 +425,8 @@ describe("S8 investigation renderer", () => {
     );
     await user.type(screen.getByRole("searchbox", { name: "Buscar fantasmas" }), "unknown ghost");
     expect(screen.getByText("Sin candidatos")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(screen.getByRole("heading", { name: /^Esp.*ritu$/ })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Restablecer evidencias" }));
     expect(screen.getByRole("heading", { name: "Espíritu" })).toBeVisible();
   });
@@ -455,22 +457,35 @@ describe("S8 investigation renderer", () => {
     const user = userEvent.setup();
     render(<OverlayApp services={await services()} />);
     await screen.findByRole("heading", { name: "Candidatos" });
+    const evidence = screen.getByRole("button", { name: /Caja Espectral: Desconocida/i });
+    await user.click(evidence);
     await user.click(screen.getByRole("button", { name: "Entrar en cero evidencias" }));
     const zeroEvidence = screen.getByRole("region", { name: "Cero evidencias" });
     expect(screen.getByRole("heading", { name: "Cero evidencias" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Registrar velocidad" }));
     expect(within(zeroEvidence).getByText("Velocidad (m/s)")).toBeVisible();
     expect(within(zeroEvidence).getByText("1.7 m/s")).toBeVisible();
-    const testSelect = within(zeroEvidence).getByRole("combobox", {
+    const testSearch = within(zeroEvidence).getByRole("combobox", {
       name: "Prueba de cero evidencias",
     });
-    const firstTest = testSelect.querySelector<HTMLOptionElement>("option[value]:not([value=''])");
-    expect(firstTest?.value).toBeTruthy();
-    await user.selectOptions(testSelect, firstTest!.value);
+    await user.click(testSearch);
+    await user.type(testSearch, "Hantu");
+    expect(within(zeroEvidence).getAllByRole("option").length).toBeGreaterThan(0);
+    const firstTest = within(zeroEvidence).getAllByRole("option")[0];
+    expect(firstTest).toBeTruthy();
+    await user.click(firstTest!);
     await user.click(within(zeroEvidence).getByRole("button", { name: "Registrar prueba" }));
     expect(within(zeroEvidence).getByText(/observada\)/)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Restablecer investigación" }));
+    await user.click(
+      within(zeroEvidence).getByRole("button", { name: "Eliminar observación 2" }),
+    );
+    await user.click(
+      within(zeroEvidence).getByRole("button", { name: "Eliminar observación 1" }),
+    );
+    expect(within(zeroEvidence).getByText("Aún no hay observaciones.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Salir de cero evidencias" }));
     expect(screen.queryByRole("heading", { name: "Cero evidencias" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Caja Espectral: Desconocida/i })).toBeVisible();
   });
 
   it("exposes typed timer and BPM state in the HUD", async () => {
@@ -637,7 +652,7 @@ describe("S8 investigation renderer", () => {
     expect(within(controls).getByText(/CTRL\+SHIFT\+O/)).toBeVisible();
     await user.click(within(controls).getByText("Atajos de teclado", { selector: "summary" }));
     const huntShortcut = within(controls).getByRole("textbox", {
-      name: "Iniciar temporizador de cacería",
+      name: "Iniciar/pausar temporizador de cacería",
     });
     expect(huntShortcut).toHaveValue("F6");
     fireEvent.keyDown(huntShortcut, { key: "F1", ctrlKey: true, altKey: true });

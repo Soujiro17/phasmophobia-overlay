@@ -13,6 +13,7 @@ import {
   type ShortcutBindingStore,
 } from "../../apps/desktop/src/native/shortcuts";
 import {
+  createAltInteractionSubscription,
   createInteractionRescueSubscription,
   createPanelStateSubscription,
 } from "../../apps/desktop/src/App";
@@ -172,6 +173,23 @@ describe("global shortcut service seam", () => {
       unsubscribe,
     );
     expect(rescue).toHaveBeenCalledOnce();
+  });
+
+  it("forwards Alt interaction press state through the renderer event seam", async () => {
+    const interaction = vi.fn();
+    const unsubscribe = vi.fn();
+    const subscribe = vi.fn(async (event: string, handler: (pressed: boolean) => void) => {
+      expect(event).toBe("overlay-alt-interaction");
+      handler(true);
+      handler(false);
+      return unsubscribe;
+    });
+
+    await expect(createAltInteractionSubscription(subscribe)(interaction)).resolves.toBe(
+      unsubscribe,
+    );
+    expect(interaction).toHaveBeenNthCalledWith(1, true);
+    expect(interaction).toHaveBeenNthCalledWith(2, false);
   });
 
   it("surfaces rescue and state-listener delivery failures to the renderer", async () => {

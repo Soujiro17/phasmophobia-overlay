@@ -57,6 +57,7 @@ import { footstepAudioUrl, iconAssets } from "./assets.ts";
 import { DEFAULT_FOOTSTEP_PREVIEW_DURATION_MS, FootstepLoopPlayer } from "./footstep-audio.ts";
 import { resolveGhostAsset } from "./ghost-assets.ts";
 import { resolveMapAsset } from "./map-assets.ts";
+import { TimerCompletionSoundPlayer } from "./timer-audio.ts";
 import {
   buildWikiArticles,
   relatedWikiArticles,
@@ -146,6 +147,9 @@ export type OverlayPanelState = Readonly<{
 }>;
 
 export type InteractionRescueSubscription = (handler: () => void) => Promise<() => void>;
+export type AltInteractionSubscription = (
+  handler: (pressed: boolean) => void,
+) => Promise<() => void>;
 export type InteractionRescueStatusCheck = () => Promise<void>;
 export type RuntimeShortcutSubscription = (
   handler: (action: HotkeyAction) => void,
@@ -171,6 +175,7 @@ export interface OverlayServices {
   wiki: WikiJsonDataProvider;
   windowPort?: OverlayWindowPort;
   interactionRescue?: InteractionRescueSubscription;
+  altInteraction?: AltInteractionSubscription;
   interactionRescueStatus?: InteractionRescueStatusCheck;
   runtimeShortcut?: RuntimeShortcutSubscription;
   settingsChanged?: (document: SettingsDocument) => void;
@@ -349,6 +354,9 @@ type ZeroEvidenceTestOption = {
   description: string;
   ghosts: string[];
 };
+
+const zeroEvidenceTestLabel = (option: ZeroEvidenceTestOption): string =>
+  `${option.category}: ${option.description} — ${option.ghosts.join(", ")}`;
 
 const plainObservationText = (value: string): string =>
   value
@@ -633,7 +641,7 @@ function HudPanel({
           <h2>HUD compacto</h2>
         </div>
         <div className="hud-panel__actions">
-          <span className="escape-hint">Esc: modo edición</span>
+          <span className="escape-hint">Alt: mostrar/ocultar interacción</span>
           <button type="button" onClick={onToggleInteractive}>
             {interactive ? "Modo superposición" : "Modo edición"}
           </button>
@@ -763,6 +771,7 @@ function CompactInvestigationPane({
   wikiArticles,
   onOpenWiki,
   onSearch,
+  onClearFilters,
   onCycle,
   onPreviewFootsteps,
   onSelect,
@@ -783,6 +792,7 @@ function CompactInvestigationPane({
   wikiArticles: readonly WikiArticle[];
   onOpenWiki: (key: string) => void;
   onSearch: (value: string) => void;
+  onClearFilters?: () => void;
   onCycle: (id: string) => void;
   onPreviewFootsteps: (ghost: Ghost) => void;
   onSelect: (ghostId: string) => void;
@@ -816,6 +826,11 @@ function CompactInvestigationPane({
               onChange={(event) => onSearch(event.target.value)}
             />
           </label>
+          {onClearFilters ? (
+            <button type="button" className="filter-clear-button" onClick={onClearFilters}>
+              Limpiar filtros
+            </button>
+          ) : null}
           <EvidencePanel
             evidences={evidences}
             state={candidateState}
@@ -1661,11 +1676,13 @@ function ZeroEvidencePanel({
   ghosts,
   locale,
   onObservation,
+  onRemoveObservation,
 }: {
   state: CandidateEngineState;
   ghosts: readonly Ghost[];
   locale: Locale;
   onObservation: (observation: CandidateObservation) => void;
+  onRemoveObservation: (index: number) => void;
 }) {
   const testOptions = useMemo(() => buildZeroEvidenceTestOptions(ghosts, locale), [ghosts, locale]);
   const testById = useMemo(
@@ -1676,11 +1693,19 @@ function ZeroEvidencePanel({
   const [sanity, setSanity] = useState("50");
   const [accelerates, setAccelerates] = useState(true);
   const [testId, setTestId] = useState("");
+  const [testQuery, setTestQuery] = useState("");
+  const [testOpen, setTestOpen] = useState(false);
   const [observed, setObserved] = useState(true);
   const [speedError, setSpeedError] = useState<string | null>(null);
   const [sanityError, setSanityError] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const add = (observation: CandidateObservation) => onObservation(observation);
+  const selectedTest = testById.get(testId);
+  const filteredTestOptions = useMemo(() => {
+    const query = searchValue(testQuery.trim());
+    if (!query) return testOptions;
+    return testOptions.filter((option) => searchValue(zeroEvidenceTestLabel(option)).includes(query));
+  }, [testOptions, testQuery]);
   const summarizeObservation = (observation: CandidateObservation): string => {
     if (observation.kind === "speed") return `${observation.metersPerSecond} m/s`;
     if (observation.kind === "hunt-sanity") return `${observation.sanity}%`;
@@ -1818,26 +1843,78 @@ function ZeroEvidencePanel({
           }}
         >
           <label htmlFor="zero-evidence-test">Prueba de cero evidencias</label>
-          <select
+          <div className="zero-evidence-test-picker">
+            <input
+            role="combobox"
             aria-label="Prueba de cero evidencias"
             id="zero-evidence-test"
             name="zero-evidence-test"
             required
+            autoComplete="off"
+            placeholder="Buscar prueba…"
+            aria-controls="zero-evidence-test-options"
+            aria-expanded={testOpen}
             aria-invalid={testError ? "true" : undefined}
             aria-describedby={testError ? "zero-evidence-test-error" : undefined}
-            value={testId}
+            value={testOpen ? testQuery : selectedTest ? zeroEvidenceTestLabel(selectedTest) : ""}
+            onFocus={() => {
+              setTestOpen(true);
+              setTestQuery("");
+            }}
             onChange={(event) => {
-              setTestId(event.target.value);
+              setTestQuery(event.target.value);
+              setTestOpen(true);
+              setTestId("");
               setTestError(null);
             }}
-          >
-            <option value="">Selecciona una prueba…</option>
-            {testOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {`${option.category}: ${option.description} — ${option.ghosts.join(", ")}`}
-              </option>
-            ))}
-          </select>
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                setTestOpen(false);
+                return;
+              }
+              if (event.key === "Enter" && testOpen && filteredTestOptions[0]) {
+                event.preventDefault();
+                setTestId(filteredTestOptions[0].id);
+                setTestQuery("");
+                setTestOpen(false);
+              }
+            }}
+            onBlur={() => {
+              globalThis.setTimeout(() => setTestOpen(false), 0);
+            }}
+            />
+            {testOpen ? (
+              <div
+                id="zero-evidence-test-options"
+                className="zero-evidence-test-options"
+                role="listbox"
+                aria-label="Resultados de pruebas"
+              >
+                {filteredTestOptions.length ? (
+                  filteredTestOptions.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="option"
+                      aria-selected={option.id === testId}
+                      className="zero-evidence-test-option"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setTestId(option.id);
+                        setTestQuery("");
+                        setTestOpen(false);
+                        setTestError(null);
+                      }}
+                    >
+                      {zeroEvidenceTestLabel(option)}
+                    </button>
+                  ))
+                ) : (
+                  <span className="zero-evidence-test-empty">No hay pruebas coincidentes.</span>
+                )}
+              </div>
+            ) : null}
+          </div>
           {testError ? (
             <span id="zero-evidence-test-error" className="field-error" role="alert">
               {testError}
@@ -1863,6 +1940,14 @@ function ZeroEvidencePanel({
               <li key={`${observation.kind}-${index}`}>
                 <span>{observationLabel[observation.kind]}</span>
                 <span>{summarizeObservation(observation)}</span>
+                <button
+                  type="button"
+                  className="observation-remove"
+                  aria-label={`Eliminar observación ${index + 1}`}
+                  onClick={() => onRemoveObservation(index)}
+                >
+                  Eliminar
+                </button>
               </li>
             ))}
           </ul>
@@ -2672,10 +2757,12 @@ function DistributedPanels({
   mode,
   interactionMessage,
   onSearch,
+  onClearFilters,
   onCycle,
   onPreviewFootsteps,
   onSelect,
   onObservation,
+  onRemoveObservation,
   onToggleZeroEvidence,
   onTimerToggle,
   onTimerStop,
@@ -2714,10 +2801,12 @@ function DistributedPanels({
   mode: OverlayMode;
   interactionMessage: string;
   onSearch: (value: string) => void;
+  onClearFilters: () => void;
   onCycle: (id: string) => void;
   onPreviewFootsteps: (ghost: Ghost) => void;
   onSelect: (ghostId: string) => void;
   onObservation: (observation: CandidateObservation) => void;
+  onRemoveObservation: (index: number) => void;
   onToggleZeroEvidence: () => void;
   onTimerToggle: (kind: TimerKind) => void;
   onTimerStop: (kind: TimerKind) => void;
@@ -2803,6 +2892,7 @@ function DistributedPanels({
                 onOpenWiki={onOpenWiki}
                 showInfo
                 onSearch={onSearch}
+                onClearFilters={onClearFilters}
                 onCycle={onCycle}
                 onPreviewFootsteps={onPreviewFootsteps}
                 onToggleZeroEvidence={onToggleZeroEvidence}
@@ -2813,6 +2903,7 @@ function DistributedPanels({
                       ghosts={catalog.ghosts}
                       locale={locale}
                       onObservation={onObservation}
+                      onRemoveObservation={onRemoveObservation}
                     />
                   ) : null
                 }
@@ -2897,6 +2988,9 @@ function DistributedPanels({
               <p className="controls-shortcut-hint">
                 {t("settings.toggleOverlay")}: {" "}
                 <kbd>{settingsDocument.settings.hotkeys.toggleOverlay}</kbd>
+              </p>
+              <p className="controls-shortcut-hint">
+                Pulsa Alt para mostrar el cursor e interactuar con los paneles
               </p>
               <div className="panel-recovery-actions">
                 {panelIds
@@ -3059,6 +3153,11 @@ export function OverlayApp({
   const [panelStates, setPanelStates] = useState<DistributedPanelStates>(distributedPanelDefaults);
   const [panelMode, setPanelMode] = useState<OverlayMode>("edit");
   const [panelActionError, setPanelActionError] = useState<string | null>(null);
+  const altInteractionActive = useRef(false);
+  const panelModeRef = useRef(panelMode);
+  useEffect(() => {
+    panelModeRef.current = panelMode;
+  }, [panelMode]);
   const [dragOrigin, setDragOrigin] = useState<{
     pointerX: number;
     pointerY: number;
@@ -3075,6 +3174,25 @@ export function OverlayApp({
   } | null>(null);
   const timerState = useTimerState(services.timers, services.timerRenderClock);
   const bpmState = useBpmState(services.bpm);
+  const timerCompletionSound = useMemo(() => new TimerCompletionSoundPlayer(), []);
+
+  useEffect(() => {
+    if (panelId) return;
+    const unsubscribe = services.timers.subscribeEvents((event) => {
+      if (event.type !== "completed") return;
+      if (settings.audio.muted || !settings.audio.timerAudio) return;
+      try {
+        timerCompletionSound.play(event.timer.kind, settings.audio.volume);
+      } catch (reason) {
+        setError(
+          reason instanceof Error ? reason.message : "No se pudo reproducir el sonido del timer",
+        );
+      }
+    });
+    return unsubscribe;
+  }, [panelId, services.timers, settings.audio.muted, settings.audio.timerAudio, settings.audio.volume, timerCompletionSound]);
+
+  useEffect(() => () => timerCompletionSound.dispose(), [timerCompletionSound]);
 
   useEffect(() => {
     return () => {
@@ -3390,6 +3508,13 @@ export function OverlayApp({
     setSearch("");
     setError(null);
   }, [services.candidateEngine]);
+  const clearGhostFilters = useCallback(() => {
+    setCandidateState((state) => services.candidateEngine.reset(state));
+    setSelectedGhostId(null);
+    setExpanded(new Set());
+    setSearch("");
+    setError(null);
+  }, [services.candidateEngine]);
   const selectGhost = useCallback((ghostId: string) => {
     setSelectedGhostId((current) => (current === ghostId ? null : ghostId));
   }, []);
@@ -3415,15 +3540,32 @@ export function OverlayApp({
     },
     [services.candidateEngine],
   );
+  const removeObservation = useCallback(
+    (index: number) => {
+      try {
+        setCandidateState((state) => services.candidateEngine.removeObservation(state, index));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "No se pudo eliminar la observaciÃ³n");
+      }
+    },
+    [services.candidateEngine],
+  );
   const toggleZeroEvidence = useCallback(() => {
-    setCandidateState((state) => ({
-      ...state,
-      difficulty: { ...state.difficulty, zeroEvidence: !state.difficulty.zeroEvidence },
-    }));
-  }, []);
+    setCandidateState((state) => {
+      if (!state.difficulty.zeroEvidence) {
+        return {
+          ...state,
+          difficulty: { ...state.difficulty, zeroEvidence: true },
+        };
+      }
+      const clean = services.candidateEngine.reset(state);
+      return { ...clean, difficulty: { ...clean.difficulty, zeroEvidence: false } };
+    });
+  }, [services.candidateEngine]);
   const startTimer = useCallback(
     (kind: TimerKind) => {
       try {
+        if (settings.audio.timerAudio && !settings.audio.muted) timerCompletionSound.prepare();
         if (kind === "hunt") services.timers.startHunt();
         else if (kind === "incense") services.timers.startIncense();
         else services.timers.startCooldown();
@@ -3431,7 +3573,7 @@ export function OverlayApp({
         setError(reason instanceof Error ? reason.message : "No se pudo iniciar el temporizador");
       }
     },
-    [services.timers],
+    [services.timers, settings.audio.muted, settings.audio.timerAudio, timerCompletionSound],
   );
   const toggleTimer = useCallback(
     (kind: TimerKind) => {
@@ -3933,6 +4075,62 @@ export function OverlayApp({
   }, [initialViewMode, services.interactionRescue, services.windowPort]);
 
   useEffect(() => {
+    if (!services.altInteraction || !services.windowPort?.setMode) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    const onAltInteraction = (pressed: boolean) => {
+      if (!active || !pressed) return;
+      const mode = services.windowPort?.getRecoveryState?.().mode ?? panelModeRef.current;
+      void services.windowPort!.setMode!(mode === "edit" ? "gameplay" : "edit").catch(
+        () => undefined,
+      );
+    };
+    void services.altInteraction(onAltInteraction).then((cleanup) => {
+      if (active) unsubscribe = cleanup;
+      else cleanup();
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [services.altInteraction, services.windowPort]);
+
+  useEffect(() => {
+    // The native controller handles Alt globally for the distributed windows.
+    // Keep the same Alt-toggle behavior for the legacy single-window renderer,
+    // which can receive keyboard events while focused.
+    if (services.windowPort?.setMode) return;
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      const element = target as HTMLElement | null;
+      return Boolean(
+        element?.isContentEditable ||
+        element?.tagName === "INPUT" ||
+        element?.tagName === "TEXTAREA" ||
+        element?.tagName === "SELECT",
+      );
+    };
+    const onAltDown = (event: KeyboardEvent) => {
+      if (event.key !== "Alt" || event.defaultPrevented || isEditableTarget(event.target)) return;
+      if (altInteractionActive.current) return;
+      altInteractionActive.current = true;
+      event.preventDefault();
+      const mode = services.windowPort?.getRecoveryState?.().mode ?? panelModeRef.current;
+      setInteractiveMode(mode !== "edit");
+    };
+    const onAltUp = (event: KeyboardEvent) => {
+      if (event.key !== "Alt" || !altInteractionActive.current) return;
+      altInteractionActive.current = false;
+    };
+    globalThis.addEventListener("keydown", onAltDown);
+    globalThis.addEventListener("keyup", onAltUp);
+    return () => {
+      globalThis.removeEventListener("keydown", onAltDown);
+      globalThis.removeEventListener("keyup", onAltUp);
+      altInteractionActive.current = false;
+    };
+  }, [services.windowPort, setInteractiveMode]);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       // A renderer that already handled this event owns it. This matters for
@@ -4026,6 +4224,7 @@ export function OverlayApp({
         wikiArticles={wikiArticles}
         onOpenWiki={openWiki}
         onSearch={setSearch}
+        onClearFilters={clearGhostFilters}
         onCycle={cycle}
         onPreviewFootsteps={previewGhostFootsteps}
         onSelect={selectGhost}
@@ -4161,10 +4360,12 @@ export function OverlayApp({
                   : "Modo de juego: el contenido de los paneles permite hacer clic a través de él.")
               }
               onSearch={setSearch}
+              onClearFilters={clearGhostFilters}
               onCycle={cycle}
               onPreviewFootsteps={previewGhostFootsteps}
               onSelect={selectGhost}
               onObservation={addObservation}
+              onRemoveObservation={removeObservation}
               onToggleZeroEvidence={toggleZeroEvidence}
               onTimerToggle={toggleTimer}
               onTimerStop={stopTimer}
@@ -4256,6 +4457,9 @@ export function OverlayApp({
                     onChange={(event) => setSearch(event.target.value)}
                   />
                 </label>
+                <button type="button" className="filter-clear-button" onClick={clearGhostFilters}>
+                  Limpiar filtros
+                </button>
                 <EvidencePanel
                   evidences={catalog.evidences}
                   state={candidateState}
@@ -4296,6 +4500,7 @@ export function OverlayApp({
                     ghosts={catalog.ghosts}
                     locale={locale}
                     onObservation={addObservation}
+                    onRemoveObservation={removeObservation}
                   />
                 ) : null}
                 <div className="ghost-list">

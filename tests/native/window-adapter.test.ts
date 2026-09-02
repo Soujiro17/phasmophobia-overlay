@@ -394,7 +394,7 @@ describe("panel window controller", () => {
     await controller.initialize(createDefaultLayout(monitor));
 
     const next = await controller.resizePanelVertically("evidence", 1);
-    expect(next).toEqual({ ...rect, height: 820 });
+    expect(next).toEqual({ ...rect, height: 1 });
     expect(adapter.setBounds).toHaveBeenLastCalledWith("evidence", next);
     expect(controller.getLayout()?.panels.evidence.bounds).toEqual(next);
   });

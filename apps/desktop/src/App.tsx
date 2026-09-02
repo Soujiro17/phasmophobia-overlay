@@ -27,6 +27,7 @@ import {
 const isTauriRuntime = (): boolean =>
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 const SETTINGS_UPDATED_EVENT = "overlay-settings-updated" as const;
+const ALT_INTERACTION_EVENT = "overlay-alt-interaction" as const;
 
 const nativePanelId = (): PanelId | undefined => {
   if (typeof window === "undefined") return undefined;
@@ -35,6 +36,11 @@ const nativePanelId = (): PanelId | undefined => {
 };
 
 type InteractionRescueListener = (event: string, handler: () => void) => Promise<() => void>;
+
+type AltInteractionListener = (
+  event: string,
+  handler: (pressed: boolean) => void,
+) => Promise<() => void>;
 
 /** Keep the event name and renderer subscription in one testable seam. */
 export const createInteractionRescueSubscription = (
@@ -45,6 +51,15 @@ export const createInteractionRescueSubscription = (
 ) =>
   (handler: () => void): Promise<() => void> =>
     subscribe(INTERACTION_RESCUE_EVENT, handler);
+
+export const createAltInteractionSubscription = (
+  subscribe: AltInteractionListener = (event, handler) =>
+    listen(event, (message) => {
+      if (typeof message.payload === "boolean") handler(message.payload);
+    }),
+) =>
+  (handler: (pressed: boolean) => void): Promise<() => void> =>
+    subscribe(ALT_INTERACTION_EVENT, handler);
 
 type PanelStateListener = (event: string, handler: (payload: unknown) => void) => Promise<() => void>;
 
@@ -87,6 +102,10 @@ export function App() {
   const interactionRescue = useMemo(
     () => (isTauriRuntime() ? createInteractionRescueSubscription() : undefined),
     [],
+  );
+  const altInteraction = useMemo(
+    () => (isTauriRuntime() && !panelId ? createAltInteractionSubscription() : undefined),
+    [panelId],
   );
   const runtimeShortcutSubscription = useMemo(
     () => (isTauriRuntime() ? createRuntimeShortcutSubscription() : undefined),
@@ -206,6 +225,7 @@ export function App() {
         candidateEngine,
         ...(windowController ? { windowPort: windowController } : {}),
         ...(interactionRescue ? { interactionRescue } : {}),
+        ...(altInteraction ? { altInteraction } : {}),
         ...(runtimeShortcutSubscription ? { runtimeShortcut: runtimeShortcutSubscription } : {}),
         ...(settingsChanged ? { settingsChanged } : {}),
         ...(isTauriRuntime()

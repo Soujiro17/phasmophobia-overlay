@@ -48,15 +48,16 @@ does not enable a tray plugin or claim a rendered tray icon; a later native
 integration can supply the adapter and dispose the returned subscription.
 The compact HUD starts in interactive Edit mode, keeps the native window
 always-on-top, and provides an explicit button to enter or leave click-through
-Overlay mode. Escape restores Edit mode while the overlay has focus. Because
-click-through also prevents the overlay from receiving Escape, the desktop
-shell registers exactly one scoped rescue shortcut: `Ctrl+Shift+I`. It is
+Overlay mode. While Phasmophobia has focus, pressing `Alt` toggles Edit mode
+so the cursor can be used on the panels without refocusing the overlay. The
+desktop shell listens for the modifier natively because the global-shortcut
+plugin does not accept modifier-only accelerators; key-repeat is suppressed and
+the event is forwarded only to the hidden controller renderer. `Ctrl+Shift+I`
+remains the scoped rescue shortcut for recovering pointer interaction. It is
 registered through Tauri's global-shortcut plugin, restores pointer events and
 focus, and emits `overlay-interaction-rescue` so the renderer updates its mode
-state. The renderer queries `overlay_get_interaction_rescue_status` at startup;
-registration errors (for example, another application already owning the
-shortcut) are nonfatal, shown in actionable Spanish, and leave the visible
-Edit-mode controls available. No arbitrary global hook is installed.
+state. Registration errors are nonfatal, shown in actionable Spanish, and
+leave the visible Edit-mode controls available.
 
 The service normalizes shortcut strings to trimmed uppercase, rejects empty
 values, detects duplicate assignments before touching the backend, registers a
@@ -86,8 +87,9 @@ borderless/windowed mode. Confirm the compact HUD is visible above the game.
    remains always-on-top. If rescue registration fails, confirm the Spanish
    banner explains that the visible mode button is the recovery path.
 1. Click `Overlay mode` to explicitly enable click-through. Confirm game input
-   passes through the HUD, then use `Ctrl+Shift+I` when registered or refocus
-   the overlay and press `Escape`.
+   passes through the HUD, then press `Alt` and click a panel control. Press
+   `Alt` again to return to click-through; `Ctrl+Shift+I` remains the recovery
+   path if the modifier listener is unavailable.
 1. Click the visible `Drag to move` handle and drag the borderless overlay to a
    new location. Confirm the native window moves with the pointer.
 1. Confirm controls are clickable again and the HUD remains topmost in Edit

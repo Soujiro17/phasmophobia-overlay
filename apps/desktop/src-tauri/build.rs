@@ -16,11 +16,26 @@ const FOUNDATION_ICON_PNG: &[u8] = &[
 fn main() {
     let source_icons = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons");
     fs::create_dir_all(&source_icons).expect("foundation icon directory should be writable");
-    fs::write(source_icons.join("icon.png"), FOUNDATION_ICON_PNG)
-        .expect("foundation PNG should be writable");
 
-    let icon_path = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is set")).join("icon.ico");
-    fs::write(&icon_path, FOUNDATION_ICON).expect("foundation icon should be writable");
+    println!("cargo:rerun-if-changed=icons/icon.ico");
+    println!("cargo:rerun-if-changed=icons/icon.png");
+
+    // A release/product icon takes precedence over the foundation fallback.
+    // Never overwrite the checked-in product PNG during a build: doing so made
+    // every installer silently revert to the 1x1 placeholder icon.
+    let product_png = source_icons.join("icon.png");
+    if !product_png.is_file() {
+        fs::write(&product_png, FOUNDATION_ICON_PNG).expect("foundation PNG should be writable");
+    }
+    let product_icon = source_icons.join("icon.ico");
+    let icon_path = if product_icon.is_file() {
+        product_icon
+    } else {
+        let fallback =
+            PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is set")).join("icon.ico");
+        fs::write(&fallback, FOUNDATION_ICON).expect("foundation icon should be writable");
+        fallback
+    };
 
     let windows = tauri_build::WindowsAttributes::new().window_icon_path(icon_path);
     tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))

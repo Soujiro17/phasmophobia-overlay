@@ -268,7 +268,7 @@ html[data-theme="light"] .empty-state {
 .distributed-panel-evidence .compact-investigation-layout {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
   height: 100%;
@@ -820,6 +820,10 @@ h4 {
 .zero-toggle.active {
   color: #16201f;
   background: #f2cb7f;
+}
+.filter-clear-button {
+  width: 100%;
+  margin-top: 8px;
 }
 .journal-content {
   min-width: 0;
@@ -1587,21 +1591,74 @@ select {
   margin-top: 18px;
   padding: 18px;
 }
+.zero-evidence-panel {
+  position: static;
+}
 .observation-grid {
   display: grid;
   align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px;
   margin-top: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 .observation-grid form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   background: #10191e;
   border: 1px solid #2e424c;
   border-radius: 8px;
   padding: 10px;
+}
+.observation-grid form > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.observation-grid form select {
+  width: 100%;
+}
+.zero-evidence-test-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.zero-evidence-test-picker input {
+  width: 100%;
+  min-width: 0;
+}
+.zero-evidence-test-options {
+  display: grid;
+  max-height: 220px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 4px;
+  padding: 5px;
+  background: #0b1216;
+  border: 1px solid #46616a;
+  border-radius: 5px;
+}
+.zero-evidence-test-option {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 8px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.zero-evidence-test-empty {
+  padding: 7px 8px;
+  color: #9fb0b7;
+  font-size: 0.76rem;
+}
+.observation-grid form button {
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .observation-grid form:has(input[type="checkbox"]) > label {
   display: inline-flex;
@@ -1630,8 +1687,14 @@ select {
 }
 .observation-history li {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.observation-remove {
+  margin-left: auto;
+  padding: 4px 7px;
+  font-size: 0.7rem;
 }
 .observation-history code {
   color: #8fa3ae;

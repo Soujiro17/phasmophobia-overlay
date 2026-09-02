@@ -128,7 +128,9 @@ normal recovery path while at least one panel is visible; the global
 
 1. A pointer click on a visible panel in `edit` may activate that panel's
    window. Focus rings and accessible names identify the focused control.
-2. `Escape` is handled by the focused panel only. If a drag is active it
+2. `Alt` toggles between `edit` and `gameplay` even while Phasmophobia owns
+   focus, so the cursor can be used on a panel without first refocusing the
+   overlay. `Escape` is handled by the focused panel only. If a drag is active it
    cancels the drag first. Otherwise it closes the panel's transient popover or
    clears an active text field. If no transient UI remains, it exits `edit` to
    `gameplay` and releases panel hit-testing. Escape in `gameplay` is not
@@ -138,16 +140,18 @@ normal recovery path while at least one panel is visible; the global
    interactive, enters `edit`, and focuses the controls panel if visible;
    otherwise it shows/focuses the first visible panel. It emits
    `overlay-interaction-rescue` to all renderer windows.
-4. The current v1 settings default assigns `toggleInteraction` to
+4. The Windows Alt listener emits one interaction event per press and ignores
+   key-repeat; releasing Alt does not change the current mode.
+5. The current v1 settings default assigns `toggleInteraction` to
    `CTRL+SHIFT+I`, which collides with rescue. Migration MUST reserve
    `CTRL+SHIFT+I` and repair that old value to `CTRL+SHIFT+P` (or the user's
    prior non-reserved value). The reserved rescue binding is not configurable.
-5. If rescue registration fails because Windows or another application owns
+6. If rescue registration fails because Windows or another application owns
    the key, startup continues in `edit` and the controls panel displays an
    actionable warning: “Rescue shortcut unavailable; use Enter edit mode in
    Controls.” The warning includes the native error for diagnostics but never
    blocks startup. The visible mode button remains the authoritative fallback.
-6. If a user-configurable shortcut conflicts with another app shortcut, the
+7. If a user-configurable shortcut conflicts with another app shortcut, the
    native registration failure is surfaced in settings, the previous binding
    remains active, and no renderer-only `keydown` fallback is installed while
    the game is focused. Duplicate app assignments are rejected before touching

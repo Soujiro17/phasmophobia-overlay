@@ -3,9 +3,14 @@
 use std::{collections::BTreeMap, fs, path::PathBuf, sync::Mutex};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl};
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::TrayIconBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
+};
 
 const INTERACTION_RESCUE_EVENT: &str = "overlay-interaction-rescue";
+const ALT_INTERACTION_EVENT: &str = "overlay-alt-interaction";
 const RUNTIME_SHORTCUT_EVENT: &str = "overlay-runtime-shortcut";
 const PANEL_WINDOW_STATE_EVENT: &str = "overlay-panel-state";
 const INTERACTION_RESCUE_SHORTCUT: &str = "ctrl+shift+i";
@@ -576,7 +581,7 @@ fn vertical_resize_rect(
 ) -> Result<PhysicalRect, String> {
     validate_rect(rect, "vertical panel resize")?;
     let minimum_height = match id {
-        PanelId::Evidence => 820,
+        PanelId::Evidence => 0,
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => 240,
         PanelId::Bpm => 360,
         PanelId::Controls => 160,
@@ -603,7 +608,7 @@ fn panel_resize_rect(
 ) -> Result<PhysicalRect, String> {
     validate_rect(rect, "panel resize")?;
     let (minimum_width, minimum_height) = match id {
-        PanelId::Evidence => (1600, 820),
+        PanelId::Evidence => (0, 0),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
@@ -639,7 +644,7 @@ fn panel_resize_rect(
 
 fn fit_minimum_rect(rect: PhysicalRect, id: PanelId, monitor: &LayoutMonitor) -> PhysicalRect {
     let (minimum_width, minimum_height) = match id {
-        PanelId::Evidence => (1600, 820),
+        PanelId::Evidence => (0, 0),
         PanelId::TimerHunt | PanelId::TimerIncense | PanelId::TimerCooldown => (300, 240),
         PanelId::Bpm => (500, 360),
         PanelId::Controls => (320, 160),
@@ -2386,6 +2391,52 @@ fn register_interaction_rescue<R: tauri::Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Alt is intentionally handled as a global toggle rather than a global
+/// shortcut. The global-shortcut plugin rejects modifier-only accelerators;
+/// this listener turns one Alt press into an interaction-mode event and
+/// suppresses key-repeat until the key is released.
+#[cfg(target_os = "windows")]
+fn register_alt_interaction<R: tauri::Runtime>(app: &AppHandle<R>) {
+    use rdev::{listen, EventType, Key};
+    use std::sync::{
+        atomic::{AtomicU8, Ordering},
+        Arc,
+    };
+
+    let app = app.clone();
+    std::thread::Builder::new()
+        .name("phasmo-alt-interaction".to_owned())
+        .spawn(move || {
+            const LEFT_ALT: u8 = 1;
+            const RIGHT_ALT: u8 = 2;
+            let pressed = Arc::new(AtomicU8::new(0));
+            let callback_pressed = Arc::clone(&pressed);
+            let callback = move |event: rdev::Event| match event.event_type {
+                EventType::KeyPress(key @ (Key::Alt | Key::AltGr)) => {
+                    let flag = if key == Key::Alt { LEFT_ALT } else { RIGHT_ALT };
+                    if callback_pressed.fetch_or(flag, Ordering::AcqRel) == 0 {
+                        let _ = app.emit(ALT_INTERACTION_EVENT, true);
+                    }
+                }
+                EventType::KeyRelease(key @ (Key::Alt | Key::AltGr)) => {
+                    let flag = if key == Key::Alt { LEFT_ALT } else { RIGHT_ALT };
+                    let previous = callback_pressed.fetch_and(!flag, Ordering::AcqRel);
+                    if previous != 0 && previous & !flag == 0 {
+                        let _ = app.emit(ALT_INTERACTION_EVENT, false);
+                    }
+                }
+                _ => {}
+            };
+            if let Err(error) = listen(callback) {
+                eprintln!("Could not listen for Alt interaction: {error:?}");
+            }
+        })
+        .expect("could not start Alt interaction listener");
+}
+
+#[cfg(not(target_os = "windows"))]
+fn register_alt_interaction<R: tauri::Runtime>(_app: &AppHandle<R>) {}
+
 /// Register one configurable runtime shortcut. The plugin owns OS-level
 /// collision detection; this command never unregisters an existing binding.
 #[tauri::command]
@@ -2469,6 +2520,9 @@ fn test_harness_scenario(name: String) -> Result<String, String> {
 
 fn main() {
     let builder = tauri::Builder::default()
+        .manage(InteractionRescueRegistration::default())
+        .manage(PanelWindowLifecycle::default())
+        .manage(PanelWindowState::default())
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::Moved(position) => handle_panel_moved(window, *position),
             tauri::WindowEvent::Focused(true) => handle_panel_focused(window),
@@ -2505,9 +2559,8 @@ fn main() {
     builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            app.manage(InteractionRescueRegistration::default());
-            app.manage(PanelWindowLifecycle::default());
-            app.manage(PanelWindowState::default());
+            setup_tray(app)?;
+            register_alt_interaction(&app.handle());
             // The controller is intentionally hidden and 1x1. It owns shared IPC and
             // shortcut state but must never become a fifth overlay hit surface.
             if let Some(window) = app.get_webview_window("main") {
@@ -2524,6 +2577,57 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("error while running Phasmo Overlay");
+}
+
+/// Keep a visible application entry in the Windows notification area while the
+/// actual overlay surfaces remain taskbar-free and transparent.
+fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
+    let show_controls = MenuItem::with_id(
+        app,
+        "show-controls",
+        "Mostrar controles",
+        true,
+        None::<&str>,
+    )?;
+    let toggle_overlay = MenuItem::with_id(
+        app,
+        "toggle-overlay",
+        "Mostrar/Ocultar paneles",
+        true,
+        None::<&str>,
+    )?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "Cerrar Phasmo Overlay", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show_controls, &toggle_overlay, &separator, &quit])?;
+
+    let mut tray = TrayIconBuilder::with_id("main-tray")
+        .menu(&menu)
+        .tooltip("Phasmo Overlay")
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show-controls" => {
+                if let Err(error) =
+                    panel_show(app.clone(), app.state(), app.state(), "controls".to_owned())
+                {
+                    eprintln!("could not show controls from tray: {error}");
+                }
+                if let Some(window) = app.get_webview_window(PanelId::Controls.label()) {
+                    let _ = window.set_focus();
+                }
+            }
+            "toggle-overlay" => {
+                if let Err(error) = panel_toggle_overlay(app.clone(), app.state(), app.state()) {
+                    eprintln!("could not toggle panels from tray: {error}");
+                }
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        });
+
+    if let Some(icon) = app.default_window_icon().cloned() {
+        tray = tray.icon(icon);
+    }
+    tray.build(app)?;
+    Ok(())
 }
 
 #[cfg(test)]

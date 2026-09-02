@@ -296,6 +296,20 @@ export function applyObservation(
   };
 }
 
+export function removeObservation(
+  state: CandidateEngineState,
+  index: number,
+): CandidateEngineState {
+  const parsed = validState(state);
+  if (!Number.isInteger(index) || index < 0 || index >= parsed.observations.length) {
+    throw new CandidateEngineError("invalid-state", "Candidate observation index is invalid");
+  }
+  return {
+    ...clone(parsed),
+    observations: parsed.observations.filter((_, currentIndex) => currentIndex !== index),
+  };
+}
+
 export function resetCandidateState(state: CandidateEngineState): CandidateEngineState {
   const parsed = validState(state);
   return {
@@ -589,6 +603,10 @@ export class CandidateEngine {
     observation: CandidateObservation,
   ): CandidateEngineState {
     return applyObservation(state, observation);
+  }
+
+  removeObservation(state: CandidateEngineState, index: number): CandidateEngineState {
+    return removeObservation(state, index);
   }
 
   reset(state: CandidateEngineState): CandidateEngineState {

@@ -5,6 +5,7 @@ export {
   resolveEscapeAction,
   type EscapeAction,
   type OverlayPanelState,
+  type AltInteractionSubscription,
   type LayoutPersistence,
   type OverlayServices,
   type OverlayWindowPort,

@@ -153,7 +153,7 @@ export const DEFAULT_PANEL_LOGICAL_SIZES: Readonly<
 export const MIN_EXPANDED_LOGICAL_SIZES: Readonly<
   Record<PanelId, Readonly<{ width: number; height: number }>>
 > = {
-  evidence: { width: 1600, height: 820 },
+  evidence: { width: 0, height: 0 },
   "timer-hunt": { width: 300, height: 240 },
   "timer-incense": { width: 300, height: 240 },
   "timer-cooldown": { width: 300, height: 240 },
