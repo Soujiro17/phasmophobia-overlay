@@ -31,7 +31,11 @@ shade.huntSanity = { min: 20, max: 30 };
 shade.behaviors = [];
 shade.tells = [];
 shade.abilities = [];
-const engine = new CandidateEngine([spirit, shade], evidences);
+const nearTwoMps = structuredClone(shade);
+nearTwoMps.id = "near-two-mps";
+nearTwoMps.name = { en: "Near two m/s", es: "Cerca de dos m/s" };
+nearTwoMps.speed = { base: 1.7, min: 1.7, max: 1.955 };
+const engine = new CandidateEngine([spirit, shade, nearTwoMps], evidences);
 
 const resultFor = (state: CandidateEngineState, id: string) =>
   engine.evaluate(state).find((result) => result.ghostId === id)!;
@@ -172,9 +176,23 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
     const outOfRange = engine.addObservation(engine.initialState(), {
       kind: "speed",
       metersPerSecond: 4,
-      tolerance: 0.1,
     });
     expect(resultFor(outOfRange, "spirit").status).toBe("eliminated");
+    const nearTwo = engine.addObservation(engine.initialState(), {
+      kind: "speed",
+      metersPerSecond: 2,
+    });
+    expect(resultFor(nearTwo, "near-two-mps").compatible).toBe(true);
+    const nearShadeMax = engine.addObservation(engine.initialState(), {
+      kind: "speed",
+      metersPerSecond: 1.5,
+    });
+    expect(resultFor(nearShadeMax, "shade").compatible).toBe(true);
+    const outsideSpeedTolerance = engine.addObservation(engine.initialState(), {
+      kind: "speed",
+      metersPerSecond: 1.71,
+    });
+    expect(resultFor(outsideSpeedTolerance, "shade").status).toBe("eliminated");
     const sanityOut = engine.addObservation(engine.initialState(), {
       kind: "hunt-sanity",
       sanity: 99,
@@ -314,7 +332,7 @@ describe("S4 CandidateEngine deterministic rule boundary", () => {
       throw new Error("Candidate engine must not fetch");
     }) as typeof fetch;
     try {
-      expect(engine.evaluate(untouched)).toHaveLength(2);
+      expect(engine.evaluate(untouched)).toHaveLength(3);
     } finally {
       globalThis.fetch = originalFetch;
     }

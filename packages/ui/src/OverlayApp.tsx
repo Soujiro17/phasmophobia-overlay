@@ -3601,6 +3601,7 @@ export function OverlayApp({
   const resetTimer = useCallback(
     (kind: TimerKind) => {
       try {
+        if (!services.timers.getTimer(kind)) return;
         services.timers.reset(kind);
       } catch (reason) {
         setError(

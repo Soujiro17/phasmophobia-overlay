@@ -1594,6 +1594,9 @@ select {
 .zero-evidence-panel {
   position: static;
 }
+.zero-evidence-panel + .ghost-list {
+  margin-top: 18px;
+}
 .observation-grid {
   display: grid;
   align-items: start;

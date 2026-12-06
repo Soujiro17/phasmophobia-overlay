@@ -16,12 +16,12 @@ export const CANDIDATE_ENGINE_PACKAGE = "@phasmo/candidate-engine" as const;
 
 const id = z.string().trim().min(1);
 const finite = z.number().finite();
+export const SPEED_OBSERVATION_TOLERANCE_MPS = 0.1 as const;
 
 export const speedObservationSchema = z
   .object({
     kind: z.literal("speed"),
     metersPerSecond: finite.nonnegative(),
-    tolerance: finite.nonnegative().optional(),
   })
   .strict();
 export const huntSanityObservationSchema = z
@@ -425,12 +425,16 @@ export function evaluateObservation(
 ): CandidateReason {
   switch (observation.kind) {
     case "speed": {
-      const tolerance = observation.tolerance ?? 0;
-      const speeds = [ghost.speed.min, ghost.speed.max, ...(ghost.speed.alternate ?? [])];
+      const speeds = [
+        ghost.speed.base,
+        ghost.speed.min,
+        ghost.speed.max,
+        ...(ghost.speed.alternate ?? []),
+      ];
       const compatible = speeds.some(
         (speed) =>
-          observation.metersPerSecond >= speed - tolerance &&
-          observation.metersPerSecond <= speed + tolerance,
+          Math.abs(observation.metersPerSecond - speed) <=
+          SPEED_OBSERVATION_TOLERANCE_MPS + Number.EPSILON,
       );
       return reason(
         compatible ? "speed-compatible" : "speed-incompatible",

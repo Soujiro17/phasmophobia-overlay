@@ -703,6 +703,8 @@ describe("S8 investigation renderer", () => {
     await screen.findByRole("region", { name: "Cacería (temporizador)" });
     await waitFor(() => expect(runtimeShortcut).toHaveBeenCalledOnce());
 
+    await act(async () => shortcutHandler?.("reset-hunt"));
+    expect(screen.queryByRole("alert")).toBeNull();
     await act(async () => shortcutHandler?.("toggle-hunt"));
     expect(screen.getByText("En curso")).toBeVisible();
     await act(async () => shortcutHandler?.("toggle-hunt"));
